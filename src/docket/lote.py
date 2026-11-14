@@ -5,7 +5,7 @@ el lote en memoria. Un albarán inválido no detiene a los demás.
 """
 
 from collections import Counter
-from collections.abc import Iterable, Iterator
+from collections.abc import AsyncIterable, Iterable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -72,22 +72,41 @@ class Resumen:
     unidades: dict[Articulo, int]
 
 
-def resumir(lecturas: Iterable[Lectura]) -> Resumen:
-    """Recorre las lecturas una sola vez y acumula el resumen del lote."""
-    validos = 0
-    errores: list[ErrorLectura] = []
-    unidades: Counter[Articulo] = Counter()
+class _Acumulador:
+    """Estado mutable del resumen mientras se recorre el lote. No sale de este módulo."""
 
-    for lectura in lecturas:
+    def __init__(self) -> None:
+        self._validos = 0
+        self._errores: list[ErrorLectura] = []
+        self._unidades: Counter[Articulo] = Counter()
+
+    def anotar(self, lectura: Lectura) -> None:
         match lectura:
             case Albaran():
-                validos += 1
+                self._validos += 1
                 for linea in lectura.lineas:
-                    unidades[linea.articulo] += linea.cantidad
+                    self._unidades[linea.articulo] += linea.cantidad
             case ErrorLectura():
-                errores.append(lectura)
+                self._errores.append(lectura)
 
-    return Resumen(validos, tuple(errores), dict(unidades))
+    def resumen(self) -> Resumen:
+        return Resumen(self._validos, tuple(self._errores), dict(self._unidades))
+
+
+def resumir(lecturas: Iterable[Lectura]) -> Resumen:
+    """Recorre las lecturas una sola vez y acumula el resumen del lote."""
+    acumulador = _Acumulador()
+    for lectura in lecturas:
+        acumulador.anotar(lectura)
+    return acumulador.resumen()
+
+
+async def resumir_async(lecturas: AsyncIterable[Lectura]) -> Resumen:
+    """Como `resumir`, para lecturas que llegan de forma asíncrona."""
+    acumulador = _Acumulador()
+    async for lectura in lecturas:
+        acumulador.anotar(lectura)
+    return acumulador.resumen()
 
 
 def articulos_mas_recibidos(resumen: Resumen, cuantos: int) -> list[tuple[Articulo, int]]:
