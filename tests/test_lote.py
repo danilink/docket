@@ -2,6 +2,8 @@ from collections.abc import Iterator
 from itertools import islice
 from pathlib import Path
 
+import pytest
+
 from docket.lote import (
     ErrorLectura,
     Resumen,
@@ -90,3 +92,17 @@ def test_articulos_mas_recibidos_ordena_de_mayor_a_menor() -> None:
 
     assert articulos_mas_recibidos(resumen, 1) == [(ARANDELA, 48)]
     assert articulos_mas_recibidos(resumen, 5) == [(ARANDELA, 48), (TORNILLO, 25)]
+
+
+@pytest.mark.lento
+def test_un_lote_grande_se_procesa_entero(tmp_path: Path) -> None:
+    ruta = tmp_path / "lote.jsonl"
+    cada = {0: INVALIDO, 1: CORTADO}
+    ruta.write_text(
+        "\n".join(cada.get(numero % 1000, VALIDO) for numero in range(200_000)), encoding="utf-8"
+    )
+
+    resumen = resumir(leer_albaranes(leer_lineas(ruta)))
+
+    assert resumen.validos == 199_600
+    assert len(resumen.errores) == 400
