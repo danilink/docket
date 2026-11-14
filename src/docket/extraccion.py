@@ -71,6 +71,7 @@ async def extraer_lote(
     concurrencia: int,
     plazo: float,
     intentos: int = 1,
+    espera: float = 0.0,
 ) -> AsyncGenerator[Lectura]:
     """Una lectura por línea, en el mismo orden, con `concurrencia` llamadas a la vez."""
     numeradas = enumerate(lineas, start=1)
@@ -78,7 +79,9 @@ async def extraer_lote(
         async with asyncio.TaskGroup() as grupo:
             tareas = [
                 grupo.create_task(
-                    extraer_albaran(extractor, numero, texto, plazo=plazo, intentos=intentos)
+                    extraer_albaran(
+                        extractor, numero, texto, plazo=plazo, intentos=intentos, espera=espera
+                    )
                 )
                 for numero, texto in tanda
             ]
