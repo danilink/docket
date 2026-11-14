@@ -7,7 +7,9 @@ authors = [
     { name = "Curso Senior AI Engineer" }
 ]
 requires-python = ">=3.13"
-dependencies = []
+dependencies = [
+    "httpx>=0.28.1",
+]
 
 [project.scripts]
 docket = "docket:main"
