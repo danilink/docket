@@ -14,7 +14,10 @@ TORNILLO = Articulo("tornillo-m6")
 ARANDELA = Articulo("arandela-8")
 TUERCA = Articulo("tuerca-m6")
 
-PEDIDO = Pedido("PED-1042", (Linea(TORNILLO, 20), Linea(ARANDELA, 50)))
+PEDIDO = Pedido(
+    referencia="PED-1042",
+    lineas=(Linea(articulo=TORNILLO, cantidad=20), Linea(articulo=ARANDELA, cantidad=50)),
+)
 
 
 def test_comparar_linea_da_un_resultado_por_caso() -> None:
@@ -31,13 +34,16 @@ def test_describir_cubre_todos_los_resultados() -> None:
 
 
 def test_articulos_pendientes_cuenta_lo_ausente_como_cero() -> None:
-    albaran = Albaran("ALB-7731", (Linea(TORNILLO, 20),))
+    albaran = Albaran(referencia="ALB-7731", lineas=(Linea(articulo=TORNILLO, cantidad=20),))
 
     assert articulos_pendientes(PEDIDO, albaran) == [ARANDELA]
 
 
 def test_comparar_incluye_lo_que_falta_y_lo_que_nadie_pidio() -> None:
-    albaran = Albaran("ALB-7731", (Linea(TORNILLO, 20), Linea(TUERCA, 30)))
+    albaran = Albaran(
+        referencia="ALB-7731",
+        lineas=(Linea(articulo=TORNILLO, cantidad=20), Linea(articulo=TUERCA, cantidad=30)),
+    )
 
     assert comparar(PEDIDO, albaran) == [
         Cuadra(TORNILLO),
