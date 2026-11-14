@@ -6,12 +6,15 @@ límite, un plazo por llamada y sin perder el orden ni el número de línea.
 """
 
 import asyncio
-from collections.abc import AsyncGenerator, Iterable
+from collections.abc import AsyncGenerator, Awaitable, Callable, Iterable
 from dataclasses import dataclass
 from itertools import batched
 from typing import Protocol
 
 from docket.lote import ErrorLectura, Lectura, leer_albaran
+
+type Dormir = Callable[[float], Awaitable[None]]
+"""Una función que espera los segundos indicados. En producción, `asyncio.sleep`."""
 
 
 class Extractor(Protocol):
@@ -32,17 +35,28 @@ class ExtractorSimulado:
 
 
 async def extraer_albaran(
-    extractor: Extractor, numero_linea: int, texto: str, *, plazo: float, intentos: int = 1
+    extractor: Extractor,
+    numero_linea: int,
+    texto: str,
+    *,
+    plazo: float,
+    intentos: int = 1,
+    espera: float = 0.0,
+    dormir: Dormir = asyncio.sleep,
 ) -> Lectura:
     """Extrae y valida un albarán.
 
-    Cada intento tiene `plazo` segundos. Si ninguno responde a tiempo, es un error.
+    Cada intento tiene `plazo` segundos. Entre un intento y el siguiente se espera
+    `espera` segundos la primera vez y el doble cada vez. Si ninguno responde a
+    tiempo, es un error.
     """
-    for _ in range(intentos):
+    for intento in range(intentos):
         try:
             async with asyncio.timeout(plazo):
                 respuesta = await extractor(texto)
         except TimeoutError:
+            if intento < intentos - 1:
+                await dormir(espera * 2**intento)
             continue
         return leer_albaran(numero_linea, respuesta)
 

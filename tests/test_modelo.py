@@ -46,22 +46,29 @@ def test_primero_devuelve_none_si_nadie_cumple() -> None:
     assert primero(lineas, lambda linea: linea.cantidad > 99) is None
 
 
-def test_una_linea_valida_sus_datos() -> None:
-    validos = {"articulo": "tornillo-m6", "cantidad": 20}
-    assert Linea.model_validate(validos) == TORNILLO
-
-    for invalidos in (
-        {"articulo": "tornillo-m6", "cantidad": "veinte"},
-        {"articulo": "tornillo-m6", "cantidad": -1},
-        {"articulo": "Tornillo M6", "cantidad": 20},
-        {"articulo": "tornillo-m6", "cantidad": 20, "precio": 3},
-    ):
-        with pytest.raises(ValidationError):
-            Linea.model_validate(invalidos)
+def test_una_linea_valida_se_construye_desde_un_diccionario() -> None:
+    assert Linea.model_validate({"articulo": "tornillo-m6", "cantidad": 20}) == TORNILLO
 
 
-def test_la_referencia_se_normaliza() -> None:
-    pedido = Pedido.model_validate({"referencia": "  ped-1042 ", "lineas": []})
+@pytest.mark.parametrize(
+    "datos",
+    [
+        pytest.param({"articulo": "tornillo-m6", "cantidad": "veinte"}, id="cantidad con letras"),
+        pytest.param({"articulo": "tornillo-m6", "cantidad": -1}, id="cantidad negativa"),
+        pytest.param({"articulo": "Tornillo M6", "cantidad": 20}, id="articulo con espacios"),
+        pytest.param(
+            {"articulo": "tornillo-m6", "cantidad": 20, "precio": 3}, id="campo desconocido"
+        ),
+    ],
+)
+def test_una_linea_invalida_se_rechaza(datos: dict[str, object]) -> None:
+    with pytest.raises(ValidationError):
+        Linea.model_validate(datos)
+
+
+@pytest.mark.parametrize("escrita", ["  ped-1042 ", "PED-1042", "Ped-1042"])
+def test_la_referencia_se_normaliza(escrita: str) -> None:
+    pedido = Pedido.model_validate({"referencia": escrita, "lineas": []})
 
     assert pedido.referencia == "PED-1042"
 
