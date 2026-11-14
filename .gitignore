@@ -11,3 +11,7 @@ wheels/
 
 # Datos generados
 albaranes.jsonl
+.DS_Store
+
+# Configuración local
+.env
