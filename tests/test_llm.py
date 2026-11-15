@@ -2,9 +2,11 @@ import pytest
 from anthropic.types import Message, MessageParam
 
 from docket.ajustes import Ajustes
+from docket.coste import Consumo
 from docket.llm import (
     comprobar_turnos,
     configurar_razonamiento,
+    consumo_de,
     continuar,
     conversar,
     cortada,
@@ -65,6 +67,10 @@ def mensaje_que_para_por(motivo: str) -> Message:
             "usage": {"input_tokens": 20, "output_tokens": 5},
         }
     )
+
+
+def test_consumo_de_traduce_el_uso_de_la_respuesta() -> None:
+    assert consumo_de(mensaje_que_para_por("end_turn")) == Consumo(20, 5)
 
 
 @pytest.mark.parametrize(
