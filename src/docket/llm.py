@@ -11,6 +11,8 @@ from itertools import pairwise
 from anthropic import AsyncAnthropic, omit
 from anthropic.types import Message, MessageParam, ThinkingConfigParam
 
+from docket.coste import Consumo
+
 
 def crear_cliente(url: str, clave: str, *, plazo: float) -> AsyncAnthropic:
     """Construye el cliente. Se crea una vez, en el borde, y se reutiliza."""
@@ -117,3 +119,8 @@ def texto_de(mensaje: Message) -> str:
 def cortada(mensaje: Message) -> bool:
     """Si la respuesta se detuvo por el límite de salida, y no porque el modelo terminara."""
     return mensaje.stop_reason == "max_tokens"
+
+
+def consumo_de(mensaje: Message) -> Consumo:
+    """El consumo de una respuesta, traducido a un tipo de Docket que no depende del SDK."""
+    return Consumo(mensaje.usage.input_tokens, mensaje.usage.output_tokens)
