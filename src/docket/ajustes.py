@@ -4,7 +4,7 @@ Los valores salen, por este orden, de las variables de entorno (`DOCKET_PLAZO`),
 de un fichero `.env` y de los valores por defecto de aquí. Se validan al arrancar.
 """
 
-from pydantic import Field
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -12,6 +12,18 @@ class Ajustes(BaseSettings):
     model_config = SettingsConfigDict(
         env_prefix="DOCKET_", env_file=".env", extra="ignore", frozen=True
     )
+
+    modelo_url: str = "http://localhost:11434"
+    """Dirección del servicio que atiende al modelo. Por defecto, Ollama en esta máquina."""
+
+    modelo: str = "lfm3:1.7b-q4_K_M"
+    """Nombre del modelo, tal como lo conoce ese servicio."""
+
+    modelo_clave: SecretStr = SecretStr("ollama")
+    """Clave de acceso. Ollama no la comprueba; un proveedor de pago, sí."""
+
+    razonar: bool = False
+    """Si el modelo razona antes de responder. Más lento y, con un proveedor de pago, más caro."""
 
     plazo: float = Field(default=10.0, gt=0)
     """Segundos que se espera la respuesta del extractor en cada intento."""

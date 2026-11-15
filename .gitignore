@@ -15,3 +15,6 @@ albaranes.jsonl
 
 # Configuración local
 .env
+
+# Datos de cobertura
+.coverage

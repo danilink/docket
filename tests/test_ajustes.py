@@ -32,3 +32,20 @@ def test_un_ajuste_fuera_de_rango_impide_arrancar(monkeypatch: pytest.MonkeyPatc
 
     with pytest.raises(ValidationError):
         leer_ajustes()
+
+
+def test_por_defecto_el_modelo_es_local() -> None:
+    ajustes = leer_ajustes()
+
+    assert ajustes.modelo_url == "http://localhost:11434"
+    assert ajustes.modelo == "lfm3:1.7b-q4_K_M"
+    assert ajustes.razonar is False
+
+
+def test_la_clave_no_aparece_al_imprimir_los_ajustes(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("DOCKET_MODELO_CLAVE", "clave-muy-secreta")
+
+    ajustes = leer_ajustes()
+
+    assert "clave-muy-secreta" not in repr(ajustes)
+    assert ajustes.modelo_clave.get_secret_value() == "clave-muy-secreta"
