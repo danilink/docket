@@ -10,7 +10,7 @@ wheels/
 .venv
 
 # Datos generados
-albaranes.jsonl
+delivery_notes.jsonl
 .DS_Store
 
 # Configuración local

@@ -1,1 +1,1 @@
-"""El servicio HTTP de Docket: el borde por el que otros sistemas lo usan."""
+"""Docket's HTTP service: the edge through which other systems use it."""

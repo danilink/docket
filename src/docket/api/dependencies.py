@@ -1,0 +1,22 @@
+"""What an endpoint can ask for. FastAPI resolves it on every request."""
+
+from typing import Annotated
+
+from fastapi import Depends, Request
+
+from docket.extraction import Extractor
+from docket.settings import Settings
+
+
+def get_settings(request: Request) -> Settings:
+    settings: Settings = request.app.state.settings
+    return settings
+
+
+def get_extractor(request: Request) -> Extractor:
+    extractor: Extractor = request.app.state.extractor
+    return extractor
+
+
+SettingsDep = Annotated[Settings, Depends(get_settings)]
+ExtractorDep = Annotated[Extractor, Depends(get_extractor)]

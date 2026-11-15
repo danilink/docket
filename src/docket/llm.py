@@ -1,8 +1,8 @@
-"""Acceso al modelo de lenguaje.
+"""Access to the language model.
 
-Docket habla con el modelo a través del SDK de Anthropic. Por defecto apunta a
-un modelo local servido con Ollama, que entiende el mismo formato de peticiones;
-cambiando la dirección, el nombre del modelo y la clave, apunta a Claude.
+Docket talks to the model through the Anthropic SDK. By default it points to
+a local model served with Ollama, which understands the same request format;
+changing the URL, the model name and the key, it points to Claude.
 """
 
 import time
@@ -14,213 +14,211 @@ from anthropic import AsyncAnthropic, omit
 from anthropic.lib.streaming import ParsedMessageStreamEvent
 from anthropic.types import Message, MessageParam, ThinkingConfigParam
 
-from docket.coste import Consumo
+from docket.cost import Usage
 
 
-def crear_cliente(url: str, clave: str, *, plazo: float) -> AsyncAnthropic:
-    """Construye el cliente. Se crea una vez, en el borde, y se reutiliza."""
-    return AsyncAnthropic(base_url=url, api_key=clave, timeout=plazo)
+def create_client(url: str, key: str, *, timeout: float) -> AsyncAnthropic:
+    """Builds the client. It is created once, at the edge, and reused."""
+    return AsyncAnthropic(base_url=url, api_key=key, timeout=timeout)
 
 
-def configurar_razonamiento(razonar: bool) -> ThinkingConfigParam:
-    """El parámetro `thinking` de una petición, según se quiera que el modelo razone o no."""
-    return {"type": "adaptive"} if razonar else {"type": "disabled"}
+def thinking_config(think: bool) -> ThinkingConfigParam:
+    """The `thinking` parameter of a request, depending on whether the model should think."""
+    return {"type": "adaptive"} if think else {"type": "disabled"}
 
 
-def comprobar_turnos(historial: Sequence[MessageParam]) -> None:
-    """Exige la forma que piden todos los proveedores: empieza y acaba el usuario, y alternan.
+def check_turns(history: Sequence[MessageParam]) -> None:
+    """Enforces the shape every provider requires: the user starts and ends, and turns alternate.
 
-    Ollama acepta otras formas sin avisar; Claude las rechaza. Comprobarlo aquí hace
-    que Docket se comporte igual con los dos. Una forma inválida es un error de
-    programación, no un fallo esperable: por eso lanza.
+    Ollama silently accepts other shapes; Claude rejects them. Checking here makes
+    Docket behave the same with both. An invalid shape is a programming error,
+    not an expected failure: that is why it raises.
     """
-    if not historial:
-        raise ValueError("la conversación está vacía")
-    if historial[0]["role"] != "user":
-        raise ValueError("la conversación debe empezar con un mensaje del usuario")
-    for anterior, siguiente in pairwise(historial):
-        if anterior["role"] == siguiente["role"]:
-            raise ValueError(f"hay dos mensajes seguidos con el rol {siguiente['role']!r}")
-    if historial[-1]["role"] != "user":
-        raise ValueError("el último mensaje debe ser del usuario")
+    if not history:
+        raise ValueError("the conversation is empty")
+    if history[0]["role"] != "user":
+        raise ValueError("the conversation must start with a user message")
+    for previous, following in pairwise(history):
+        if previous["role"] == following["role"]:
+            raise ValueError(f"there are two consecutive messages with role {following['role']!r}")
+    if history[-1]["role"] != "user":
+        raise ValueError("the last message must be from the user")
 
 
-async def conversar(
-    cliente: AsyncAnthropic,
-    modelo: str,
-    historial: Sequence[MessageParam],
+async def converse(
+    client: AsyncAnthropic,
+    model: str,
+    history: Sequence[MessageParam],
     *,
     max_tokens: int,
-    sistema: str | None = None,
-    razonar: bool = False,
-    paradas: Sequence[str] = (),
+    system_prompt: str | None = None,
+    think: bool = False,
+    stop_sequences: Sequence[str] = (),
 ) -> Message:
-    """Envía la conversación entera y devuelve la siguiente respuesta del modelo.
+    """Sends the whole conversation and returns the model's next reply.
 
-    El modelo no recuerda nada: cada llamada lleva el historial completo.
+    The model remembers nothing: every call carries the full history.
     """
-    comprobar_turnos(historial)
-    return await cliente.messages.create(
-        model=modelo,
+    check_turns(history)
+    return await client.messages.create(
+        model=model,
         max_tokens=max_tokens,
-        system=sistema if sistema is not None else omit,
-        thinking=configurar_razonamiento(razonar),
-        stop_sequences=list(paradas) if paradas else omit,
-        messages=list(historial),
+        system=system_prompt if system_prompt is not None else omit,
+        thinking=thinking_config(think),
+        stop_sequences=list(stop_sequences) if stop_sequences else omit,
+        messages=list(history),
     )
 
 
-async def preguntar(
-    cliente: AsyncAnthropic,
-    modelo: str,
-    texto: str,
+async def ask(
+    client: AsyncAnthropic,
+    model: str,
+    text: str,
     *,
     max_tokens: int,
-    razonar: bool = False,
+    think: bool = False,
 ) -> Message:
-    """Envía un único mensaje de usuario y devuelve la respuesta completa del modelo."""
-    return await conversar(
-        cliente,
-        modelo,
-        [{"role": "user", "content": texto}],
+    """Sends a single user message and returns the model's full reply."""
+    return await converse(
+        client,
+        model,
+        [{"role": "user", "content": text}],
         max_tokens=max_tokens,
-        razonar=razonar,
+        think=think,
     )
 
 
-def continuar(
-    historial: Sequence[MessageParam], respuesta: Message, siguiente: str
+def continue_conversation(
+    history: Sequence[MessageParam], reply: Message, following: str
 ) -> list[MessageParam]:
-    """Una conversación nueva: la anterior, la respuesta del modelo y el siguiente mensaje."""
+    """A new conversation: the previous one, the model's reply and the next message."""
     return [
-        *historial,
-        {"role": "assistant", "content": respuesta.content},
-        {"role": "user", "content": siguiente},
+        *history,
+        {"role": "assistant", "content": reply.content},
+        {"role": "user", "content": following},
     ]
 
 
-def recortar(historial: Sequence[MessageParam], turnos: int) -> list[MessageParam]:
-    """Los últimos `turnos` mensajes del usuario, con las respuestas que hay entre ellos.
+def trim(history: Sequence[MessageParam], turns: int) -> list[MessageParam]:
+    """The last `turns` user messages, with the replies between them.
 
-    El resultado sigue empezando y acabando con el usuario.
+    The result still starts and ends with the user.
     """
-    if turnos < 1:
-        raise ValueError("hay que conservar al menos un turno")
-    del_usuario = [
-        posicion for posicion, mensaje in enumerate(historial) if mensaje["role"] == "user"
-    ]
-    if len(del_usuario) <= turnos:
-        return list(historial)
-    return list(historial[del_usuario[-turnos] :])
+    if turns < 1:
+        raise ValueError("at least one turn must be kept")
+    from_user = [position for position, message in enumerate(history) if message["role"] == "user"]
+    if len(from_user) <= turns:
+        return list(history)
+    return list(history[from_user[-turns] :])
 
 
-def texto_de(mensaje: Message) -> str:
-    """El texto de una respuesta: la unión de sus bloques de tipo texto."""
-    return "".join(bloque.text for bloque in mensaje.content if bloque.type == "text")
+def text_of(message: Message) -> str:
+    """The text of a reply: its text blocks joined together."""
+    return "".join(block.text for block in message.content if block.type == "text")
 
 
-def cortada(mensaje: Message) -> bool:
-    """Si la respuesta se detuvo por el límite de salida, y no porque el modelo terminara."""
-    return mensaje.stop_reason == "max_tokens"
+def truncated(message: Message) -> bool:
+    """Whether the reply stopped at the output limit, rather than because the model finished."""
+    return message.stop_reason == "max_tokens"
 
 
-def consumo_de(mensaje: Message) -> Consumo:
-    """El consumo de una respuesta, traducido a un tipo de Docket que no depende del SDK."""
-    return Consumo(mensaje.usage.input_tokens, mensaje.usage.output_tokens)
+def usage_of(message: Message) -> Usage:
+    """The usage of a reply, translated into a Docket type that does not depend on the SDK."""
+    return Usage(message.usage.input_tokens, message.usage.output_tokens)
 
 
-type Reloj = Callable[[], float]
-"""Una función que devuelve segundos. En producción, `time.perf_counter`."""
+type Clock = Callable[[], float]
+"""A function that returns seconds. In production, `time.perf_counter`."""
 
 
 @dataclass(frozen=True, slots=True)
-class Tiempos:
-    """Lo que tardó una llamada, en segundos desde que se envió."""
+class Timings:
+    """How long a call took, in seconds since it was sent."""
 
-    primer_token: float | None
-    """Hasta el primer fragmento generado, de texto o de razonamiento."""
+    first_token: float | None
+    """Until the first generated chunk, text or thinking."""
 
-    primer_texto: float | None
-    """Hasta el primer fragmento de texto visible. Razonando, llega después del primer token."""
+    first_text: float | None
+    """Until the first visible text chunk. When thinking, it arrives after the first token."""
 
     total: float
-    """Hasta tener la respuesta completa."""
+    """Until the whole reply has arrived."""
 
 
-def velocidad(consumo: Consumo, tiempos: Tiempos) -> float | None:
-    """Tokens de salida por segundo mientras se generaban, o None si no se puede saber."""
-    if tiempos.primer_token is None or tiempos.total <= tiempos.primer_token:
+def output_speed(usage: Usage, timings: Timings) -> float | None:
+    """Output tokens per second while they were generated, or None if it cannot be known."""
+    if timings.first_token is None or timings.total <= timings.first_token:
         return None
-    return consumo.salida / (tiempos.total - tiempos.primer_token)
+    return usage.output / (timings.total - timings.first_token)
 
 
-class Cronometro:
-    """Mide una llamada: cuándo llega el primer token, el primer texto y el final."""
+class Stopwatch:
+    """Times a call: when the first token, the first text and the end arrive."""
 
-    def __init__(self, reloj: Reloj = time.perf_counter) -> None:
-        self._reloj = reloj
-        self._inicio = reloj()
-        self._primer_token: float | None = None
-        self._primer_texto: float | None = None
+    def __init__(self, clock: Clock = time.perf_counter) -> None:
+        self._clock = clock
+        self._start = clock()
+        self._first_token: float | None = None
+        self._first_text: float | None = None
 
-    def fragmento_recibido(self, *, es_texto: bool) -> None:
-        if self._primer_token is not None and (self._primer_texto is not None or not es_texto):
+    def chunk_received(self, *, is_text: bool) -> None:
+        if self._first_token is not None and (self._first_text is not None or not is_text):
             return
-        instante = self._reloj() - self._inicio
-        if self._primer_token is None:
-            self._primer_token = instante
-        if es_texto and self._primer_texto is None:
-            self._primer_texto = instante
+        instant = self._clock() - self._start
+        if self._first_token is None:
+            self._first_token = instant
+        if is_text and self._first_text is None:
+            self._first_text = instant
 
-    def parar(self) -> Tiempos:
-        return Tiempos(self._primer_token, self._primer_texto, self._reloj() - self._inicio)
-
-
-type Evento = ParsedMessageStreamEvent[None]
-"""Un evento del flujo, tal como lo entrega el SDK."""
+    def stop(self) -> Timings:
+        return Timings(self._first_token, self._first_text, self._clock() - self._start)
 
 
-async def recibir(
-    eventos: AsyncIterable[Evento],
-    cronometro: Cronometro,
-    al_recibir: Callable[[str], None],
+type StreamEvent = ParsedMessageStreamEvent[None]
+"""A stream event, as the SDK delivers it."""
+
+
+async def consume(
+    events: AsyncIterable[StreamEvent],
+    stopwatch: Stopwatch,
+    on_text: Callable[[str], None],
 ) -> None:
-    """Recorre los eventos de un flujo: anota los tiempos y entrega cada fragmento de texto."""
-    async for evento in eventos:
-        if evento.type != "content_block_delta":
+    """Walks the events of a stream: records the timings and delivers each text chunk."""
+    async for event in events:
+        if event.type != "content_block_delta":
             continue
-        if evento.delta.type == "text_delta":
-            cronometro.fragmento_recibido(es_texto=True)
-            al_recibir(evento.delta.text)
+        if event.delta.type == "text_delta":
+            stopwatch.chunk_received(is_text=True)
+            on_text(event.delta.text)
         else:
-            cronometro.fragmento_recibido(es_texto=False)
+            stopwatch.chunk_received(is_text=False)
 
 
-async def conversar_en_directo(
-    cliente: AsyncAnthropic,
-    modelo: str,
-    historial: Sequence[MessageParam],
+async def converse_streaming(
+    client: AsyncAnthropic,
+    model: str,
+    history: Sequence[MessageParam],
     *,
     max_tokens: int,
-    sistema: str | None = None,
-    razonar: bool = False,
-    al_recibir: Callable[[str], None] = lambda _: None,
-    reloj: Reloj = time.perf_counter,
-) -> tuple[Message, Tiempos]:
-    """Como `conversar`, pero recibe la respuesta en fragmentos según se genera.
+    system_prompt: str | None = None,
+    think: bool = False,
+    on_text: Callable[[str], None] = lambda _: None,
+    clock: Clock = time.perf_counter,
+) -> tuple[Message, Timings]:
+    """Like `converse`, but receives the reply in chunks as it is generated.
 
-    Cada fragmento de texto se entrega a `al_recibir` en cuanto llega. Devuelve la
-    respuesta completa, igual que `conversar`, y lo que tardó.
+    Each text chunk is handed to `on_text` as soon as it arrives. It returns the
+    whole reply, just like `converse`, and how long it took.
     """
-    comprobar_turnos(historial)
-    cronometro = Cronometro(reloj)
-    async with cliente.messages.stream(
-        model=modelo,
+    check_turns(history)
+    stopwatch = Stopwatch(clock)
+    async with client.messages.stream(
+        model=model,
         max_tokens=max_tokens,
-        system=sistema if sistema is not None else omit,
-        thinking=configurar_razonamiento(razonar),
-        messages=list(historial),
-    ) as flujo:
-        await recibir(flujo, cronometro, al_recibir)
-        mensaje = await flujo.get_final_message()
-    return mensaje, cronometro.parar()
+        system=system_prompt if system_prompt is not None else omit,
+        thinking=thinking_config(think),
+        messages=list(history),
+    ) as stream:
+        await consume(stream, stopwatch, on_text)
+        message = await stream.get_final_message()
+    return message, stopwatch.stop()

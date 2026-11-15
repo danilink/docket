@@ -1,47 +1,47 @@
 import pytest
 from anthropic.types import Message, MessageParam
 
-from docket.ajustes import Ajustes
-from docket.coste import Consumo
+from docket.cost import Usage
 from docket.llm import (
-    comprobar_turnos,
-    configurar_razonamiento,
-    consumo_de,
-    continuar,
-    conversar,
-    cortada,
-    crear_cliente,
-    preguntar,
-    recortar,
-    texto_de,
+    ask,
+    check_turns,
+    continue_conversation,
+    converse,
+    create_client,
+    text_of,
+    thinking_config,
+    trim,
+    truncated,
+    usage_of,
 )
+from docket.settings import Settings
 
 
-def test_crear_cliente_apunta_a_la_direccion_indicada() -> None:
-    cliente = crear_cliente("http://localhost:11434", "ollama", plazo=5)
+def test_create_client_points_to_the_given_url() -> None:
+    client = create_client("http://localhost:11434", "ollama", timeout=5)
 
-    assert str(cliente.base_url) == "http://localhost:11434"
-    assert cliente.timeout == 5
+    assert str(client.base_url) == "http://localhost:11434"
+    assert client.timeout == 5
 
 
 @pytest.mark.parametrize(
-    ("razonar", "tipo"),
+    ("think", "rate"),
     [
-        pytest.param(False, "disabled", id="sin razonar"),
-        pytest.param(True, "adaptive", id="razonando"),
+        pytest.param(False, "disabled", id="not thinking"),
+        pytest.param(True, "adaptive", id="thinking"),
     ],
 )
-def test_configurar_razonamiento(razonar: bool, tipo: str) -> None:
-    assert configurar_razonamiento(razonar) == {"type": tipo}
+def test_thinking_config(think: bool, rate: str) -> None:
+    assert thinking_config(think) == {"type": rate}
 
 
-def test_texto_de_une_los_bloques_de_texto_y_salta_el_razonamiento() -> None:
-    mensaje = Message.model_validate(
+def test_text_of_joins_text_blocks_and_skips_thinking() -> None:
+    message = Message.model_validate(
         {
             "id": "msg_1",
             "type": "message",
             "role": "assistant",
-            "model": "un-modelo",
+            "model": "some-model",
             "content": [
                 {"type": "thinking", "thinking": "50 menos 48 son 2.", "signature": ""},
                 {"type": "text", "text": "Faltan 2 "},
@@ -52,76 +52,74 @@ def test_texto_de_une_los_bloques_de_texto_y_salta_el_razonamiento() -> None:
         }
     )
 
-    assert texto_de(mensaje) == "Faltan 2 arandelas."
+    assert text_of(message) == "Faltan 2 arandelas."
 
 
-def mensaje_que_para_por(motivo: str) -> Message:
+def message_stopping_for(reason: str) -> Message:
     return Message.model_validate(
         {
             "id": "msg_1",
             "type": "message",
             "role": "assistant",
-            "model": "un-modelo",
+            "model": "some-model",
             "content": [{"type": "text", "text": "Un pedido de compra es"}],
-            "stop_reason": motivo,
+            "stop_reason": reason,
             "usage": {"input_tokens": 20, "output_tokens": 5},
         }
     )
 
 
-def test_consumo_de_traduce_el_uso_de_la_respuesta() -> None:
-    assert consumo_de(mensaje_que_para_por("end_turn")) == Consumo(20, 5)
+def test_usage_of_translates_the_reply_usage() -> None:
+    assert usage_of(message_stopping_for("end_turn")) == Usage(20, 5)
 
 
 @pytest.mark.parametrize(
-    ("motivo", "esperado"),
+    ("reason", "expected"),
     [
-        pytest.param("end_turn", False, id="termina"),
-        pytest.param("max_tokens", True, id="se queda sin limite"),
+        pytest.param("end_turn", False, id="finishes"),
+        pytest.param("max_tokens", True, id="runs out of limit"),
     ],
 )
-def test_cortada(motivo: str, esperado: bool) -> None:
-    assert cortada(mensaje_que_para_por(motivo)) is esperado
+def test_truncated(reason: str, expected: bool) -> None:
+    assert truncated(message_stopping_for(reason)) is expected
 
 
-@pytest.mark.modelo
-async def test_el_modelo_responde_a_una_pregunta(ajustes: Ajustes) -> None:
-    cliente = crear_cliente(ajustes.modelo_url, ajustes.modelo_clave.get_secret_value(), plazo=60)
+@pytest.mark.llm
+async def test_the_model_answers_a_question(settings: Settings) -> None:
+    client = create_client(settings.model_url, settings.model_key.get_secret_value(), timeout=60)
 
-    mensaje = await preguntar(cliente, ajustes.modelo, "Di hola en una frase.", max_tokens=40)
+    message = await ask(client, settings.model, "Di hola en una frase.", max_tokens=40)
 
-    assert mensaje.stop_reason == "end_turn"
-    assert texto_de(mensaje) != ""
-    assert mensaje.usage.input_tokens > 0
-    assert mensaje.usage.output_tokens > 0
-
-
-@pytest.mark.modelo
-async def test_con_un_limite_corto_la_respuesta_se_corta(ajustes: Ajustes) -> None:
-    cliente = crear_cliente(ajustes.modelo_url, ajustes.modelo_clave.get_secret_value(), plazo=60)
-
-    mensaje = await preguntar(
-        cliente, ajustes.modelo, "Explica qué es un pedido de compra.", max_tokens=5
-    )
-
-    assert cortada(mensaje)
-    assert mensaje.usage.output_tokens == 5
+    assert message.stop_reason == "end_turn"
+    assert text_of(message) != ""
+    assert message.usage.input_tokens > 0
+    assert message.usage.output_tokens > 0
 
 
-def test_continuar_devuelve_una_conversacion_nueva_sin_tocar_la_anterior() -> None:
-    historial: list[MessageParam] = [{"role": "user", "content": "Me llamo Ana."}]
-    respuesta = mensaje_que_para_por("end_turn")
+@pytest.mark.llm
+async def test_with_a_short_limit_the_reply_is_truncated(settings: Settings) -> None:
+    client = create_client(settings.model_url, settings.model_key.get_secret_value(), timeout=60)
 
-    siguiente = continuar(historial, respuesta, "¿Cómo me llamo?")
+    message = await ask(client, settings.model, "Explica qué es un pedido de compra.", max_tokens=5)
 
-    assert [mensaje["role"] for mensaje in siguiente] == ["user", "assistant", "user"]
-    assert siguiente[1]["content"] == respuesta.content
-    assert siguiente[2]["content"] == "¿Cómo me llamo?"
-    assert len(historial) == 1
+    assert truncated(message)
+    assert message.usage.output_tokens == 5
 
 
-def test_una_conversacion_que_alterna_es_valida() -> None:
-    comprobar_turnos(
+def test_continue_conversation_returns_a_new_one_without_touching_the_old_one() -> None:
+    history: list[MessageParam] = [{"role": "user", "content": "Me llamo Ana."}]
+    reply = message_stopping_for("end_turn")
+
+    following = continue_conversation(history, reply, "¿Cómo me llamo?")
+
+    assert [message["role"] for message in following] == ["user", "assistant", "user"]
+    assert following[1]["content"] == reply.content
+    assert following[2]["content"] == "¿Cómo me llamo?"
+    assert len(history) == 1
+
+
+def test_a_conversation_that_alternates_is_valid() -> None:
+    check_turns(
         [
             {"role": "user", "content": "Hola."},
             {"role": "assistant", "content": "Hola, ¿en qué te ayudo?"},
@@ -131,34 +129,32 @@ def test_una_conversacion_que_alterna_es_valida() -> None:
 
 
 @pytest.mark.parametrize(
-    ("historial", "motivo"),
+    ("history", "reason"),
     [
-        pytest.param([], "vacía", id="vacia"),
+        pytest.param([], "empty", id="empty"),
         pytest.param(
             [{"role": "assistant", "content": "Hola."}, {"role": "user", "content": "¿Qué?"}],
-            "empezar",
-            id="empieza el asistente",
+            "start",
+            id="assistant starts",
         ),
         pytest.param(
             [{"role": "user", "content": "Hola."}, {"role": "user", "content": "¿Estás?"}],
-            "seguidos",
-            id="dos del usuario seguidos",
+            "consecutive",
+            id="two user turns in a row",
         ),
         pytest.param(
             [{"role": "user", "content": "Hola."}, {"role": "assistant", "content": "Hola."}],
-            "último",
-            id="acaba el asistente",
+            "last",
+            id="assistant ends",
         ),
     ],
 )
-def test_una_conversacion_mal_formada_se_rechaza(
-    historial: list[MessageParam], motivo: str
-) -> None:
-    with pytest.raises(ValueError, match=motivo):
-        comprobar_turnos(historial)
+def test_a_malformed_conversation_is_rejected(history: list[MessageParam], reason: str) -> None:
+    with pytest.raises(ValueError, match=reason):
+        check_turns(history)
 
 
-CINCO_MENSAJES: list[MessageParam] = [
+FIVE_MESSAGES: list[MessageParam] = [
     {"role": "user", "content": "u1"},
     {"role": "assistant", "content": "a1"},
     {"role": "user", "content": "u2"},
@@ -168,45 +164,49 @@ CINCO_MENSAJES: list[MessageParam] = [
 
 
 @pytest.mark.parametrize(
-    ("turnos", "contenidos"),
+    ("turns", "contents"),
     [
-        pytest.param(1, ["u3"], id="un turno"),
-        pytest.param(2, ["u2", "a2", "u3"], id="dos turnos"),
-        pytest.param(5, ["u1", "a1", "u2", "a2", "u3"], id="mas turnos de los que hay"),
+        pytest.param(1, ["u3"], id="one turn"),
+        pytest.param(2, ["u2", "a2", "u3"], id="two turns"),
+        pytest.param(5, ["u1", "a1", "u2", "a2", "u3"], id="more turns than there are"),
     ],
 )
-def test_recortar_conserva_los_ultimos_turnos(turnos: int, contenidos: list[str]) -> None:
-    recortado = recortar(CINCO_MENSAJES, turnos)
+def test_trim_keeps_the_last_turns(turns: int, contents: list[str]) -> None:
+    trimmed = trim(FIVE_MESSAGES, turns)
 
-    assert [mensaje["content"] for mensaje in recortado] == contenidos
-    comprobar_turnos(recortado)
-    assert len(CINCO_MENSAJES) == 5
-
-
-def test_recortar_a_cero_turnos_es_un_error() -> None:
-    with pytest.raises(ValueError, match="al menos un turno"):
-        recortar(CINCO_MENSAJES, 0)
+    assert [message["content"] for message in trimmed] == contents
+    check_turns(trimmed)
+    assert len(FIVE_MESSAGES) == 5
 
 
-@pytest.mark.modelo
-async def test_cada_turno_reenvia_todo_lo_anterior(ajustes: Ajustes) -> None:
-    cliente = crear_cliente(ajustes.modelo_url, ajustes.modelo_clave.get_secret_value(), plazo=60)
-    historial: list[MessageParam] = [{"role": "user", "content": "Me llamo Ana."}]
-
-    primera = await conversar(cliente, ajustes.modelo, historial, max_tokens=30)
-    historial = continuar(historial, primera, "¿Cómo me llamo?")
-    segunda = await conversar(cliente, ajustes.modelo, historial, max_tokens=30)
-
-    assert segunda.usage.input_tokens > primera.usage.input_tokens + primera.usage.output_tokens
+def test_trimming_to_zero_turns_is_an_error() -> None:
+    with pytest.raises(ValueError, match="at least one turn"):
+        trim(FIVE_MESSAGES, 0)
 
 
-@pytest.mark.modelo
-async def test_una_secuencia_de_parada_corta_la_respuesta(ajustes: Ajustes) -> None:
-    cliente = crear_cliente(ajustes.modelo_url, ajustes.modelo_clave.get_secret_value(), plazo=60)
-    pregunta: list[MessageParam] = [
+@pytest.mark.llm
+async def test_each_turn_resends_everything_before_it(settings: Settings) -> None:
+    client = create_client(settings.model_url, settings.model_key.get_secret_value(), timeout=60)
+    history: list[MessageParam] = [{"role": "user", "content": "Me llamo Ana."}]
+
+    first_reply = await converse(client, settings.model, history, max_tokens=30)
+    history = continue_conversation(history, first_reply, "¿Cómo me llamo?")
+    second = await converse(client, settings.model, history, max_tokens=30)
+
+    assert (
+        second.usage.input_tokens > first_reply.usage.input_tokens + first_reply.usage.output_tokens
+    )
+
+
+@pytest.mark.llm
+async def test_a_stop_sequence_cuts_the_reply(settings: Settings) -> None:
+    client = create_client(settings.model_url, settings.model_key.get_secret_value(), timeout=60)
+    question: list[MessageParam] = [
         {"role": "user", "content": "Enumera cinco artículos de ferretería en una lista numerada."}
     ]
 
-    mensaje = await conversar(cliente, ajustes.modelo, pregunta, max_tokens=120, paradas=["3."])
+    message = await converse(
+        client, settings.model, question, max_tokens=120, stop_sequences=["3."]
+    )
 
-    assert "3." not in texto_de(mensaje)
+    assert "3." not in text_of(message)

@@ -1,9 +1,9 @@
-"""Docket: pedido, albarán y factura."""
+"""Docket: purchase order, delivery note and invoice."""
 
 
-def saludo(nombre: str) -> str:
-    return f"Hola, {nombre}"
+def greeting(name: str) -> str:
+    return f"Hola, {name}"
 
 
 def main() -> None:
-    print(saludo("docket"))
+    print(greeting("docket"))
