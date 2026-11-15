@@ -5,10 +5,13 @@ un modelo local servido con Ollama, que entiende el mismo formato de peticiones;
 cambiando la dirección, el nombre del modelo y la clave, apunta a Claude.
 """
 
-from collections.abc import Sequence
+import time
+from collections.abc import AsyncIterable, Callable, Sequence
+from dataclasses import dataclass
 from itertools import pairwise
 
 from anthropic import AsyncAnthropic, omit
+from anthropic.lib.streaming import ParsedMessageStreamEvent
 from anthropic.types import Message, MessageParam, ThinkingConfigParam
 
 from docket.coste import Consumo
@@ -124,3 +127,100 @@ def cortada(mensaje: Message) -> bool:
 def consumo_de(mensaje: Message) -> Consumo:
     """El consumo de una respuesta, traducido a un tipo de Docket que no depende del SDK."""
     return Consumo(mensaje.usage.input_tokens, mensaje.usage.output_tokens)
+
+
+type Reloj = Callable[[], float]
+"""Una función que devuelve segundos. En producción, `time.perf_counter`."""
+
+
+@dataclass(frozen=True, slots=True)
+class Tiempos:
+    """Lo que tardó una llamada, en segundos desde que se envió."""
+
+    primer_token: float | None
+    """Hasta el primer fragmento generado, de texto o de razonamiento."""
+
+    primer_texto: float | None
+    """Hasta el primer fragmento de texto visible. Razonando, llega después del primer token."""
+
+    total: float
+    """Hasta tener la respuesta completa."""
+
+
+def velocidad(consumo: Consumo, tiempos: Tiempos) -> float | None:
+    """Tokens de salida por segundo mientras se generaban, o None si no se puede saber."""
+    if tiempos.primer_token is None or tiempos.total <= tiempos.primer_token:
+        return None
+    return consumo.salida / (tiempos.total - tiempos.primer_token)
+
+
+class Cronometro:
+    """Mide una llamada: cuándo llega el primer token, el primer texto y el final."""
+
+    def __init__(self, reloj: Reloj = time.perf_counter) -> None:
+        self._reloj = reloj
+        self._inicio = reloj()
+        self._primer_token: float | None = None
+        self._primer_texto: float | None = None
+
+    def fragmento_recibido(self, *, es_texto: bool) -> None:
+        if self._primer_token is not None and (self._primer_texto is not None or not es_texto):
+            return
+        instante = self._reloj() - self._inicio
+        if self._primer_token is None:
+            self._primer_token = instante
+        if es_texto and self._primer_texto is None:
+            self._primer_texto = instante
+
+    def parar(self) -> Tiempos:
+        return Tiempos(self._primer_token, self._primer_texto, self._reloj() - self._inicio)
+
+
+type Evento = ParsedMessageStreamEvent[None]
+"""Un evento del flujo, tal como lo entrega el SDK."""
+
+
+async def recibir(
+    eventos: AsyncIterable[Evento],
+    cronometro: Cronometro,
+    al_recibir: Callable[[str], None],
+) -> None:
+    """Recorre los eventos de un flujo: anota los tiempos y entrega cada fragmento de texto."""
+    async for evento in eventos:
+        if evento.type != "content_block_delta":
+            continue
+        if evento.delta.type == "text_delta":
+            cronometro.fragmento_recibido(es_texto=True)
+            al_recibir(evento.delta.text)
+        else:
+            cronometro.fragmento_recibido(es_texto=False)
+
+
+async def conversar_en_directo(
+    cliente: AsyncAnthropic,
+    modelo: str,
+    historial: Sequence[MessageParam],
+    *,
+    max_tokens: int,
+    sistema: str | None = None,
+    razonar: bool = False,
+    al_recibir: Callable[[str], None] = lambda _: None,
+    reloj: Reloj = time.perf_counter,
+) -> tuple[Message, Tiempos]:
+    """Como `conversar`, pero recibe la respuesta en fragmentos según se genera.
+
+    Cada fragmento de texto se entrega a `al_recibir` en cuanto llega. Devuelve la
+    respuesta completa, igual que `conversar`, y lo que tardó.
+    """
+    comprobar_turnos(historial)
+    cronometro = Cronometro(reloj)
+    async with cliente.messages.stream(
+        model=modelo,
+        max_tokens=max_tokens,
+        system=sistema if sistema is not None else omit,
+        thinking=configurar_razonamiento(razonar),
+        messages=list(historial),
+    ) as flujo:
+        await recibir(flujo, cronometro, al_recibir)
+        mensaje = await flujo.get_final_message()
+    return mensaje, cronometro.parar()
