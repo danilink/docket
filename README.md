@@ -1,46 +1,53 @@
 # Docket
 
-Compara pedidos, albaranes y facturas, y dice dónde no cuadran. Es el proyecto
-que se construye a lo largo del curso "De Senior Developer a Senior AI Engineer".
+Compares purchase orders, delivery notes and invoices, and says where they do not match.
+It is the project built throughout the course "De Senior Developer a Senior AI Engineer".
 
-## Arranque
+## Getting started
 
 ```bash
 uv sync
-uv run fastapi dev          # http://localhost:8000, documentación en /docs
+uv run fastapi dev          # http://localhost:8000, docs at /docs
 ```
 
-## Calidad
+## Quality
 
 ```bash
 uv run ruff format --check . && uv run ruff check .
 uv run pyright
-uv run pytest --cov         # los tests lentos van aparte: uv run pytest -m lento
+uv run pytest --cov         # slow tests run separately: uv run pytest -m slow
+uv run pytest -m llm        # tests that call a real model (Ollama running)
 ```
 
-## Configuración
+## Configuration
 
-Variables de entorno con el prefijo `DOCKET_`, o un fichero `.env`. Ver `src/docket/ajustes.py`.
+Environment variables with the `DOCKET_` prefix, or a `.env` file. See `src/docket/settings.py`.
 
-| Variable | Por defecto | Qué controla |
+| Variable | Default | What it controls |
 |---|---|---|
-| `DOCKET_PLAZO` | 10 | Segundos de espera por intento de extracción |
-| `DOCKET_CONCURRENCIA` | 20 | Extracciones en curso a la vez |
-| `DOCKET_INTENTOS` | 3 | Intentos por documento |
-| `DOCKET_ESPERA` | 1 | Segundos antes del segundo intento; se dobla en cada uno |
-| `DOCKET_MAX_DOCUMENTOS` | 100 | Documentos por petición |
+| `DOCKET_MODEL_URL` | `http://localhost:11434` | URL of the service that serves the model (Ollama by default) |
+| `DOCKET_MODEL` | `lfm3:1.7b-q4_K_M` | Model name |
+| `DOCKET_MODEL_KEY` | `ollama` | Access key (Ollama does not check it) |
+| `DOCKET_THINK` | `false` | Whether the model thinks before answering |
+| `DOCKET_TIMEOUT` | 10 | Seconds to wait per attempt |
+| `DOCKET_CONCURRENCY` | 20 | Extractions in flight at once |
+| `DOCKET_ATTEMPTS` | 3 | Attempts per document |
+| `DOCKET_BACKOFF` | 1 | Seconds before the second attempt; doubles on each one |
+| `DOCKET_MAX_DOCUMENTS` | 100 | Documents per request |
 
-## Estructura
+## Structure
 
 ```
 src/docket/
-├── modelo.py        dominio: Linea, Pedido, Albaran, Factura
-├── comparacion.py   dominio: comparar un pedido con su albarán
-├── importes.py      dominio: importes con Decimal
-├── lote.py          aplicación: lectura perezosa de lotes
-├── extraccion.py    aplicación: extracción concurrente
-├── ajustes.py       borde: configuración
-└── api/             borde: servicio HTTP
+├── documents.py     domain: Line, PurchaseOrder, DeliveryNote, Invoice
+├── comparison.py    domain: compare a purchase order with its delivery note
+├── amounts.py       domain: amounts with Decimal
+├── cost.py          domain: what a model call costs
+├── batch.py         application: lazy reading of batches
+├── extraction.py    application: concurrent extraction
+├── llm.py           application: access to the language model
+├── settings.py      edge: configuration
+└── api/             edge: HTTP service
 ```
 
-Los imports van hacia dentro: el borde conoce la aplicación y el dominio; el dominio no conoce a nadie.
+Imports point inwards: the edge knows the application and the domain; the domain knows nobody.
