@@ -1,4 +1,4 @@
-"""Comparison of a purchase order with its delivery note."""
+"""Comparison of a purchase order with its delivery note, and of an invoice with its own."""
 
 from dataclasses import dataclass
 from decimal import Decimal
