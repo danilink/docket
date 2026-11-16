@@ -29,8 +29,9 @@ Three layers; imports only point inwards (edge → application → domain).
 
 - **domain**: `documents.py`, `comparison.py`, `amounts.py`, `cost.py`. No I/O, no SDK, no settings.
 - **application**: `batch.py`, `extraction.py`, `llm.py` (the only module that imports `anthropic`).
-- **edge**: `settings.py` (configuration only from the environment) and `api/` (`create_app` builds
-  every dependency; routes translate HTTP and decide nothing; edge models live in `api/schemas.py`).
+- **edge**: `settings.py` (configuration only from the environment, which a local `.env` may
+  fill) and `api/` (`create_app` builds every dependency; routes translate HTTP and decide
+  nothing; edge models live in `api/schemas.py`).
 
 Expected failures are values (`ReadError`, `Unavailable`, `Rejected`); raising is for programming
 errors. `extract_delivery_note` is the only retry layer, so the extractor's SDK client has `retries=0`.

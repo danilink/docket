@@ -89,8 +89,8 @@ async def test_consume_delivers_the_text_and_records_the_timings() -> None:
         fake_stream(
             thinking("Restar"),
             thinking(" 48 de 50."),
-            text("Shortage"),
-            TextEvent(type="text", text="Shortage", snapshot="Shortage"),
+            text("Faltan"),
+            TextEvent(type="text", text="Faltan", snapshot="Faltan"),
             text(" 2."),
             TextEvent(type="text", text=" 2.", snapshot="Faltan 2."),
         ),
@@ -99,7 +99,7 @@ async def test_consume_delivers_the_text_and_records_the_timings() -> None:
     )
     timings = stopwatch.stop()
 
-    assert chunks == ["Shortage", " 2."]
+    assert chunks == ["Faltan", " 2."]
     assert timings.first_token == pytest.approx(0.3)
     assert timings.first_text == pytest.approx(4.7)
 
