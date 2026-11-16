@@ -61,7 +61,10 @@ def pending_skus(order: PurchaseOrder, delivery_note: DeliveryNote) -> list[Sku]
 
 
 def compare(order: PurchaseOrder, delivery_note: DeliveryNote) -> list[Result]:
-    """One result per SKU: first those in the order, then those nobody ordered."""
+    """One result per SKU: first those in the order, then those nobody ordered.
+
+    A line with quantity 0 of a SKU nobody ordered does not count: nothing arrived.
+    """
     received = {line.sku: line.quantity for line in delivery_note.lines}
     ordered_skus = {line.sku for line in order.lines}
 
@@ -71,6 +74,11 @@ def compare(order: PurchaseOrder, delivery_note: DeliveryNote) -> list[Result]:
     not_ordered = [
         NotOrdered(line.sku, line.quantity)
         for line in delivery_note.lines
-        if line.sku not in ordered_skus
+        if line.sku not in ordered_skus and line.quantity > 0
     ]
     return [*from_order, *not_ordered]
+
+
+def fully_matches(order: PurchaseOrder, delivery_note: DeliveryNote) -> bool:
+    """True if every SKU ordered arrives in its exact quantity and nothing else arrives."""
+    return all(isinstance(result, Match) for result in compare(order, delivery_note))

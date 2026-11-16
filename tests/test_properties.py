@@ -47,15 +47,17 @@ def test_a_delivery_note_identical_to_the_order_fully_matches(quantities: dict[s
 
 
 @given(ordered=quantities_by_sku, received=quantities_by_sku)
-def test_compare_gives_one_result_per_sku(
+def test_compare_gives_one_result_per_sku_ordered_or_arrived(
     ordered: dict[str, int], received: dict[str, int]
 ) -> None:
+    """A SKU nobody ordered and of which nothing arrives gets no result."""
     order = PurchaseOrder(reference="PED-1", lines=lines(ordered))
     delivery_note = DeliveryNote(reference="ALB-1", lines=lines(received))
 
     results = compare(order, delivery_note)
 
-    assert sorted(result.sku for result in results) == sorted(ordered | received)
+    arrived = {sku for sku, quantity in received.items() if quantity > 0}
+    assert sorted(result.sku for result in results) == sorted(set(ordered) | arrived)
 
 
 VALID = '{"reference": "alb-1", "lines": [{"sku": "screw-m6", "quantity": 20}]}'
