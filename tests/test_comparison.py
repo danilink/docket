@@ -24,7 +24,7 @@ from docket.comparison import (
     pending_skus,
     reconcile,
 )
-from docket.documents import Invoice, PurchaseOrder, Sku
+from docket.documents import Invoice, InvoiceLine, PurchaseOrder, Sku
 from tests.conftest import MakeDeliveryNote
 
 SCREW = Sku("screw-m6")
@@ -257,3 +257,26 @@ def test_reconcile_is_not_clean_when_something_nobody_ordered_arrives(
     assert reconciliation.clean is False
     assert reconciliation.delivery == (Match(SCREW), Match(WASHER), NotOrdered(NUT, 30))
     assert reconciliation.credit == CreditNote((), Decimal("0"))
+
+
+def test_reconcile_is_not_clean_when_the_invoice_charges_more_than_arrived(
+    order: PurchaseOrder, make_delivery_note: MakeDeliveryNote
+) -> None:
+    """The delivery note matches the order, but the invoice bills 60 washers of the 50 received."""
+    invoice = Invoice(
+        reference="FAC-2292",
+        lines=(
+            InvoiceLine(sku=SCREW, quantity=20, unit_price=Decimal("0.35")),
+            InvoiceLine(sku=WASHER, quantity=60, unit_price=Decimal("0.25")),
+        ),
+        total=Decimal("22.00"),
+    )
+    delivery_note = make_delivery_note(screw_m6=20, washer_8=50)
+
+    reconciliation = reconcile(order, delivery_note, invoice)
+
+    assert reconciliation.clean is False
+    assert reconciliation.delivery == (Match(SCREW), Match(WASHER))
+    assert reconciliation.credit == CreditNote(
+        (NotDelivered(WASHER, 10, Decimal("2.50")),), Decimal("2.50")
+    )
