@@ -4,7 +4,8 @@ Usage: claude -p "..." --output-format stream-json --verbose | uv run python scr
        uv run python scripts/agent_trace.py < session.jsonl
 
 One line per step of the agent loop: what the model asked for (→) and what the
-tool answered (←), and at the end the turns, the time and the tokens.
+tool answered (←), and at the end the turns, the time and the tokens. Steps taken by a
+subagent are indented: they happen in its own context, not in the main session's.
 """
 
 import json
@@ -20,7 +21,16 @@ def short(text: str) -> str:
     return first if len(first) <= WIDTH else first[: WIDTH - 1] + "…"
 
 
-MAIN_ARGUMENTS = ("command", "file_path", "pattern", "path", "url", "skill", "description")
+MAIN_ARGUMENTS = (
+    "command",
+    "file_path",
+    "pattern",
+    "path",
+    "url",
+    "skill",
+    "subagent_type",
+    "description",
+)
 """The argument that best describes each tool call, in order of preference."""
 
 
@@ -42,21 +52,22 @@ def main() -> None:
         if not raw.startswith("{"):
             continue  # warnings the CLI may print among the events
         event = json.loads(raw)
+        indent = "    " if event.get("parent_tool_use_id") else ""
         match event.get("type"):
             case "system" if event.get("subtype") == "init":
                 print(f"model {event['model']} · tools: {describe_tools(event['tools'])}")
             case "assistant":
                 for block in event["message"]["content"]:
                     if block["type"] == "tool_use":
-                        print(describe_call(block["name"], block["input"]))
+                        print(indent + describe_call(block["name"], block["input"]))
                     elif block["type"] == "text" and block["text"].strip():
-                        print(f"  {short(block['text'])}")
+                        print(f"{indent}  {short(block['text'])}")
             case "user":
                 for block in event["message"]["content"]:
                     if block.get("type") == "tool_result":
                         content = block.get("content")
                         text = content if isinstance(content, str) else json.dumps(content)
-                        print(f"← {short(text)}")
+                        print(f"{indent}← {short(text)}")
             case "result":
                 usage = event["usage"]
                 context = (
