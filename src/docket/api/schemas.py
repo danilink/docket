@@ -102,3 +102,9 @@ class CreditNoteResponse(BaseModel, frozen=True):
     """Only what is claimed: an invoiced SKU that arrived has no line here."""
     total: Cents
     """What to claim back, without VAT."""
+
+
+class ClaimResponse(BaseModel, frozen=True):
+    invoice_reference: str
+    text: str
+    """The claim as it is sent to the supplier. In a field, so the reply can grow."""

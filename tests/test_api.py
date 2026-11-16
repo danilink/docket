@@ -197,6 +197,45 @@ async def test_a_credit_note_with_an_invalid_delivery_note_says_which_line_is_wr
     assert error["loc"] == ["body", "delivery_note", "lines", 0, "quantity"]
 
 
+async def test_the_claim_carries_the_text_of_the_credit_note(client: AsyncClient) -> None:
+    """The endpoint redacts nothing: the text is the one `describe_credit_note` writes."""
+    reply = await client.post(
+        "/invoices/claim", json={"invoice": INVOICE, "delivery_note": DELIVERY_NOTE}
+    )
+
+    assert reply.status_code == 200
+    assert reply.json() == {
+        "invoice_reference": "FAC-2291",
+        "text": "washer-8: 2 units not delivered, 0.50 €\nTotal to claim: 0.50 €",
+    }
+
+
+async def test_a_claim_with_nothing_to_claim_says_so(client: AsyncClient) -> None:
+    delivery_note = {
+        **DELIVERY_NOTE,
+        "lines": [{"sku": "screw-m6", "quantity": 20}, {"sku": "washer-8", "quantity": 50}],
+    }
+
+    reply = await client.post(
+        "/invoices/claim", json={"invoice": INVOICE, "delivery_note": delivery_note}
+    )
+
+    assert reply.status_code == 200
+    assert reply.json()["text"] == "Nothing to claim."
+
+
+async def test_a_claim_for_an_invoice_that_does_not_add_up_is_a_422(client: AsyncClient) -> None:
+    invoice = {**INVOICE, "total": "20.00"}
+
+    reply = await client.post(
+        "/invoices/claim", json={"invoice": invoice, "delivery_note": DELIVERY_NOTE}
+    )
+
+    assert reply.status_code == 422
+    (error,) = reply.json()["detail"]
+    assert error["loc"] == ["body", "invoice"]
+
+
 async def test_extract_separates_delivery_notes_from_failed_documents(
     client: AsyncClient,
 ) -> None:
