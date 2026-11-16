@@ -121,5 +121,77 @@
         }
       ]
     }
+  },
+  {
+    "name": "ordered-and-served",
+    "document": "ALBARÁN ALB-6120 · Pedido PED-480\nArtículo     Pedido   Servido\nscrew-m6        30        24\nnut-m6          10        10\nLas 6 unidades restantes de screw-m6 quedan pendientes.",
+    "expected": {
+      "reference": "ALB-6120",
+      "lines": [
+        {
+          "sku": "screw-m6",
+          "quantity": 24
+        },
+        {
+          "sku": "nut-m6",
+          "quantity": 10
+        }
+      ]
+    }
+  },
+  {
+    "name": "out-of-stock",
+    "document": "Albarán n.º ALB-733\n- washer-8: 25 uds.\n- bracket-l: 0 uds. (agotado, sin fecha de reposición)\n- nut-m6: 8 uds.",
+    "expected": {
+      "reference": "ALB-733",
+      "lines": [
+        {
+          "sku": "washer-8",
+          "quantity": 25
+        },
+        {
+          "sku": "nut-m6",
+          "quantity": 8
+        }
+      ]
+    }
+  },
+  {
+    "name": "boxes",
+    "document": "ALBARÁN ALB-2051\nSe entregan 3 cajas de washer-8 (50 unidades por caja)\ny 1 caja de screw-m6 (100 unidades por caja).",
+    "expected": {
+      "reference": "ALB-2051",
+      "lines": [
+        {
+          "sku": "washer-8",
+          "quantity": 150
+        },
+        {
+          "sku": "screw-m6",
+          "quantity": 100
+        }
+      ]
+    }
+  },
+  {
+    "name": "uppercase-skus",
+    "document": "ALBARÁN: ALB-1180\nREF.        UDS\nSCREW-M6     12\nWASHER-8     12\nNUT-M6        6",
+    "expected": {
+      "reference": "ALB-1180",
+      "lines": [
+        {
+          "sku": "screw-m6",
+          "quantity": 12
+        },
+        {
+          "sku": "washer-8",
+          "quantity": 12
+        },
+        {
+          "sku": "nut-m6",
+          "quantity": 6
+        }
+      ]
+    }
   }
 ]
