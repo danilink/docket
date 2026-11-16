@@ -2,6 +2,7 @@
 
 from fastapi import APIRouter, HTTPException, Request
 
+from docket.amounts import with_vat
 from docket.api.dependencies import ExtractorDep, SettingsDep
 from docket.api.schemas import (
     ComparisonRequest,
@@ -10,6 +11,8 @@ from docket.api.schemas import (
     FailedDocument,
     Health,
     MatchedLine,
+    TotalWithVat,
+    TotalWithVatRequest,
     to_matched_line,
 )
 from docket.batch import ReadError
@@ -31,6 +34,18 @@ def health(request: Request) -> Health:
 def compare_documents(body: ComparisonRequest) -> list[MatchedLine]:
     """Compares a purchase order with its delivery note, SKU by SKU."""
     return [to_matched_line(result) for result in compare(body.order, body.delivery_note)]
+
+
+@router.post("/invoices/total-with-vat")
+def total_invoice_with_vat(body: TotalWithVatRequest) -> TotalWithVat:
+    """Totals an invoice with VAT. The rate is a fraction: 0.21 for 21 %."""
+    invoice = body.invoice
+    return TotalWithVat(
+        reference=invoice.reference,
+        base=invoice.total,
+        rate=body.rate,
+        total=with_vat(invoice.total, body.rate),
+    )
 
 
 @router.post("/delivery-notes/extraction")
