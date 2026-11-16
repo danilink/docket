@@ -305,10 +305,28 @@ async def converse_streaming(
 
 
 EXTRACTION_PROMPT = (
-    "Extraes los datos de albaranes. Responde solo con un JSON con las claves "
-    '"reference" (texto) y "lines" (lista de objetos con "sku" y "quantity").'
+    """Extraes los datos de albaranes.
+
+Tu respuesta es un único JSON escrito en una sola línea: empieza por { y acaba por }. Después de
+esa llave de cierre no escribes nada más.
+
+Las claves, todas entre comillas dobles:
+- "reference": solo el código del albarán, con la forma ALB-<número> y en mayúsculas. No copias
+  palabras como "ALBARÁN" o "N.º", ni los códigos de pedido (PED-...) o de factura (FAC-...).
+- "lines": lista de objetos con exactamente las claves "sku" (texto) y "quantity" (entero).
+  Ninguna otra clave: los precios y los importes no se extraen.
+
+Ejemplo de respuesta completa:
+"""
+    '{"reference": "ALB-21", "lines": [{"sku": "screw-m6", "quantity": 4}, '
+    '{"sku": "washer-8", "quantity": 10}]}'
 )
-"""System instructions of the extractor. They are data for the model: they stay in Spanish."""
+"""System instructions of the extractor. They are data for the model: they stay in Spanish.
+
+Every sentence here answers a failure seen with the local model: a closing ``` after the JSON,
+the label copied into the reference ("ALBARÁN N.º ALB-7731") and a "price" key the document
+shows and the delivery note does not have.
+"""
 
 
 @dataclass(frozen=True, slots=True)
