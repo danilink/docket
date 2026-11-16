@@ -215,6 +215,16 @@ def test_describe_credit_note_totals_every_line(
     )
 
 
+def test_describe_credit_note_says_unit_for_a_single_one(
+    invoice: Invoice, make_delivery_note: MakeDeliveryNote
+) -> None:
+    note = credit_note(invoice, make_delivery_note(screw_m6=20, washer_8=49))
+
+    assert describe_credit_note(note) == (
+        "washer-8: 1 unit not delivered, 0.25 €\nTotal to claim: 0.25 €"
+    )
+
+
 def test_describe_credit_note_with_nothing_to_claim() -> None:
     assert describe_credit_note(CreditNote((), Decimal("0"))) == "Nothing to claim."
 
