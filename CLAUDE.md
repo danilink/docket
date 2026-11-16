@@ -44,6 +44,8 @@ errors. `extract_delivery_note` is the only retry layer, so the extractor's SDK 
   `uv run python scripts/measure_prompt.py` (the current prompt) and `--prompt-file` (a candidate),
   and report how many replies validate. "It should work better" is not a result.
 - **Text sent to the model is data and stays in Spanish**, like the documents. Code is in English.
+  So is the text Docket sends out, such as the claim to the supplier: a product decision taken in
+  lesson 2.7, not an oversight. Changing it is a decision for the team, not for a session.
 - **Do not weaken an existing test to make it pass.** Change one only when the task changes the
   behavior it checks, and say which test and why in your summary.
 - **Test doubles meet the protocol** (see `tests/doubles.py`); never `unittest.mock`. They answer at
