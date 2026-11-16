@@ -9,18 +9,21 @@ from docket.api.schemas import (
     ComparisonRequest,
     CreditNoteRequest,
     CreditNoteResponse,
+    CreditSummary,
     ExtractionRequest,
     ExtractionResponse,
     FailedDocument,
     Health,
     MatchedLine,
+    ReconciliationRequest,
+    ReconciliationResponse,
     TotalWithVat,
     TotalWithVatRequest,
     to_matched_line,
     to_not_delivered_line,
 )
 from docket.batch import ReadError
-from docket.comparison import compare, credit_note, describe_credit_note
+from docket.comparison import compare, credit_note, describe_credit_note, reconcile
 from docket.documents import DeliveryNote
 from docket.extraction import extract_batch
 
@@ -70,6 +73,20 @@ def claim_for_invoice(body: CreditNoteRequest) -> ClaimResponse:
     claimed = credit_note(body.invoice, body.delivery_note)
     return ClaimResponse(
         invoice_reference=body.invoice.reference, text=describe_credit_note(claimed)
+    )
+
+
+@router.post("/reconciliations")
+def reconcile_documents(body: ReconciliationRequest) -> ReconciliationResponse:
+    """Compares the delivery note with the order and with the invoice, in one answer."""
+    reconciliation = reconcile(body.order, body.delivery_note, body.invoice)
+    return ReconciliationResponse(
+        clean=reconciliation.clean,
+        delivery=tuple(to_matched_line(result) for result in reconciliation.delivery),
+        credit=CreditSummary(
+            lines=tuple(to_not_delivered_line(line) for line in reconciliation.credit.lines),
+            total=reconciliation.credit.total,
+        ),
     )
 
 

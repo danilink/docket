@@ -236,6 +236,60 @@ async def test_a_claim_for_an_invoice_that_does_not_add_up_is_a_422(client: Asyn
     assert error["loc"] == ["body", "invoice"]
 
 
+async def test_the_reconciliation_carries_both_comparisons(client: AsyncClient) -> None:
+    reply = await client.post(
+        "/reconciliations",
+        json={"order": ORDER, "delivery_note": DELIVERY_NOTE, "invoice": INVOICE},
+    )
+
+    assert reply.status_code == 200
+    assert reply.json() == {
+        "clean": False,
+        "delivery": [
+            {"sku": "screw-m6", "result": "match", "units": 0},
+            {"sku": "washer-8", "result": "shortage", "units": 2},
+        ],
+        "credit": {
+            "lines": [{"sku": "washer-8", "units": 2, "amount": "0.50"}],
+            "total": "0.50",
+        },
+    }
+
+
+async def test_a_delivery_note_that_matches_order_and_invoice_is_clean(
+    client: AsyncClient,
+) -> None:
+    delivery_note = {
+        **DELIVERY_NOTE,
+        "lines": [{"sku": "screw-m6", "quantity": 20}, {"sku": "washer-8", "quantity": 50}],
+    }
+
+    reply = await client.post(
+        "/reconciliations",
+        json={"order": ORDER, "delivery_note": delivery_note, "invoice": INVOICE},
+    )
+
+    assert reply.status_code == 200
+    assert reply.json() == {
+        "clean": True,
+        "delivery": [
+            {"sku": "screw-m6", "result": "match", "units": 0},
+            {"sku": "washer-8", "result": "match", "units": 0},
+        ],
+        "credit": {"lines": [], "total": "0.00"},
+    }
+
+
+async def test_a_reconciliation_without_the_invoice_is_a_422(client: AsyncClient) -> None:
+    reply = await client.post(
+        "/reconciliations", json={"order": ORDER, "delivery_note": DELIVERY_NOTE}
+    )
+
+    assert reply.status_code == 422
+    (error,) = reply.json()["detail"]
+    assert error["loc"] == ["body", "invoice"]
+
+
 async def test_extract_separates_delivery_notes_from_failed_documents(
     client: AsyncClient,
 ) -> None:
