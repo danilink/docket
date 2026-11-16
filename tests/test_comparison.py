@@ -18,6 +18,7 @@ from docket.comparison import (
     compare_line,
     credit_note,
     describe,
+    describe_credit_note,
     fully_delivered,
     fully_matches,
     pending_skus,
@@ -188,3 +189,30 @@ def test_fully_delivered(
     make_delivery_note: MakeDeliveryNote,
 ) -> None:
     assert fully_delivered(invoice, make_delivery_note(**delivered)) is expected
+
+
+def test_describe_credit_note_writes_the_claimed_line_and_the_total(
+    invoice: Invoice, make_delivery_note: MakeDeliveryNote
+) -> None:
+    note = credit_note(invoice, make_delivery_note(screw_m6=20, washer_8=48))
+
+    assert describe_credit_note(note) == (
+        "washer-8: 2 units not delivered, 0.50 €\nTotal to claim: 0.50 €"
+    )
+
+
+def test_describe_credit_note_totals_every_line(
+    invoice: Invoice, make_delivery_note: MakeDeliveryNote
+) -> None:
+    """Nothing arrived: both invoiced SKUs are claimed, in the invoice's order."""
+    note = credit_note(invoice, make_delivery_note())
+
+    assert describe_credit_note(note) == (
+        "screw-m6: 20 units not delivered, 7.00 €\n"
+        "washer-8: 50 units not delivered, 12.50 €\n"
+        "Total to claim: 19.50 €"
+    )
+
+
+def test_describe_credit_note_with_nothing_to_claim() -> None:
+    assert describe_credit_note(CreditNote((), Decimal("0"))) == "Nothing to claim."
