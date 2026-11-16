@@ -3,10 +3,19 @@
 from decimal import Decimal
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import AfterValidator, BaseModel, Field
 
-from docket.comparison import Match, NotOrdered, Result, Shortage, Surplus
+from docket.amounts import CENT
+from docket.comparison import Match, NotDelivered, NotOrdered, Result, Shortage, Surplus
 from docket.documents import Amount, DeliveryNote, Invoice, PurchaseOrder, Sku
+
+
+def _to_cents(amount: Decimal) -> Decimal:
+    """Money leaves with two decimals: Decimal("0") goes out as "0.00", not as "0"."""
+    return amount.quantize(CENT)
+
+
+Cents = Annotated[Amount, AfterValidator(_to_cents)]
 
 
 class ComparisonRequest(BaseModel, frozen=True, extra="forbid"):
@@ -68,3 +77,28 @@ class TotalWithVat(BaseModel, frozen=True):
     rate: VatRate
     total: Amount
     """The base with VAT applied, rounded to the cent."""
+
+
+class CreditNoteRequest(BaseModel, frozen=True, extra="forbid"):
+    invoice: Invoice
+    delivery_note: DeliveryNote
+
+
+class NotDeliveredLine(BaseModel, frozen=True):
+    sku: Sku
+    units: int
+    amount: Cents
+
+
+def to_not_delivered_line(line: NotDelivered) -> NotDeliveredLine:
+    """Turns a domain line into its public form."""
+    return NotDeliveredLine(sku=line.sku, units=line.units, amount=line.amount)
+
+
+class CreditNoteResponse(BaseModel, frozen=True):
+    invoice_reference: str
+    delivery_note_reference: str
+    lines: tuple[NotDeliveredLine, ...]
+    """Only what is claimed: an invoiced SKU that arrived has no line here."""
+    total: Cents
+    """What to claim back, without VAT."""

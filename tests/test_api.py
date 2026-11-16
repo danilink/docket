@@ -1,9 +1,11 @@
+from decimal import Decimal
+
 import pytest
 from httpx import AsyncClient
 
 from docket.api.app import build_extractor
-from docket.api.schemas import MatchedLine, to_matched_line
-from docket.comparison import Match, NotOrdered, Result, Shortage, Surplus
+from docket.api.schemas import MatchedLine, to_matched_line, to_not_delivered_line
+from docket.comparison import Match, NotDelivered, NotOrdered, Result, Shortage, Surplus
 from docket.documents import Sku
 from docket.extraction import SimulatedExtractor
 from docket.llm import LlmExtractor
@@ -52,6 +54,21 @@ def test_each_result_has_its_public_form(result: Result, kind: str, units: int) 
     assert to_matched_line(result) == MatchedLine.model_validate(
         {"sku": "nut-m6", "result": kind, "units": units}
     )
+
+
+@pytest.mark.parametrize(
+    ("line", "amount"),
+    [
+        pytest.param(NotDelivered(NUT, 2, Decimal("0.50")), "0.50", id="two units"),
+        pytest.param(NotDelivered(NUT, 30, Decimal("10.5")), "10.50", id="always two decimals"),
+    ],
+)
+def test_each_claimed_line_has_its_public_form(line: NotDelivered, amount: str) -> None:
+    assert to_not_delivered_line(line).model_dump(mode="json") == {
+        "sku": "nut-m6",
+        "units": line.units,
+        "amount": amount,
+    }
 
 
 async def test_compare_returns_one_result_per_sku(client: AsyncClient) -> None:
@@ -118,6 +135,66 @@ async def test_an_invoice_whose_total_does_not_match_its_lines_is_a_422(
     (error,) = reply.json()["detail"]
     assert error["loc"] == ["body", "invoice"]
     assert "the lines add up to" in error["msg"]
+
+
+async def test_the_credit_note_claims_the_units_invoiced_and_not_delivered(
+    client: AsyncClient,
+) -> None:
+    """Two washers were invoiced at 0.25 and never arrived."""
+    reply = await client.post(
+        "/invoices/credit-note", json={"invoice": INVOICE, "delivery_note": DELIVERY_NOTE}
+    )
+
+    assert reply.status_code == 200
+    assert reply.json() == {
+        "invoice_reference": "FAC-2291",
+        "delivery_note_reference": "ALB-7731",
+        "lines": [{"sku": "washer-8", "units": 2, "amount": "0.50"}],
+        "total": "0.50",
+    }
+
+
+async def test_a_credit_note_with_nothing_to_claim_totals_zero(client: AsyncClient) -> None:
+    delivery_note = {
+        **DELIVERY_NOTE,
+        "lines": [{"sku": "screw-m6", "quantity": 20}, {"sku": "washer-8", "quantity": 50}],
+    }
+
+    reply = await client.post(
+        "/invoices/credit-note", json={"invoice": INVOICE, "delivery_note": delivery_note}
+    )
+
+    assert reply.status_code == 200
+    assert reply.json()["lines"] == []
+    assert reply.json()["total"] == "0.00"
+
+
+async def test_a_credit_note_for_an_invoice_that_does_not_add_up_is_a_422(
+    client: AsyncClient,
+) -> None:
+    invoice = {**INVOICE, "total": "20.00"}
+
+    reply = await client.post(
+        "/invoices/credit-note", json={"invoice": invoice, "delivery_note": DELIVERY_NOTE}
+    )
+
+    assert reply.status_code == 422
+    (error,) = reply.json()["detail"]
+    assert error["loc"] == ["body", "invoice"]
+
+
+async def test_a_credit_note_with_an_invalid_delivery_note_says_which_line_is_wrong(
+    client: AsyncClient,
+) -> None:
+    delivery_note = {**DELIVERY_NOTE, "lines": [{"sku": "screw-m6", "quantity": "twenty"}]}
+
+    reply = await client.post(
+        "/invoices/credit-note", json={"invoice": INVOICE, "delivery_note": delivery_note}
+    )
+
+    assert reply.status_code == 422
+    (error,) = reply.json()["detail"]
+    assert error["loc"] == ["body", "delivery_note", "lines", 0, "quantity"]
 
 
 async def test_extract_separates_delivery_notes_from_failed_documents(
