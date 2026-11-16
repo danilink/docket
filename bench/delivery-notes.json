@@ -1,0 +1,125 @@
+[
+  {
+    "name": "table-with-signature",
+    "document": "FERRETERÍA DEL NORTE, S.L.\nALBARÁN N.º ALB-7731\nFecha: 12/03/2026\nCliente: Talleres Vega (PED-1042)\n\nCant.  Artículo\n20     screw-m6\n50     washer-8\n\nRecibido conforme. Firma del transportista.",
+    "expected": {
+      "reference": "ALB-7731",
+      "lines": [
+        {
+          "sku": "screw-m6",
+          "quantity": 20
+        },
+        {
+          "sku": "washer-8",
+          "quantity": 50
+        }
+      ]
+    }
+  },
+  {
+    "name": "shortage-note",
+    "document": "Albarán de entrega núm. ALB-0042 (copia para el cliente)\nProveedor: Suministros Ibéricos\nReferencia de pedido del cliente: PED-9001\n\n- 12 uds. de nut-m6\n- 3 uds. de bracket-l\n\nObservaciones: faltan 2 unidades de bracket-l, se servirán en el próximo envío.",
+    "expected": {
+      "reference": "ALB-0042",
+      "lines": [
+        {
+          "sku": "nut-m6",
+          "quantity": 12
+        },
+        {
+          "sku": "bracket-l",
+          "quantity": 3
+        }
+      ]
+    }
+  },
+  {
+    "name": "prices-column",
+    "document": "DELIVERY NOTE / ALBARÁN\nN.º: ALB-512        Pedido: PED-77\nTransportista: SEUR\n\nSKU          CANTIDAD   PRECIO\nwasher-8     100        0,12 €\nscrew-m6     40         0,35 €\n\nTotal mercancía: 26,00 €\nPágina 1 de 1",
+    "expected": {
+      "reference": "ALB-512",
+      "lines": [
+        {
+          "sku": "washer-8",
+          "quantity": 100
+        },
+        {
+          "sku": "screw-m6",
+          "quantity": 40
+        }
+      ]
+    }
+  },
+  {
+    "name": "quantities-in-words",
+    "document": "Albarán ALB-3\nAlmacén central, muelle 4.\nEntregado a: Industrias Nova, S.A.\n\nSe entregan cuarenta (40) unidades de nut-m6 y cinco (5) unidades de screw-m6.\n\nEste documento no tiene valor de factura.",
+    "expected": {
+      "reference": "ALB-3",
+      "lines": [
+        {
+          "sku": "nut-m6",
+          "quantity": 40
+        },
+        {
+          "sku": "screw-m6",
+          "quantity": 5
+        }
+      ]
+    }
+  },
+  {
+    "name": "invoice-reference",
+    "document": "ALBARÁN DE SALIDA\nNúmero de albarán: ALB-88215\nFactura asociada: FAC-2201\n\nLíneas:\n  1. bracket-l ....... 7\n  2. washer-8 ........ 7\n  3. screw-m6 ....... 14\n\nGracias por su confianza.",
+    "expected": {
+      "reference": "ALB-88215",
+      "lines": [
+        {
+          "sku": "bracket-l",
+          "quantity": 7
+        },
+        {
+          "sku": "washer-8",
+          "quantity": 7
+        },
+        {
+          "sku": "screw-m6",
+          "quantity": 14
+        }
+      ]
+    }
+  },
+  {
+    "name": "reference-twice",
+    "document": "Suministros Ibéricos, S.A.            ALBARÁN N.º   ALB-4410\n---------------------------------------------------------------\nLes adjuntamos el ALBARÁN N.º ALB-4410 correspondiente al pedido PED-22.\n\nArtículos servidos:\nscrew-m6 ........ 15\nnut-m6 .......... 15\n\nAtentamente, el departamento de expediciones.",
+    "expected": {
+      "reference": "ALB-4410",
+      "lines": [
+        {
+          "sku": "screw-m6",
+          "quantity": 15
+        },
+        {
+          "sku": "nut-m6",
+          "quantity": 15
+        }
+      ]
+    }
+  },
+  {
+    "name": "lowercase",
+    "document": "albarán de entrega\nref. albarán: alb-9 / ped-3\n\n2 x bracket-l\n6 x washer-8\n\n* Mercancía revisada en el muelle. Cualquier incidencia, comuníquela en 48 h.",
+    "expected": {
+      "reference": "ALB-9",
+      "lines": [
+        {
+          "sku": "bracket-l",
+          "quantity": 2
+        },
+        {
+          "sku": "washer-8",
+          "quantity": 6
+        }
+      ]
+    }
+  }
+]
