@@ -9,6 +9,7 @@ from docket.comparison import (
     compare,
     compare_line,
     describe,
+    fully_matches,
     pending_skus,
 )
 from docket.documents import PurchaseOrder, Sku
@@ -56,3 +57,35 @@ def test_compare_includes_what_is_missing_and_what_nobody_ordered(
         Shortage(WASHER, 50),
         NotOrdered(NUT, 30),
     ]
+
+
+def test_compare_ignores_an_empty_line_of_what_nobody_ordered(
+    order: PurchaseOrder, make_delivery_note: MakeDeliveryNote
+) -> None:
+    delivery_note = make_delivery_note(screw_m6=20, washer_8=50, nut_m6=0)
+
+    assert compare(order, delivery_note) == [Match(SCREW), Match(WASHER)]
+    assert fully_matches(order, delivery_note) is True
+
+
+@pytest.mark.parametrize(
+    ("delivered", "expected"),
+    [
+        pytest.param({"screw_m6": 20, "washer_8": 50}, True, id="everything in its quantity"),
+        pytest.param({"washer_8": 50, "screw_m6": 20}, True, id="lines in another order"),
+        pytest.param({"screw_m6": 20, "washer_8": 48}, False, id="short of one SKU"),
+        pytest.param({"screw_m6": 25, "washer_8": 50}, False, id="over on one SKU"),
+        pytest.param({"screw_m6": 20}, False, id="a SKU missing"),
+        pytest.param(
+            {"screw_m6": 20, "washer_8": 50, "nut_m6": 30}, False, id="something nobody ordered"
+        ),
+        pytest.param({}, False, id="empty delivery note"),
+    ],
+)
+def test_fully_matches(
+    delivered: dict[str, int],
+    expected: bool,
+    order: PurchaseOrder,
+    make_delivery_note: MakeDeliveryNote,
+) -> None:
+    assert fully_matches(order, make_delivery_note(**delivered)) is expected
