@@ -4,6 +4,7 @@ import pytest
 
 from docket.comparison import (
     BillingResult,
+    CreditNote,
     Delivered,
     Match,
     NotDelivered,
@@ -11,14 +12,17 @@ from docket.comparison import (
     Result,
     Shortage,
     Surplus,
+    check_invoice,
     check_line,
     compare,
     compare_line,
+    credit_note,
     describe,
+    fully_delivered,
     fully_matches,
     pending_skus,
 )
-from docket.documents import PurchaseOrder, Sku
+from docket.documents import Invoice, PurchaseOrder, Sku
 from tests.conftest import MakeDeliveryNote
 
 SCREW = Sku("screw-m6")
@@ -109,3 +113,78 @@ def test_fully_matches(
     make_delivery_note: MakeDeliveryNote,
 ) -> None:
     assert fully_matches(order, make_delivery_note(**delivered)) is expected
+
+
+def test_check_invoice_follows_the_invoice_order(
+    invoice: Invoice, make_delivery_note: MakeDeliveryNote
+) -> None:
+    delivery_note = make_delivery_note(washer_8=48, screw_m6=20)
+
+    assert check_invoice(invoice, delivery_note) == [
+        Delivered(SCREW),
+        NotDelivered(WASHER, 2, Decimal("0.50")),
+    ]
+
+
+def test_check_invoice_gives_no_result_for_what_arrived_and_was_not_invoiced(
+    invoice: Invoice, make_delivery_note: MakeDeliveryNote
+) -> None:
+    """There is nothing to claim for it and the invoice puts no price on it."""
+    delivery_note = make_delivery_note(screw_m6=20, washer_8=50, nut_m6=30)
+
+    assert check_invoice(invoice, delivery_note) == [Delivered(SCREW), Delivered(WASHER)]
+
+
+def test_credit_note_claims_the_units_invoiced_and_not_delivered(
+    invoice: Invoice, make_delivery_note: MakeDeliveryNote
+) -> None:
+    delivery_note = make_delivery_note(screw_m6=20, washer_8=48)
+
+    assert credit_note(invoice, delivery_note) == CreditNote(
+        (NotDelivered(WASHER, 2, Decimal("0.50")),), Decimal("0.50")
+    )
+
+
+def test_credit_note_claims_a_whole_sku_missing_from_the_delivery_note(
+    invoice: Invoice, make_delivery_note: MakeDeliveryNote
+) -> None:
+    delivery_note = make_delivery_note(screw_m6=20)
+
+    assert credit_note(invoice, delivery_note) == CreditNote(
+        (NotDelivered(WASHER, 50, Decimal("12.50")),), Decimal("12.50")
+    )
+
+
+def test_credit_note_claims_nothing_when_the_delivery_note_covers_the_invoice(
+    invoice: Invoice, make_delivery_note: MakeDeliveryNote
+) -> None:
+    delivery_note = make_delivery_note(screw_m6=20, washer_8=50)
+
+    note = credit_note(invoice, delivery_note)
+
+    assert note.lines == ()
+    assert note.total == Decimal("0")
+    assert fully_delivered(invoice, delivery_note) is True
+
+
+@pytest.mark.parametrize(
+    ("delivered", "expected"),
+    [
+        pytest.param({"screw_m6": 20, "washer_8": 50}, True, id="everything in its quantity"),
+        pytest.param({"washer_8": 50, "screw_m6": 20}, True, id="lines in another order"),
+        pytest.param({"screw_m6": 25, "washer_8": 50}, True, id="more than invoiced of one SKU"),
+        pytest.param(
+            {"screw_m6": 20, "washer_8": 50, "nut_m6": 30}, True, id="something not invoiced"
+        ),
+        pytest.param({"screw_m6": 20, "washer_8": 48}, False, id="short of one SKU"),
+        pytest.param({"screw_m6": 20}, False, id="a SKU missing"),
+        pytest.param({}, False, id="empty delivery note"),
+    ],
+)
+def test_fully_delivered(
+    delivered: dict[str, int],
+    expected: bool,
+    invoice: Invoice,
+    make_delivery_note: MakeDeliveryNote,
+) -> None:
+    assert fully_delivered(invoice, make_delivery_note(**delivered)) is expected

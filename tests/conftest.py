@@ -1,12 +1,13 @@
 """Shared fixtures. pytest discovers them just by being in conftest.py."""
 
 from collections.abc import AsyncIterator, Callable
+from decimal import Decimal
 
 import pytest
 from httpx import ASGITransport, AsyncClient
 
 from docket.api.app import create_app
-from docket.documents import DeliveryNote, Line, PurchaseOrder, Sku
+from docket.documents import DeliveryNote, Invoice, InvoiceLine, Line, PurchaseOrder, Sku
 from docket.extraction import Extractor
 from docket.settings import Settings
 from tests.doubles import InstantExtractor
@@ -23,6 +24,19 @@ def lines(quantities: dict[str, int]) -> tuple[Line, ...]:
 def order() -> PurchaseOrder:
     """The reference order: 20 screws and 50 washers."""
     return PurchaseOrder(reference="PED-1042", lines=lines({"screw-m6": 20, "washer-8": 50}))
+
+
+@pytest.fixture
+def invoice() -> Invoice:
+    """The reference order with prices: 20 screws at 0.35 and 50 washers at 0.25."""
+    return Invoice(
+        reference="FAC-2291",
+        lines=(
+            InvoiceLine(sku=Sku("screw-m6"), quantity=20, unit_price=Decimal("0.35")),
+            InvoiceLine(sku=Sku("washer-8"), quantity=50, unit_price=Decimal("0.25")),
+        ),
+        total=Decimal("19.50"),
+    )
 
 
 @pytest.fixture

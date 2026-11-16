@@ -7,8 +7,8 @@ from hypothesis import strategies as st
 
 from docket.amounts import with_vat
 from docket.batch import read_delivery_notes, summarize
-from docket.comparison import Match, compare
-from docket.documents import DeliveryNote, Line, PurchaseOrder, Sku
+from docket.comparison import Match, compare, credit_note, fully_delivered
+from docket.documents import DeliveryNote, Invoice, InvoiceLine, Line, PurchaseOrder, Sku
 
 amounts = st.decimals(min_value=0, max_value=1_000_000, places=2)
 rates = st.sampled_from([Decimal("0"), Decimal("0.04"), Decimal("0.10"), Decimal("0.21")])
@@ -18,9 +18,29 @@ quantities_by_sku = st.dictionaries(
     keys=st.sampled_from(SKUS), values=st.integers(min_value=0, max_value=1000)
 )
 
+# Prices above zero: a free unit would be claimed without adding any money to the total.
+prices = st.decimals(min_value=Decimal("0.01"), max_value=Decimal("100"), places=2)
+priced_quantities_by_sku = st.dictionaries(
+    keys=st.sampled_from(SKUS),
+    values=st.tuples(st.integers(min_value=0, max_value=1000), prices),
+)
+
 
 def lines(quantities: dict[str, int]) -> tuple[Line, ...]:
     return tuple(Line(sku=Sku(sku), quantity=quantity) for sku, quantity in quantities.items())
+
+
+def invoice_of(priced: dict[str, tuple[int, Decimal]]) -> Invoice:
+    """An invoice whose declared total adds up, which is what its validator demands."""
+    invoice_lines = tuple(
+        InvoiceLine(sku=Sku(sku), quantity=quantity, unit_price=price)
+        for sku, (quantity, price) in priced.items()
+    )
+    total = sum((line.quantity * line.unit_price for line in invoice_lines), Decimal("0"))
+    return Invoice(reference="FAC-1", lines=invoice_lines, total=total)
+
+
+invoices = priced_quantities_by_sku.map(invoice_of)
 
 
 @given(base=amounts)
@@ -58,6 +78,35 @@ def test_compare_gives_one_result_per_sku_ordered_or_arrived(
 
     arrived = {sku for sku, quantity in received.items() if quantity > 0}
     assert sorted(result.sku for result in results) == sorted(set(ordered) | arrived)
+
+
+@given(invoice=invoices, delivered=quantities_by_sku)
+def test_the_credit_note_total_is_the_sum_of_its_lines(
+    invoice: Invoice, delivered: dict[str, int]
+) -> None:
+    note = credit_note(invoice, DeliveryNote(reference="ALB-1", lines=lines(delivered)))
+
+    assert note.total == sum((line.amount for line in note.lines), Decimal("0"))
+
+
+@given(invoice=invoices, delivered=quantities_by_sku)
+def test_a_credit_note_never_claims_more_than_the_invoice(
+    invoice: Invoice, delivered: dict[str, int]
+) -> None:
+    note = credit_note(invoice, DeliveryNote(reference="ALB-1", lines=lines(delivered)))
+
+    assert note.total <= invoice.total
+
+
+@given(invoice=invoices, delivered=quantities_by_sku)
+def test_there_is_nothing_to_claim_exactly_when_everything_invoiced_arrived(
+    invoice: Invoice, delivered: dict[str, int]
+) -> None:
+    delivery_note = DeliveryNote(reference="ALB-1", lines=lines(delivered))
+
+    total = credit_note(invoice, delivery_note).total
+
+    assert (total == Decimal("0")) is fully_delivered(invoice, delivery_note)
 
 
 VALID = '{"reference": "alb-1", "lines": [{"sku": "screw-m6", "quantity": 20}]}'
