@@ -1,5 +1,7 @@
 # Comparar una factura con su albarán y calcular el abono
 
+> **Estado:** hecho, pieza a pieza, en la lección 2.3 (tag `cap-2.3-fin`). Se conserva como registro de las decisiones; no se actualiza.
+
 ## Contexto
 
 Docket ya compara un pedido con su albarán (`compare`, `src/docket/comparison.py:63`) y ya sabe leer una factura con importes (`Invoice` e `InvoiceLine`, `src/docket/documents.py:70-90`, con un validador que exige que el total cuadre con las líneas). Falta la tercera pareja: **factura contra albarán**, y sobre todo **por cuánto dinero**, que es lo que se reclama.
