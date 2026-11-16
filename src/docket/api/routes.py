@@ -6,6 +6,8 @@ from docket.amounts import with_vat
 from docket.api.dependencies import ExtractorDep, SettingsDep
 from docket.api.schemas import (
     ComparisonRequest,
+    CreditNoteRequest,
+    CreditNoteResponse,
     ExtractionRequest,
     ExtractionResponse,
     FailedDocument,
@@ -14,9 +16,10 @@ from docket.api.schemas import (
     TotalWithVat,
     TotalWithVatRequest,
     to_matched_line,
+    to_not_delivered_line,
 )
 from docket.batch import ReadError
-from docket.comparison import compare
+from docket.comparison import compare, credit_note
 from docket.documents import DeliveryNote
 from docket.extraction import extract_batch
 
@@ -45,6 +48,18 @@ def total_invoice_with_vat(body: TotalWithVatRequest) -> TotalWithVat:
         base=invoice.total,
         rate=body.rate,
         total=with_vat(invoice.total, body.rate),
+    )
+
+
+@router.post("/invoices/credit-note")
+def credit_note_for_invoice(body: CreditNoteRequest) -> CreditNoteResponse:
+    """What to claim back from an invoice for what never arrived. Without VAT."""
+    claimed = credit_note(body.invoice, body.delivery_note)
+    return CreditNoteResponse(
+        invoice_reference=body.invoice.reference,
+        delivery_note_reference=body.delivery_note.reference,
+        lines=tuple(to_not_delivered_line(line) for line in claimed.lines),
+        total=claimed.total,
     )
 
 
