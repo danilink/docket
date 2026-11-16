@@ -18,3 +18,4 @@ delivery_notes.jsonl
 
 # Datos de cobertura
 .coverage
+runs/
