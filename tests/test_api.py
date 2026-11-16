@@ -26,6 +26,14 @@ DELIVERY_NOTE = {
     ],
 }
 DOCUMENT = '{"reference": "alb-1", "lines": [{"sku": "screw-m6", "quantity": 20}]}'
+INVOICE = {
+    "reference": "fac-2291",
+    "lines": [
+        {"sku": "screw-m6", "quantity": 20, "unitPrice": "0.35"},
+        {"sku": "washer-8", "quantity": 50, "unitPrice": "0.25"},
+    ],
+    "total": "19.50",
+}
 
 
 NUT = Sku("nut-m6")
@@ -66,6 +74,50 @@ async def test_an_invalid_delivery_note_is_a_422_that_says_where_the_failure_is(
     assert reply.status_code == 422
     (error,) = reply.json()["detail"]
     assert error["loc"] == ["body", "delivery_note", "lines", 0, "quantity"]
+
+
+async def test_total_with_vat_applies_the_rate_and_rounds_to_the_cent(
+    client: AsyncClient,
+) -> None:
+    """19.50 with 21 % VAT is 23.595, which goes up to 23.60."""
+    reply = await client.post("/invoices/total-with-vat", json={"invoice": INVOICE, "rate": "0.21"})
+
+    assert reply.status_code == 200
+    assert reply.json() == {
+        "reference": "FAC-2291",
+        "base": "19.50",
+        "rate": "0.21",
+        "total": "23.60",
+    }
+
+
+async def test_total_with_vat_at_zero_is_the_invoice_total(client: AsyncClient) -> None:
+    reply = await client.post("/invoices/total-with-vat", json={"invoice": INVOICE, "rate": 0})
+
+    assert reply.status_code == 200
+    assert reply.json()["total"] == "19.50"
+
+
+async def test_a_rate_given_as_a_percentage_is_a_422(client: AsyncClient) -> None:
+    """The rate is a fraction: 21 is not 21 %."""
+    reply = await client.post("/invoices/total-with-vat", json={"invoice": INVOICE, "rate": 21})
+
+    assert reply.status_code == 422
+    (error,) = reply.json()["detail"]
+    assert error["loc"] == ["body", "rate"]
+
+
+async def test_an_invoice_whose_total_does_not_match_its_lines_is_a_422(
+    client: AsyncClient,
+) -> None:
+    invoice = {**INVOICE, "total": "20.00"}
+
+    reply = await client.post("/invoices/total-with-vat", json={"invoice": invoice, "rate": "0.21"})
+
+    assert reply.status_code == 422
+    (error,) = reply.json()["detail"]
+    assert error["loc"] == ["body", "invoice"]
+    assert "the lines add up to" in error["msg"]
 
 
 async def test_extract_separates_delivery_notes_from_failed_documents(

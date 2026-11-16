@@ -1,11 +1,12 @@
 """What comes in and goes out over HTTP. These are edge models, not domain ones."""
 
-from typing import Literal
+from decimal import Decimal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field
 
 from docket.comparison import Match, NotOrdered, Result, Shortage, Surplus
-from docket.documents import DeliveryNote, PurchaseOrder, Sku
+from docket.documents import Amount, DeliveryNote, Invoice, PurchaseOrder, Sku
 
 
 class ComparisonRequest(BaseModel, frozen=True, extra="forbid"):
@@ -50,3 +51,20 @@ class FailedDocument(BaseModel, frozen=True):
 class ExtractionResponse(BaseModel, frozen=True):
     delivery_notes: tuple[DeliveryNote, ...]
     failed: tuple[FailedDocument, ...]
+
+
+VatRate = Annotated[Decimal, Field(ge=0, le=1)]
+"""A fraction, never a percentage: 0.21 for 21 %."""
+
+
+class TotalWithVatRequest(BaseModel, frozen=True, extra="forbid"):
+    invoice: Invoice
+    rate: VatRate
+
+
+class TotalWithVat(BaseModel, frozen=True):
+    reference: str
+    base: Amount
+    rate: VatRate
+    total: Amount
+    """The base with VAT applied, rounded to the cent."""
