@@ -1,11 +1,17 @@
+from decimal import Decimal
+
 import pytest
 
 from docket.comparison import (
+    BillingResult,
+    Delivered,
     Match,
+    NotDelivered,
     NotOrdered,
     Result,
     Shortage,
     Surplus,
+    check_line,
     compare,
     compare_line,
     describe,
@@ -30,6 +36,20 @@ NUT = Sku("nut-m6")
 )
 def test_compare_line(ordered: int, received: int, expected: Result) -> None:
     assert compare_line(WASHER, ordered, received) == expected
+
+
+@pytest.mark.parametrize(
+    ("billed", "delivered", "expected"),
+    [
+        pytest.param(50, 50, Delivered(WASHER), id="everything invoiced arrived"),
+        pytest.param(
+            50, 48, NotDelivered(WASHER, 2, Decimal("0.50")), id="invoiced more than arrived"
+        ),
+        pytest.param(50, 55, Delivered(WASHER), id="more arrived than invoiced"),
+    ],
+)
+def test_check_line(billed: int, delivered: int, expected: BillingResult) -> None:
+    assert check_line(WASHER, billed, delivered, Decimal("0.25")) == expected
 
 
 def test_describe_covers_every_result() -> None:
