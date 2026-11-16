@@ -1,9 +1,13 @@
 import pytest
 from httpx import AsyncClient
 
+from docket.api.app import build_extractor
 from docket.api.schemas import MatchedLine, to_matched_line
 from docket.comparison import Match, NotOrdered, Result, Shortage, Surplus
 from docket.documents import Sku
+from docket.extraction import SimulatedExtractor
+from docket.llm import LlmExtractor
+from docket.settings import Settings
 from tests.conftest import MakeClient
 from tests.doubles import UnresponsiveExtractor
 
@@ -28,7 +32,7 @@ NUT = Sku("nut-m6")
 
 
 @pytest.mark.parametrize(
-    ("result", "rate", "units"),
+    ("result", "kind", "units"),
     [
         pytest.param(Match(NUT), "match", 0, id="match"),
         pytest.param(Shortage(NUT, 2), "shortage", 2, id="shortage"),
@@ -36,9 +40,9 @@ NUT = Sku("nut-m6")
         pytest.param(NotOrdered(NUT, 30), "not_ordered", 30, id="not ordered"),
     ],
 )
-def test_each_result_has_its_public_form(result: Result, rate: str, units: int) -> None:
+def test_each_result_has_its_public_form(result: Result, kind: str, units: int) -> None:
     assert to_matched_line(result) == MatchedLine.model_validate(
-        {"sku": "nut-m6", "result": rate, "units": units}
+        {"sku": "nut-m6", "result": kind, "units": units}
     )
 
 
@@ -105,3 +109,14 @@ async def test_more_documents_than_allowed_is_a_422(client: AsyncClient) -> None
 
     assert reply.status_code == 422
     assert "At most 3 documents" in reply.json()["detail"]
+
+
+def test_by_default_the_api_uses_the_simulated_extractor(settings: Settings) -> None:
+    assert isinstance(build_extractor(settings), SimulatedExtractor)
+
+
+def test_with_extractor_llm_the_api_uses_the_language_model(settings: Settings) -> None:
+    extractor = build_extractor(settings.model_copy(update={"extractor": "llm"}))
+
+    assert isinstance(extractor, LlmExtractor)
+    assert extractor.client.max_retries == 0

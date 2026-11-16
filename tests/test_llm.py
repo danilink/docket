@@ -1,10 +1,16 @@
+import httpx2
 import pytest
+from anthropic import APIConnectionError, APIError, APIStatusError, APITimeoutError
 from anthropic.types import Message, MessageParam
 
 from docket.cost import Usage
 from docket.llm import (
+    LlmExtractor,
+    Rejected,
+    Unavailable,
     ask,
     check_turns,
+    classify,
     continue_conversation,
     converse,
     create_client,
@@ -12,9 +18,11 @@ from docket.llm import (
     thinking_config,
     trim,
     truncated,
+    try_converse,
     usage_of,
 )
 from docket.settings import Settings
+from tests.doubles import fake_model, model_reply
 
 
 def test_create_client_points_to_the_given_url() -> None:
@@ -25,14 +33,14 @@ def test_create_client_points_to_the_given_url() -> None:
 
 
 @pytest.mark.parametrize(
-    ("think", "rate"),
+    ("think", "kind"),
     [
         pytest.param(False, "disabled", id="not thinking"),
         pytest.param(True, "adaptive", id="thinking"),
     ],
 )
-def test_thinking_config(think: bool, rate: str) -> None:
-    assert thinking_config(think) == {"type": rate}
+def test_thinking_config(think: bool, kind: str) -> None:
+    assert thinking_config(think) == {"type": kind}
 
 
 def test_text_of_joins_text_blocks_and_skips_thinking() -> None:
@@ -210,3 +218,87 @@ async def test_a_stop_sequence_cuts_the_reply(settings: Settings) -> None:
     )
 
     assert "3." not in text_of(message)
+
+
+def status_error(code: int, headers: dict[str, str] | None = None) -> APIStatusError:
+    request = httpx2.Request("POST", "http://model/v1/messages")
+    response = httpx2.Response(code, request=request, headers=headers)
+    return APIStatusError("boom", response=response, body=None)
+
+
+@pytest.mark.parametrize(
+    ("error", "expected"),
+    [
+        pytest.param(status_error(400), Rejected, id="400 bad request"),
+        pytest.param(status_error(401), Rejected, id="401 bad key"),
+        pytest.param(status_error(404), Rejected, id="404 not found"),
+        pytest.param(status_error(408), Unavailable, id="408 timeout"),
+        pytest.param(status_error(429), Unavailable, id="429 rate limit"),
+        pytest.param(status_error(500), Unavailable, id="500 server error"),
+        pytest.param(status_error(529), Unavailable, id="529 overloaded"),
+        pytest.param(
+            APIConnectionError(request=httpx2.Request("POST", "http://model")),
+            Unavailable,
+            id="connection",
+        ),
+        pytest.param(
+            APITimeoutError(request=httpx2.Request("POST", "http://model")),
+            Unavailable,
+            id="timeout",
+        ),
+    ],
+)
+def test_classify(error: APIError, expected: type[Unavailable | Rejected]) -> None:
+    assert isinstance(classify(error), expected)
+
+
+async def test_the_real_extractor_returns_the_model_text() -> None:
+    extractor = LlmExtractor(fake_model(200, model_reply('{"reference": "ALB-1"}')), "some-model")
+
+    assert await extractor("ALBARÁN ALB-1") == '{"reference": "ALB-1"}'
+
+
+async def test_a_truncated_extraction_is_rejected() -> None:
+    extractor = LlmExtractor(fake_model(200, model_reply('{"refer', "max_tokens")), "some-model")
+
+    assert await extractor("ALBARÁN ALB-1") == Rejected("output truncated at 300 tokens")
+
+
+async def test_an_overloaded_model_is_unavailable() -> None:
+    overloaded = {"type": "error", "error": {"type": "overloaded_error", "message": "Overloaded"}}
+    extractor = LlmExtractor(fake_model(529, overloaded), "some-model")
+
+    result = await extractor("ALBARÁN ALB-1")
+
+    assert result == Unavailable("529: Overloaded")
+
+
+def test_a_rate_limit_carries_the_wait_the_provider_asks_for() -> None:
+    error = status_error(429, {"retry-after": "7"})
+
+    assert classify(error) == Unavailable("429: boom", retry_after=7.0)
+
+
+@pytest.mark.llm
+async def test_a_missing_model_is_rejected(settings: Settings) -> None:
+    client = create_client(
+        settings.model_url, settings.model_key.get_secret_value(), timeout=10, retries=0
+    )
+
+    reply = await try_converse(
+        client, "no-such-model:1b", [{"role": "user", "content": "Di hola."}], max_tokens=10
+    )
+
+    assert reply == Rejected("404: model 'no-such-model:1b' not found")
+
+
+@pytest.mark.llm
+async def test_the_real_extractor_gets_an_answer(settings: Settings) -> None:
+    client = create_client(
+        settings.model_url, settings.model_key.get_secret_value(), timeout=60, retries=0
+    )
+    extractor = LlmExtractor(client, settings.model)
+
+    reply = await extractor("ALBARÁN ALB-12\n- 20 unidades de screw-m6")
+
+    assert not isinstance(reply, Unavailable)
