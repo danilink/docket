@@ -40,7 +40,7 @@ Environment variables with the `DOCKET_` prefix, or a `.env` file. See `src/dock
 ```
 src/docket/
 ├── documents.py     domain: Line, PurchaseOrder, DeliveryNote, Invoice
-├── comparison.py    domain: compare a purchase order with its delivery note
+├── comparison.py    domain: compare an order, and an invoice, with the delivery note
 ├── amounts.py       domain: amounts with Decimal
 ├── cost.py          domain: what a model call costs
 ├── batch.py         application: lazy reading of batches
