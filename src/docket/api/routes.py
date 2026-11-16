@@ -5,6 +5,7 @@ from fastapi import APIRouter, HTTPException, Request
 from docket.amounts import with_vat
 from docket.api.dependencies import ExtractorDep, SettingsDep
 from docket.api.schemas import (
+    ClaimResponse,
     ComparisonRequest,
     CreditNoteRequest,
     CreditNoteResponse,
@@ -19,7 +20,7 @@ from docket.api.schemas import (
     to_not_delivered_line,
 )
 from docket.batch import ReadError
-from docket.comparison import compare, credit_note
+from docket.comparison import compare, credit_note, describe_credit_note
 from docket.documents import DeliveryNote
 from docket.extraction import extract_batch
 
@@ -60,6 +61,15 @@ def credit_note_for_invoice(body: CreditNoteRequest) -> CreditNoteResponse:
         delivery_note_reference=body.delivery_note.reference,
         lines=tuple(to_not_delivered_line(line) for line in claimed.lines),
         total=claimed.total,
+    )
+
+
+@router.post("/invoices/claim")
+def claim_for_invoice(body: CreditNoteRequest) -> ClaimResponse:
+    """The claim to send the supplier for an invoice. The text comes from the domain."""
+    claimed = credit_note(body.invoice, body.delivery_note)
+    return ClaimResponse(
+        invoice_reference=body.invoice.reference, text=describe_credit_note(claimed)
     )
 
 
