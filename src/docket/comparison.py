@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 from decimal import Decimal
 
-from docket.documents import DeliveryNote, PurchaseOrder, Sku
+from docket.documents import DeliveryNote, Invoice, PurchaseOrder, Sku
 
 
 @dataclass(frozen=True, slots=True)
@@ -113,3 +113,39 @@ def check_line(sku: Sku, billed: int, delivered: int, unit_price: Decimal) -> Bi
         return Delivered(sku)
     units = billed - delivered
     return NotDelivered(sku, units, units * unit_price)
+
+
+def check_invoice(invoice: Invoice, delivery_note: DeliveryNote) -> list[BillingResult]:
+    """One result per invoiced SKU, in the invoice's order.
+
+    A SKU that arrived and was not invoiced gets no result: there is nothing to claim
+    for it and the invoice puts no price on it.
+    """
+    delivered = {line.sku: line.quantity for line in delivery_note.lines}
+    return [
+        check_line(line.sku, line.quantity, delivered.get(line.sku, 0), line.unit_price)
+        for line in invoice.lines
+    ]
+
+
+@dataclass(frozen=True, slots=True)
+class CreditNote:
+    """What to claim back: the lines invoiced and not delivered, and their total."""
+
+    lines: tuple[NotDelivered, ...]
+    total: Decimal
+
+
+def credit_note(invoice: Invoice, delivery_note: DeliveryNote) -> CreditNote:
+    """The amount to claim for the invoice, without VAT."""
+    claimed = tuple(
+        result
+        for result in check_invoice(invoice, delivery_note)
+        if isinstance(result, NotDelivered)
+    )
+    return CreditNote(claimed, sum((line.amount for line in claimed), Decimal("0")))
+
+
+def fully_delivered(invoice: Invoice, delivery_note: DeliveryNote) -> bool:
+    """True if every invoiced SKU arrived in at least its invoiced quantity."""
+    return all(isinstance(result, Delivered) for result in check_invoice(invoice, delivery_note))
