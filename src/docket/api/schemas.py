@@ -108,3 +108,23 @@ class ClaimResponse(BaseModel, frozen=True):
     invoice_reference: str
     text: str
     """The claim as it is sent to the supplier. In a field, so the reply can grow."""
+
+
+class ReconciliationRequest(BaseModel, frozen=True, extra="forbid"):
+    order: PurchaseOrder
+    delivery_note: DeliveryNote
+    invoice: Invoice
+
+
+class CreditSummary(BaseModel, frozen=True):
+    lines: tuple[NotDeliveredLine, ...]
+    """Only what is claimed: an invoiced SKU that arrived has no line here."""
+    total: Cents
+    """What to claim back, without VAT."""
+
+
+class ReconciliationResponse(BaseModel, frozen=True):
+    clean: bool
+    """True when the delivery note matches the order whole and everything invoiced arrived."""
+    delivery: tuple[MatchedLine, ...]
+    credit: CreditSummary
