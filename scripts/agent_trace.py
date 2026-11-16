@@ -20,7 +20,7 @@ def short(text: str) -> str:
     return first if len(first) <= WIDTH else first[: WIDTH - 1] + "…"
 
 
-MAIN_ARGUMENTS = ("command", "file_path", "pattern", "path", "url", "description")
+MAIN_ARGUMENTS = ("command", "file_path", "pattern", "path", "url", "skill", "description")
 """The argument that best describes each tool call, in order of preference."""
 
 
@@ -70,7 +70,11 @@ def main() -> None:
                     f"input {context:,} tokens · output {usage['output_tokens']:,} tokens"
                 )
                 print()
-                print(event["result"])
+                print(
+                    event.get(
+                        "result", f"(no result: the session ended with {event.get('subtype')})"
+                    )
+                )
             case _:
                 pass
 
