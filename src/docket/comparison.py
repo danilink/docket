@@ -146,6 +146,16 @@ def credit_note(invoice: Invoice, delivery_note: DeliveryNote) -> CreditNote:
     return CreditNote(claimed, sum((line.amount for line in claimed), Decimal("0")))
 
 
+def describe_credit_note(note: CreditNote) -> str:
+    """The text of the claim sent to the supplier: one line per SKU, then the total."""
+    if not note.lines:
+        return "Nothing to claim."
+    claims = [
+        f"{line.sku}: {line.units} units not delivered, {line.amount:.2f} €" for line in note.lines
+    ]
+    return "\n".join([*claims, f"Total to claim: {note.total:.2f} €"])
+
+
 def fully_delivered(invoice: Invoice, delivery_note: DeliveryNote) -> bool:
     """True if every invoiced SKU arrived in at least its invoiced quantity."""
     return all(isinstance(result, Delivered) for result in check_invoice(invoice, delivery_note))
