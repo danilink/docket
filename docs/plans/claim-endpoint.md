@@ -1,5 +1,7 @@
 # La reclamación, por la API
 
+> **Estado:** hecho en la lección 2.5 (tag `cap-2.5-fin`). Se conserva como registro de las decisiones; no se actualiza.
+
 `scripts/claim.py` escribe la reclamación de una factura desde la terminal (lección 2.4). Este plan
 la expone también por HTTP, para que otro sistema pueda pedirla.
 

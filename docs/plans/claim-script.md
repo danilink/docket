@@ -1,5 +1,7 @@
 # Un script que escribe la reclamación de una factura
 
+> **Estado:** hecho en la lección 2.4 (tag `cap-2.4-fin`). Se conserva como registro de las decisiones; no se actualiza.
+
 Docket ya calcula el abono de una factura frente a su albarán (`credit_note`, lección 2.3), pero
 solo por la API. Este plan añade un script para usarlo desde la terminal con dos ficheros JSON.
 
