@@ -1,6 +1,7 @@
 """Comparison of a purchase order with its delivery note."""
 
 from dataclasses import dataclass
+from decimal import Decimal
 
 from docket.documents import DeliveryNote, PurchaseOrder, Sku
 
@@ -82,3 +83,33 @@ def compare(order: PurchaseOrder, delivery_note: DeliveryNote) -> list[Result]:
 def fully_matches(order: PurchaseOrder, delivery_note: DeliveryNote) -> bool:
     """True if every SKU ordered arrives in its exact quantity and nothing else arrives."""
     return all(isinstance(result, Match) for result in compare(order, delivery_note))
+
+
+@dataclass(frozen=True, slots=True)
+class Delivered:
+    """Everything invoiced for this SKU arrived. Nothing to claim."""
+
+    sku: Sku
+
+
+@dataclass(frozen=True, slots=True)
+class NotDelivered:
+    """Invoiced more than arrived: the units never delivered and what they were billed at."""
+
+    sku: Sku
+    units: int
+    amount: Decimal
+
+
+type BillingResult = Delivered | NotDelivered
+
+
+def check_line(sku: Sku, billed: int, delivered: int, unit_price: Decimal) -> BillingResult:
+    """Compares the units invoiced of a SKU with the units received.
+
+    Receiving as much as invoiced, or more, leaves nothing to claim.
+    """
+    if delivered >= billed:
+        return Delivered(sku)
+    units = billed - delivered
+    return NotDelivered(sku, units, units * unit_price)
