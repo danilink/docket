@@ -1,7 +1,13 @@
 """Test doubles for the extractor. None really waits: they answer now or never."""
 
 import asyncio
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
+
+import httpx2
+from anthropic import AsyncAnthropic
+
+from docket.llm import CallFailure
 
 
 async def never() -> None:
@@ -36,6 +42,20 @@ class UnresponsiveExtractor:
 
 
 @dataclass
+class FailingExtractor:
+    """Answers with the given failures, one per call, and then with the text."""
+
+    failures: Sequence[CallFailure]
+    calls: int = 0
+
+    async def __call__(self, text: str) -> str | CallFailure:
+        self.calls += 1
+        if self.calls <= len(self.failures):
+            return self.failures[self.calls - 1]
+        return text
+
+
+@dataclass
 class CountingExtractor:
     """Records how many calls it has had in flight at once."""
 
@@ -58,3 +78,33 @@ class FakeSleep:
 
     async def __call__(self, seconds: float) -> None:
         self.waits.append(seconds)
+
+
+def fake_model(status: int, body: Mapping[str, object]) -> AsyncAnthropic:
+    """A real SDK client whose server answers every request with `status` and `body`, instantly.
+
+    The fake lives at the HTTP edge: the SDK runs its real code, request and parsing included.
+    """
+
+    def answer(request: httpx2.Request) -> httpx2.Response:
+        return httpx2.Response(status, json=dict(body))
+
+    return AsyncAnthropic(
+        base_url="http://model",
+        api_key="test",
+        max_retries=0,
+        http_client=httpx2.AsyncClient(transport=httpx2.MockTransport(answer)),
+    )
+
+
+def model_reply(text: str, stop_reason: str = "end_turn") -> dict[str, object]:
+    """The body of a model reply in the Messages API format."""
+    return {
+        "id": "msg_1",
+        "type": "message",
+        "role": "assistant",
+        "model": "some-model",
+        "content": [{"type": "text", "text": text}],
+        "stop_reason": stop_reason,
+        "usage": {"input_tokens": 10, "output_tokens": 5},
+    }

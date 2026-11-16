@@ -4,6 +4,8 @@ Values come, in this order, from environment variables (`DOCKET_TIMEOUT`),
 from a `.env` file and from the defaults here. They are validated at startup.
 """
 
+from typing import Literal
+
 from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -40,5 +42,8 @@ class Settings(BaseSettings):
     max_documents: int = Field(default=100, ge=1)
     """Documents accepted in a single extraction request."""
 
+    extractor: Literal["simulated", "llm"] = "simulated"
+    """Which extractor the API uses: the simulated one, or the language model."""
+
     simulated_latency: float = Field(default=0.05, ge=0)
-    """Seconds the simulated extractor takes, until there is a real model."""
+    """Seconds the simulated extractor takes."""

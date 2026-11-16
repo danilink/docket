@@ -10,16 +10,20 @@ from collections.abc import AsyncIterable, Callable, Sequence
 from dataclasses import dataclass
 from itertools import pairwise
 
-from anthropic import AsyncAnthropic, omit
+from anthropic import APIConnectionError, APIError, APIStatusError, AsyncAnthropic, omit
 from anthropic.lib.streaming import ParsedMessageStreamEvent
 from anthropic.types import Message, MessageParam, ThinkingConfigParam
 
 from docket.cost import Usage
 
 
-def create_client(url: str, key: str, *, timeout: float) -> AsyncAnthropic:
-    """Builds the client. It is created once, at the edge, and reused."""
-    return AsyncAnthropic(base_url=url, api_key=key, timeout=timeout)
+def create_client(url: str, key: str, *, timeout: float, retries: int = 2) -> AsyncAnthropic:
+    """Builds the client. It is created once, at the edge, and reused.
+
+    `retries` are the SDK's own retries. Code that already retries on its own,
+    like the extraction, passes 0: two layers of retries multiply each other.
+    """
+    return AsyncAnthropic(base_url=url, api_key=key, timeout=timeout, max_retries=retries)
 
 
 def thinking_config(think: bool) -> ThinkingConfigParam:
@@ -110,6 +114,82 @@ def trim(history: Sequence[MessageParam], turns: int) -> list[MessageParam]:
     if len(from_user) <= turns:
         return list(history)
     return list(history[from_user[-turns] :])
+
+
+RETRYABLE_STATUS = frozenset({408, 409, 429})
+"""Codes that mean "not now": timeout, conflict and rate limit. Plus any 5xx."""
+
+
+@dataclass(frozen=True, slots=True)
+class Unavailable:
+    """The model could not answer now. Trying again later may work."""
+
+    reason: str
+    retry_after: float | None = None
+    """Seconds the provider asks to wait before trying again, if it said so."""
+
+
+@dataclass(frozen=True, slots=True)
+class Rejected:
+    """The request itself is wrong. Repeating it will fail the same way."""
+
+    reason: str
+
+
+type CallFailure = Unavailable | Rejected
+
+
+def retry_after(header: str | None) -> float | None:
+    """The `retry-after` header in seconds, or None if it is missing or not a number."""
+    if header is None:
+        return None
+    try:
+        return float(header)
+    except ValueError:
+        return None
+
+
+def error_message(error: APIStatusError) -> str:
+    """The provider's own message, when the body brings one; otherwise, the SDK's."""
+    match error.body:
+        case {"error": {"message": str() as message}}:
+            return message
+        case _:
+            return error.message
+
+
+def classify(error: APIError) -> CallFailure:
+    """Turns an SDK error into a Docket value: retryable or not.
+
+    It follows the same rule as the SDK's own retries: connection problems,
+    timeouts, 408, 409, 429 and 5xx are worth retrying; any other error is not.
+    """
+    if isinstance(error, APIStatusError):
+        reason = f"{error.status_code}: {error_message(error)}"
+        if error.status_code in RETRYABLE_STATUS or error.status_code >= 500:
+            return Unavailable(reason, retry_after(error.response.headers.get("retry-after")))
+        return Rejected(reason)
+    if isinstance(error, APIConnectionError):
+        return Unavailable(type(error).__name__)
+    return Rejected(type(error).__name__)
+
+
+async def try_converse(
+    client: AsyncAnthropic,
+    model: str,
+    history: Sequence[MessageParam],
+    *,
+    max_tokens: int,
+    system_prompt: str | None = None,
+    think: bool = False,
+) -> Message | CallFailure:
+    """Like `converse`, but the SDK errors come back as values instead of exceptions."""
+    try:
+        return await converse(
+            client, model, history, max_tokens=max_tokens, system_prompt=system_prompt, think=think
+        )
+    except APIError as error:
+        return classify(error)
 
 
 def text_of(message: Message) -> str:
@@ -222,3 +302,36 @@ async def converse_streaming(
         await consume(stream, stopwatch, on_text)
         message = await stream.get_final_message()
     return message, stopwatch.stop()
+
+
+EXTRACTION_PROMPT = (
+    "Extraes los datos de albaranes. Responde solo con un JSON con las claves "
+    '"reference" (texto) y "lines" (lista de objetos con "sku" y "quantity").'
+)
+"""System instructions of the extractor. They are data for the model: they stay in Spanish."""
+
+
+@dataclass(frozen=True, slots=True)
+class LlmExtractor:
+    """Extracts a delivery note with a language model. It meets the `Extractor` protocol."""
+
+    client: AsyncAnthropic
+    model: str
+    max_tokens: int = 300
+    """A delivery note in JSON takes 70 to 150 tokens; more than 300 means the model is rambling."""
+    think: bool = False
+
+    async def __call__(self, text: str) -> str | CallFailure:
+        reply = await try_converse(
+            self.client,
+            self.model,
+            [{"role": "user", "content": text}],
+            max_tokens=self.max_tokens,
+            system_prompt=EXTRACTION_PROMPT,
+            think=self.think,
+        )
+        if not isinstance(reply, Message):
+            return reply
+        if truncated(reply):
+            return Rejected(f"output truncated at {self.max_tokens} tokens")
+        return text_of(reply)

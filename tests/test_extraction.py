@@ -5,7 +5,14 @@ import pytest
 from docket.batch import ReadError, summarize_async
 from docket.documents import DeliveryNote, Sku
 from docket.extraction import extract_batch, extract_delivery_note
-from tests.doubles import CountingExtractor, FakeSleep, InstantExtractor, UnresponsiveExtractor
+from docket.llm import Rejected, Unavailable
+from tests.doubles import (
+    CountingExtractor,
+    FailingExtractor,
+    FakeSleep,
+    InstantExtractor,
+    UnresponsiveExtractor,
+)
 
 SCREW = Sku("screw-m6")
 TIMEOUT = 0.01
@@ -71,6 +78,51 @@ async def test_between_attempts_the_wait_doubles_each_time(
     )
 
     assert sleep.waits == waits
+
+
+async def test_an_unavailable_model_is_retried() -> None:
+    extractor = FailingExtractor([Unavailable("APIConnectionError")])
+
+    reading = await extract_delivery_note(
+        extractor, 1, delivery_note(20), timeout=TIMEOUT, attempts=2, sleep=FakeSleep()
+    )
+
+    assert isinstance(reading, DeliveryNote)
+    assert extractor.calls == 2
+
+
+async def test_a_rejected_request_is_not_retried() -> None:
+    extractor = FailingExtractor([Rejected("404: model not found")])
+
+    reading = await extract_delivery_note(
+        extractor, 1, delivery_note(20), timeout=TIMEOUT, attempts=3, sleep=FakeSleep()
+    )
+
+    assert isinstance(reading, ReadError)
+    assert reading.errors == ("document: 404: model not found",)
+    assert extractor.calls == 1
+
+
+async def test_when_every_attempt_is_unavailable_the_error_says_why() -> None:
+    extractor = FailingExtractor([Unavailable("529: overloaded")] * 3)
+
+    reading = await extract_delivery_note(
+        extractor, 1, delivery_note(20), timeout=TIMEOUT, attempts=3, sleep=FakeSleep()
+    )
+
+    assert isinstance(reading, ReadError)
+    assert reading.errors == ("document: 529: overloaded (3 attempts)",)
+
+
+async def test_the_wait_respects_the_retry_after_of_the_provider() -> None:
+    extractor = FailingExtractor([Unavailable("429: rate limit", retry_after=5.0)])
+    sleep = FakeSleep()
+
+    await extract_delivery_note(
+        extractor, 1, delivery_note(20), timeout=TIMEOUT, attempts=2, backoff=1, sleep=sleep
+    )
+
+    assert sleep.waits == [5.0]
 
 
 async def test_extract_batch_keeps_order_and_line_number() -> None:
