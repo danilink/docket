@@ -159,3 +159,26 @@ def describe_credit_note(note: CreditNote) -> str:
 def fully_delivered(invoice: Invoice, delivery_note: DeliveryNote) -> bool:
     """True if every invoiced SKU arrived in at least its invoiced quantity."""
     return all(isinstance(result, Delivered) for result in check_invoice(invoice, delivery_note))
+
+
+@dataclass(frozen=True, slots=True)
+class Reconciliation:
+    """The two comparisons of a delivery note in one answer: against the order and the invoice."""
+
+    delivery: tuple[Result, ...]
+    credit: CreditNote
+    clean: bool
+
+
+def reconcile(
+    order: PurchaseOrder, delivery_note: DeliveryNote, invoice: Invoice
+) -> Reconciliation:
+    """Compares the delivery note with the order and with the invoice.
+
+    It is clean when the delivery note matches the order whole and everything invoiced arrived.
+    """
+    return Reconciliation(
+        delivery=tuple(compare(order, delivery_note)),
+        credit=credit_note(invoice, delivery_note),
+        clean=fully_matches(order, delivery_note) and fully_delivered(invoice, delivery_note),
+    )

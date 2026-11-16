@@ -22,6 +22,7 @@ from docket.comparison import (
     fully_delivered,
     fully_matches,
     pending_skus,
+    reconcile,
 )
 from docket.documents import Invoice, PurchaseOrder, Sku
 from tests.conftest import MakeDeliveryNote
@@ -216,3 +217,43 @@ def test_describe_credit_note_totals_every_line(
 
 def test_describe_credit_note_with_nothing_to_claim() -> None:
     assert describe_credit_note(CreditNote((), Decimal("0"))) == "Nothing to claim."
+
+
+def test_reconcile_joins_both_comparisons_of_a_short_delivery(
+    order: PurchaseOrder, invoice: Invoice, make_delivery_note: MakeDeliveryNote
+) -> None:
+    """The delivery note of lesson 2.3: 48 washers of the 50 ordered and invoiced."""
+    delivery_note = make_delivery_note(screw_m6=20, washer_8=48)
+
+    reconciliation = reconcile(order, delivery_note, invoice)
+
+    assert reconciliation.clean is False
+    assert reconciliation.delivery == (Match(SCREW), Shortage(WASHER, 2))
+    assert reconciliation.credit == CreditNote(
+        (NotDelivered(WASHER, 2, Decimal("0.50")),), Decimal("0.50")
+    )
+
+
+def test_reconcile_is_clean_when_the_delivery_note_equals_the_order(
+    order: PurchaseOrder, invoice: Invoice, make_delivery_note: MakeDeliveryNote
+) -> None:
+    delivery_note = make_delivery_note(screw_m6=20, washer_8=50)
+
+    reconciliation = reconcile(order, delivery_note, invoice)
+
+    assert reconciliation.clean is True
+    assert reconciliation.delivery == (Match(SCREW), Match(WASHER))
+    assert reconciliation.credit == CreditNote((), Decimal("0"))
+
+
+def test_reconcile_is_not_clean_when_something_nobody_ordered_arrives(
+    order: PurchaseOrder, invoice: Invoice, make_delivery_note: MakeDeliveryNote
+) -> None:
+    """Everything invoiced arrived, so there is nothing to claim, but the order does not match."""
+    delivery_note = make_delivery_note(screw_m6=20, washer_8=50, nut_m6=30)
+
+    reconciliation = reconcile(order, delivery_note, invoice)
+
+    assert reconciliation.clean is False
+    assert reconciliation.delivery == (Match(SCREW), Match(WASHER), NotOrdered(NUT, 30))
+    assert reconciliation.credit == CreditNote((), Decimal("0"))
