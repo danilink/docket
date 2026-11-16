@@ -151,7 +151,9 @@ def describe_credit_note(note: CreditNote) -> str:
     if not note.lines:
         return "Nothing to claim."
     claims = [
-        f"{line.sku}: {line.units} units not delivered, {line.amount:.2f} €" for line in note.lines
+        f"{line.sku}: {line.units} {'unit' if line.units == 1 else 'units'} not delivered, "
+        f"{line.amount:.2f} €"
+        for line in note.lines
     ]
     return "\n".join([*claims, f"Total to claim: {note.total:.2f} €"])
 
