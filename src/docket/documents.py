@@ -22,9 +22,15 @@ from pydantic.alias_generators import to_camel
 Sku = NewType("Sku", str)
 
 
+DASHES = str.maketrans(dict.fromkeys("\u2010\u2011\u2012\u2013\u2014\u2212", "-"))
+"""Dashes that look like a hyphen (en dash U+2013, minus sign U+2212...). A model reading an
+image may write "ALB" + en dash + "7731": it is the same reference."""
+
+
 def _normalize_sku(value: object) -> object:
-    """Strips spaces and lowercases before validating: " SCREW-M6 " → "screw-m6"."""
-    return value.strip().lower() if isinstance(value, str) else value
+    """Strips spaces, lowercases and turns look-alike dashes into hyphens before validating:
+    " SCREW-M6 " → "screw-m6", also with an en dash."""
+    return value.strip().lower().translate(DASHES) if isinstance(value, str) else value
 
 
 # Constrained types: defined once and reused in the models.
@@ -41,8 +47,9 @@ Amount = Annotated[Decimal, Field(ge=0, max_digits=12, decimal_places=2)]
 
 
 def _normalize_reference(value: object) -> object:
-    """Strips spaces and uppercases before validating: " ped-1042 " → "PED-1042"."""
-    return value.strip().upper() if isinstance(value, str) else value
+    """Strips spaces, uppercases and turns look-alike dashes into hyphens before validating:
+    " ped-1042 " → "PED-1042", also with an en dash."""
+    return value.strip().upper().translate(DASHES) if isinstance(value, str) else value
 
 
 OrderRef = Annotated[

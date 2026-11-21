@@ -5,6 +5,7 @@ a local model served with Ollama, which understands the same request format;
 changing the URL, the model name and the key, it points to Claude.
 """
 
+import base64
 import json
 import re
 import time
@@ -14,10 +15,17 @@ from itertools import pairwise
 
 from anthropic import APIConnectionError, APIError, APIStatusError, AsyncAnthropic, omit
 from anthropic.lib.streaming import ParsedMessageStreamEvent
-from anthropic.types import Message, MessageParam, ThinkingConfigParam, ToolParam
+from anthropic.types import (
+    ImageBlockParam,
+    Message,
+    MessageParam,
+    ThinkingConfigParam,
+    ToolParam,
+)
 
 from docket.cost import Usage
 from docket.documents import DeliveryNote
+from docket.images import Image
 
 
 def create_client(url: str, key: str, *, timeout: float, retries: int = 2) -> AsyncAnthropic:
@@ -507,6 +515,22 @@ def wrap_document(text: str) -> str:
     return f"{DOCUMENT_OPEN}\n{safe}\n{DOCUMENT_CLOSE}"
 
 
+IMAGE_REQUEST = "El albarán está en la imagen."
+"""The text that goes with an image: the instructions are the same as for a text document."""
+
+
+def image_block(image: Image) -> ImageBlockParam:
+    """An image as a content block of the Messages API: its bytes in base64 and its media type."""
+    return {
+        "type": "image",
+        "source": {
+            "type": "base64",
+            "media_type": image.media_type,
+            "data": base64.b64encode(image.data).decode("ascii"),
+        },
+    }
+
+
 REPAIR_CALL_ID = "extraction-1"
 """The id given to the rebuilt tool call. Any id works if the result points to the same one."""
 
@@ -590,6 +614,35 @@ class LlmToolExtractor:
             think=self.think,
             tools=[DELIVERY_NOTE_TOOL],
         )
+        if not isinstance(reply, Message):
+            return reply
+        if truncated(reply):
+            return Rejected(f"output truncated at {self.max_tokens} tokens")
+        return tool_input_of(reply, DELIVERY_NOTE_TOOL["name"])
+
+    async def ask_image(self, image: Image) -> Message | CallFailure:
+        """The model's whole reply to an image, usage included. `read_image` keeps the call."""
+        return await try_converse(
+            self.client,
+            self.model,
+            [
+                {
+                    "role": "user",
+                    "content": [image_block(image), {"type": "text", "text": IMAGE_REQUEST}],
+                }
+            ],
+            max_tokens=self.max_tokens,
+            system_prompt=TOOL_EXTRACTION_PROMPT,
+            think=self.think,
+            tools=[DELIVERY_NOTE_TOOL],
+        )
+
+    async def read_image(self, image: Image) -> str | CallFailure:
+        """Extracts a delivery note from an image, with the same tool and instructions.
+
+        The client's model must see images: with Ollama, `lfm3-vl:2b` (settings: `vision_model`).
+        """
+        reply = await self.ask_image(image)
         if not isinstance(reply, Message):
             return reply
         if truncated(reply):
