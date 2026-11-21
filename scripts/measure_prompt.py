@@ -64,7 +64,7 @@ async def main() -> None:
         "--repairs", type=int, default=0, help="repairs of an invalid reply (the tool mode only)"
     )
     parser.add_argument(
-        "--delimit", action="store_true", help="the document between <documento> tags (tool mode)"
+        "--no-delimit", action="store_true", help="the document without <documento> tags (tool)"
     )
     parser.add_argument(
         "--catalog", action="store_true", help="only the SKUs of the bench's answers are valid"
@@ -106,7 +106,7 @@ async def main() -> None:
     match args.mode:
         case "tool":
             extractor = LlmToolExtractor(
-                client, settings.model, think=settings.think, delimit=args.delimit
+                client, settings.model, think=settings.think, delimit=not args.no_delimit
             )
         case "native":
             ollama = httpx2.AsyncClient(base_url=settings.model_url, timeout=150)
@@ -119,7 +119,7 @@ async def main() -> None:
                 examples=examples,
                 stop_sequences=stops,
             )
-    label += f" [{args.mode}{', delimited' if args.delimit else ''}]"
+    label += f" [{args.mode}{', not delimited' if args.no_delimit else ''}]"
 
     catalog = None
     if args.catalog:
