@@ -108,3 +108,21 @@ def model_reply(text: str, stop_reason: str = "end_turn") -> dict[str, object]:
         "stop_reason": stop_reason,
         "usage": {"input_tokens": 10, "output_tokens": 5},
     }
+
+
+@dataclass
+class ScriptedRepairer:
+    """Answers each repair with the next scripted reply; `None` in the script never answers."""
+
+    replies: Sequence[str | CallFailure | None]
+    calls: list[tuple[str, tuple[str, ...]]] = field(
+        default_factory=list[tuple[str, tuple[str, ...]]]
+    )
+
+    async def repair(self, text: str, reply: str, errors: Sequence[str]) -> str | CallFailure:
+        self.calls.append((reply, tuple(errors)))
+        answer = self.replies[len(self.calls) - 1]
+        if answer is None:
+            await never()
+            raise AssertionError("unreachable: never() only ends by cancellation")
+        return answer

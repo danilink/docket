@@ -13,6 +13,7 @@ from docket.evaluation import parse_cases
 from docket.llm import (
     DELIVERY_NOTE_TOOL,
     EXTRACTION_EXAMPLES,
+    REPAIR_CALL_ID,
     Example,
     LlmExtractor,
     LlmToolExtractor,
@@ -25,6 +26,7 @@ from docket.llm import (
     converse,
     create_client,
     few_shot,
+    repair_turns,
     text_of,
     thinking_config,
     trim,
@@ -415,3 +417,61 @@ async def test_without_a_tool_call_the_tool_extractor_returns_the_text() -> None
     extractor = LlmToolExtractor(fake_model(200, model_reply("No sé leerlo.")), "some-model")
 
     assert await extractor("ALBARÁN ALB-9") == "No sé leerlo."
+
+
+def test_a_tool_reply_is_repaired_as_a_failed_tool_call() -> None:
+    reply = '{"reference": "ALB-9", "lines": []}'
+
+    history = repair_turns("ALBARÁN ALB-9", reply, ["lines: too short"])
+
+    check_turns(history)
+    call, result = history[1]["content"], history[2]["content"]
+    assert call == [
+        {
+            "type": "tool_use",
+            "id": REPAIR_CALL_ID,
+            "name": "record_delivery_note",
+            "input": {"reference": "ALB-9", "lines": []},
+        }
+    ]
+    assert result == [
+        {
+            "type": "tool_result",
+            "tool_use_id": REPAIR_CALL_ID,
+            "is_error": True,
+            "content": "El albarán no es válido: lines: too short",
+        }
+    ]
+
+
+def test_a_text_reply_is_repaired_as_text() -> None:
+    history = repair_turns("ALBARÁN ALB-9", "No sé leerlo.", ["document: Invalid JSON"])
+
+    check_turns(history)
+    assert history[1] == {"role": "assistant", "content": "No sé leerlo."}
+    assert history[2]["content"] == (
+        "El albarán no es válido: document: Invalid JSON. Llama a record_delivery_note."
+    )
+
+
+async def test_the_tool_extractor_repairs_with_the_error_as_the_tool_result() -> None:
+    sent: list[dict[str, object]] = []
+    fixed = {"reference": "ALB-9", "lines": [{"sku": "nut-m6", "quantity": 20}]}
+
+    def answer(request: httpx2.Request) -> httpx2.Response:
+        sent.append(json.loads(request.content))
+        return httpx2.Response(200, json=tool_call_reply(fixed))
+
+    client = AsyncAnthropic(
+        base_url="http://model",
+        api_key="test",
+        max_retries=0,
+        http_client=httpx2.AsyncClient(transport=httpx2.MockTransport(answer)),
+    )
+    previous = '{"reference": "ALB-9", "lines": [{"sku": "nut-m6", "quantity": 20}]}'
+
+    reply = await LlmToolExtractor(client, "m").repair("ALB-9", previous, ["repeated SKUs"])
+
+    assert reply == json.dumps(fixed)
+    (body,) = sent
+    assert body["messages"] == repair_turns("ALB-9", previous, ["repeated SKUs"])
