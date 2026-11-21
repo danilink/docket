@@ -104,7 +104,34 @@ async def extract_delivery_note(
     repairer: Repairer | None = None,
     repairs: int = 0,
 ) -> Reading:
-    """Extracts and validates a delivery note.
+    """Extracts and validates a delivery note; `extract_and_repair` without the repair count."""
+    reading, _ = await extract_and_repair(
+        extractor,
+        line_number,
+        text,
+        timeout=timeout,
+        attempts=attempts,
+        backoff=backoff,
+        sleep=sleep,
+        repairer=repairer,
+        repairs=repairs,
+    )
+    return reading
+
+
+async def extract_and_repair(
+    extractor: Extractor,
+    line_number: int,
+    text: str,
+    *,
+    timeout: float,
+    attempts: int = 1,
+    backoff: float = 0.0,
+    sleep: Sleep = asyncio.sleep,
+    repairer: Repairer | None = None,
+    repairs: int = 0,
+) -> tuple[Reading, int]:
+    """Extracts and validates a delivery note, and says how many repairs it took.
 
     Each attempt has `timeout` seconds. Only what may work later is retried: a
     timeout or an `Unavailable`. A `Rejected` fails at once. Between one attempt and
@@ -125,12 +152,11 @@ async def extract_delivery_note(
         else:
             match reply:
                 case str():
-                    reading, _ = await repair_reading(
+                    return await repair_reading(
                         repairer, line_number, text, reply, repairs=repairs, timeout=timeout
                     )
-                    return reading
                 case Rejected(reason=rejected):
-                    return ReadError(line_number, (f"document: {rejected}",))
+                    return ReadError(line_number, (f"document: {rejected}",)), 0
                 case Unavailable(reason=unavailable, retry_after=asked):
                     reason = unavailable
                     if asked is not None:
@@ -138,7 +164,7 @@ async def extract_delivery_note(
         if attempt < attempts - 1:
             await sleep(wait)
 
-    return ReadError(line_number, (f"document: {reason} ({attempts} attempts)",))
+    return ReadError(line_number, (f"document: {reason} ({attempts} attempts)",)), 0
 
 
 async def extract_batch(
