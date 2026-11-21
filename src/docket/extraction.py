@@ -6,12 +6,13 @@ a timeout per call, and without losing the order or the line number.
 """
 
 import asyncio
-from collections.abc import AsyncGenerator, Awaitable, Callable, Iterable, Sequence
+from collections.abc import AsyncGenerator, Awaitable, Callable, Iterable, Sequence, Set
 from dataclasses import dataclass
 from itertools import batched
 from typing import Protocol, runtime_checkable
 
 from docket.batch import ReadError, Reading, read_delivery_note
+from docket.documents import DeliveryNote, Sku
 from docket.llm import CallFailure, Rejected, Unavailable
 
 type Sleep = Callable[[float], Awaitable[None]]
@@ -35,6 +36,19 @@ class Repairer(Protocol):
     async def repair(self, text: str, reply: str, errors: Sequence[str]) -> str | CallFailure: ...
 
 
+def check_catalog(reading: Reading, catalog: Set[Sku] | None, line_number: int) -> Reading:
+    """A delivery note whose SKUs are all in `catalog`, or the SKUs that are not. No catalog, no
+    check. A SKU the model invents is well formed: only a list of the real ones can catch it."""
+    if catalog is None or not isinstance(reading, DeliveryNote):
+        return reading
+    unknown = tuple(
+        f"lines.{position}.sku: {line.sku} is not in the catalog"
+        for position, line in enumerate(reading.lines)
+        if line.sku not in catalog
+    )
+    return reading if not unknown else ReadError(line_number, unknown)
+
+
 async def repair_reading(
     repairer: Repairer | None,
     line_number: int,
@@ -43,6 +57,7 @@ async def repair_reading(
     *,
     repairs: int,
     timeout: float,
+    catalog: Set[Sku] | None = None,
 ) -> tuple[Reading, int]:
     """Validates a reply and, while it is invalid, asks for a repair, at most `repairs` times.
 
@@ -50,7 +65,7 @@ async def repair_reading(
     ends the loop: the document keeps the validation errors of its last reply. Valid replies
     are never repaired: a wrong but valid reply goes through, which is why it is measured.
     """
-    reading = read_delivery_note(line_number, reply)
+    reading = check_catalog(read_delivery_note(line_number, reply), catalog, line_number)
     used = 0
     while isinstance(reading, ReadError) and repairer is not None and used < repairs:
         used += 1
@@ -62,7 +77,7 @@ async def repair_reading(
         if not isinstance(fixed, str):
             break
         reply = fixed
-        reading = read_delivery_note(line_number, reply)
+        reading = check_catalog(read_delivery_note(line_number, reply), catalog, line_number)
     return reading, used
 
 

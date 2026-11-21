@@ -64,6 +64,9 @@ async def main() -> None:
         "--repairs", type=int, default=0, help="repairs of an invalid reply (the tool mode only)"
     )
     parser.add_argument(
+        "--catalog", action="store_true", help="only the SKUs of the bench's answers are valid"
+    )
+    parser.add_argument(
         "--mode",
         choices=["text", "tool", "native"],
         default="text",
@@ -113,6 +116,10 @@ async def main() -> None:
             )
     label += f" [{args.mode}]"
 
+    catalog = None
+    if args.catalog:
+        catalog = frozenset(line.sku for case in cases for line in case.expected.lines)
+        label += " + catalog"
     repairer = extractor if isinstance(extractor, Repairer) and args.repairs > 0 else None
     if repairer is not None:
         label += f" + {args.repairs} repairs"
@@ -126,7 +133,13 @@ async def main() -> None:
                 print(f"run {run} {case.name}: call failed: {reply}", flush=True)
                 continue
             reading, used = await repair_reading(
-                repairer, position, case.document, reply, repairs=args.repairs, timeout=150
+                repairer,
+                position,
+                case.document,
+                reply,
+                repairs=args.repairs,
+                timeout=150,
+                catalog=catalog,
             )
             item = grade(case.expected, reading)
             grades.append(item)
