@@ -1,4 +1,5 @@
 import json
+from collections.abc import Mapping
 from pathlib import Path
 
 import httpx2
@@ -10,9 +11,11 @@ from docket.cost import Usage
 from docket.documents import DeliveryNote
 from docket.evaluation import parse_cases
 from docket.llm import (
+    DELIVERY_NOTE_TOOL,
     EXTRACTION_EXAMPLES,
     Example,
     LlmExtractor,
+    LlmToolExtractor,
     Rejected,
     Unavailable,
     ask,
@@ -364,3 +367,51 @@ def test_no_extraction_example_is_a_bench_case() -> None:
 def test_every_extraction_example_reply_is_a_valid_delivery_note() -> None:
     for example in EXTRACTION_EXAMPLES:
         DeliveryNote.model_validate_json(example.reply)
+
+
+def tool_call_reply(tool_input: Mapping[str, object]) -> dict[str, object]:
+    reply = model_reply("")
+    reply["content"] = [
+        {
+            "type": "tool_use",
+            "id": "call_1",
+            "name": "record_delivery_note",
+            "input": dict(tool_input),
+        }
+    ]
+    reply["stop_reason"] = "tool_use"
+    return reply
+
+
+def test_the_delivery_note_tool_takes_its_schema_from_the_domain_model() -> None:
+    assert DELIVERY_NOTE_TOOL["input_schema"] == DeliveryNote.model_json_schema()
+    assert DELIVERY_NOTE_TOOL.get("strict") is True
+
+
+async def test_the_tool_extractor_returns_the_tool_input_as_json() -> None:
+    sent: list[dict[str, object]] = []
+    note = {"reference": "ALB-9", "lines": [{"sku": "nut-m6", "quantity": 2}]}
+
+    def answer(request: httpx2.Request) -> httpx2.Response:
+        sent.append(json.loads(request.content))
+        return httpx2.Response(200, json=tool_call_reply(note))
+
+    client = AsyncAnthropic(
+        base_url="http://model",
+        api_key="test",
+        max_retries=0,
+        http_client=httpx2.AsyncClient(transport=httpx2.MockTransport(answer)),
+    )
+
+    reply = await LlmToolExtractor(client, "some-model")("ALBARÁN ALB-9")
+
+    assert isinstance(reply, str)
+    assert DeliveryNote.model_validate_json(reply).reference == "ALB-9"
+    (body,) = sent
+    assert body["tools"] == [DELIVERY_NOTE_TOOL]
+
+
+async def test_without_a_tool_call_the_tool_extractor_returns_the_text() -> None:
+    extractor = LlmToolExtractor(fake_model(200, model_reply("No sé leerlo.")), "some-model")
+
+    assert await extractor("ALBARÁN ALB-9") == "No sé leerlo."

@@ -1,0 +1,92 @@
+import json
+
+import httpx2
+import pytest
+
+from docket.documents import DeliveryNote
+from docket.llm import Example, Rejected, Unavailable
+from docket.ollama import OllamaStructuredExtractor, chat_request
+
+EXAMPLE = Example("ALBARÁN ALB-5\n2 x nut-m6", '{"reference": "ALB-5", "lines": []}')
+
+
+def ollama(answer: httpx2.MockTransport) -> httpx2.AsyncClient:
+    return httpx2.AsyncClient(base_url="http://ollama", transport=answer)
+
+
+def chat_reply(content: str, done_reason: str = "stop") -> dict[str, object]:
+    return {"message": {"role": "assistant", "content": content}, "done_reason": done_reason}
+
+
+def test_the_chat_request_binds_the_reply_to_the_schema() -> None:
+    schema = DeliveryNote.model_json_schema()
+
+    body = chat_request("m", "instructions", [EXAMPLE], "ALB-9", schema=schema, max_tokens=7)
+
+    assert body["format"] == schema
+    assert body["stream"] is False
+    assert body["think"] is False
+    assert body["options"] == {"num_predict": 7}
+    assert body["messages"] == [
+        {"role": "system", "content": "instructions"},
+        {"role": "user", "content": EXAMPLE.document},
+        {"role": "assistant", "content": EXAMPLE.reply},
+        {"role": "user", "content": "ALB-9"},
+    ]
+
+
+async def test_the_extractor_returns_the_constrained_reply() -> None:
+    sent: list[dict[str, object]] = []
+
+    def answer(request: httpx2.Request) -> httpx2.Response:
+        sent.append(json.loads(request.content))
+        return httpx2.Response(200, json=chat_reply('{"reference": "ALB-9", "lines": []}'))
+
+    extractor = OllamaStructuredExtractor(ollama(httpx2.MockTransport(answer)), "m")
+
+    assert await extractor("ALBARÁN ALB-9") == '{"reference": "ALB-9", "lines": []}'
+    (body,) = sent
+    assert body["format"] == DeliveryNote.model_json_schema()
+
+
+@pytest.mark.parametrize(
+    ("status", "expected"),
+    [(503, Unavailable), (429, Unavailable), (400, Rejected), (404, Rejected)],
+    ids=["unavailable", "rate-limited", "bad-request", "unknown-model"],
+)
+async def test_an_error_status_becomes_a_failure_value(
+    status: int, expected: type[Unavailable | Rejected]
+) -> None:
+    transport = httpx2.MockTransport(lambda _: httpx2.Response(status, text="no"))
+
+    result = await OllamaStructuredExtractor(ollama(transport), "m")("ALBARÁN ALB-9")
+
+    assert isinstance(result, expected)
+
+
+async def test_a_reply_cut_at_the_limit_is_rejected() -> None:
+    transport = httpx2.MockTransport(
+        lambda _: httpx2.Response(200, json=chat_reply('{"refer', "length"))
+    )
+
+    result = await OllamaStructuredExtractor(ollama(transport), "m", max_tokens=5)("ALB-9")
+
+    assert result == Rejected("output truncated at 5 tokens")
+
+
+async def test_a_connection_error_is_unavailable() -> None:
+    def refuse(request: httpx2.Request) -> httpx2.Response:
+        raise httpx2.ConnectError("refused", request=request)
+
+    result = await OllamaStructuredExtractor(ollama(httpx2.MockTransport(refuse)), "m")("ALB-9")
+
+    assert isinstance(result, Unavailable)
+
+
+async def test_a_timeout_is_unavailable() -> None:
+    def slow(request: httpx2.Request) -> httpx2.Response:
+        raise httpx2.ReadTimeout("slow", request=request)
+
+    result = await OllamaStructuredExtractor(ollama(httpx2.MockTransport(slow)), "m")("ALB-9")
+
+    assert result == Unavailable("timeout")
