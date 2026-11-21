@@ -4,13 +4,14 @@ import pytest
 
 from docket.batch import ReadError, summarize_async
 from docket.documents import DeliveryNote, Sku
-from docket.extraction import extract_batch, extract_delivery_note
+from docket.extraction import extract_batch, extract_delivery_note, repair_reading
 from docket.llm import Rejected, Unavailable
 from tests.doubles import (
     CountingExtractor,
     FailingExtractor,
     FakeSleep,
     InstantExtractor,
+    ScriptedRepairer,
     UnresponsiveExtractor,
 )
 
@@ -181,3 +182,77 @@ async def test_summarize_async_accumulates_like_summarize() -> None:
     assert summary.valid == 2
     assert [error.line_number for error in summary.errors] == [2]
     assert summary.units == {SCREW: 25}
+
+
+DUPLICATED = (
+    '{"reference": "ALB-9", "lines": [{"sku": "nut-m6", "quantity": 20}, '
+    '{"sku": "nut-m6", "quantity": 2}]}'
+)
+FIXED = '{"reference": "ALB-9", "lines": [{"sku": "nut-m6", "quantity": 20}]}'
+
+
+async def test_a_valid_reply_is_never_repaired() -> None:
+    repairer = ScriptedRepairer([])
+
+    reading, used = await repair_reading(repairer, 1, "doc", FIXED, repairs=2, timeout=TIMEOUT)
+
+    assert isinstance(reading, DeliveryNote)
+    assert used == 0
+    assert repairer.calls == []
+
+
+async def test_an_invalid_reply_is_repaired_with_its_errors() -> None:
+    repairer = ScriptedRepairer([FIXED])
+
+    reading, used = await repair_reading(repairer, 1, "doc", DUPLICATED, repairs=2, timeout=TIMEOUT)
+
+    assert isinstance(reading, DeliveryNote)
+    assert used == 1
+    assert repairer.calls == [(DUPLICATED, ("lines: Value error, there are repeated SKUs",))]
+
+
+async def test_repairs_stop_at_the_limit_with_the_last_errors() -> None:
+    repairer = ScriptedRepairer([DUPLICATED, "not json"])
+
+    reading, used = await repair_reading(repairer, 4, "doc", DUPLICATED, repairs=2, timeout=TIMEOUT)
+
+    assert isinstance(reading, ReadError)
+    assert reading.line_number == 4
+    assert reading.errors[0].startswith("document: Invalid JSON")
+    assert used == 2
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [Unavailable("529: Overloaded"), Rejected("400: bad"), None],
+    ids=["unavailable", "rejected", "no-answer"],
+)
+async def test_a_failed_repair_keeps_the_validation_errors(
+    answer: Unavailable | Rejected | None,
+) -> None:
+    reading, used = await repair_reading(
+        ScriptedRepairer([answer]), 1, "doc", DUPLICATED, repairs=3, timeout=TIMEOUT
+    )
+
+    assert reading == ReadError(1, ("lines: Value error, there are repeated SKUs",))
+    assert used == 1
+
+
+async def test_without_a_repairer_an_invalid_reply_stays_invalid() -> None:
+    reading, used = await repair_reading(None, 1, "doc", DUPLICATED, repairs=3, timeout=TIMEOUT)
+
+    assert isinstance(reading, ReadError)
+    assert used == 0
+
+
+async def test_the_extraction_repairs_through_the_repairer() -> None:
+    reading = await extract_delivery_note(
+        InstantExtractor(),
+        1,
+        DUPLICATED,
+        timeout=TIMEOUT,
+        repairer=ScriptedRepairer([FIXED]),
+        repairs=1,
+    )
+
+    assert isinstance(reading, DeliveryNote)

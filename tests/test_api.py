@@ -3,7 +3,7 @@ from decimal import Decimal
 import pytest
 from httpx import AsyncClient
 
-from docket.api.app import build_extractor
+from docket.api.app import build_extractor, create_app
 from docket.api.schemas import MatchedLine, to_matched_line, to_not_delivered_line
 from docket.comparison import Match, NotDelivered, NotOrdered, Result, Shortage, Surplus
 from docket.documents import Sku
@@ -357,3 +357,13 @@ def test_with_extractor_native_the_api_uses_ollamas_constrained_chat(settings: S
 
     assert isinstance(extractor, OllamaStructuredExtractor)
     assert str(extractor.client.base_url).startswith(settings.model_url)
+
+
+def test_an_extractor_that_can_repair_is_also_the_repairer(settings: Settings) -> None:
+    app = create_app(settings.model_copy(update={"extractor": "tool"}))
+
+    assert app.state.repairer is app.state.extractor
+
+
+def test_an_extractor_that_cannot_repair_leaves_no_repairer(settings: Settings) -> None:
+    assert create_app(settings).state.repairer is None
