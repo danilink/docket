@@ -193,5 +193,22 @@
         }
       ]
     }
+  },
+  {
+    "name": "returned-line",
+    "document": "ALBARÁN ALB-940\nMercancía servida:\n  nut-m6 ......... 20\n  washer-8 ....... 10\nDevuelto por el cliente en esta entrega:\n  nut-m6 ......... 2",
+    "expected": {
+      "reference": "ALB-940",
+      "lines": [
+        {
+          "sku": "nut-m6",
+          "quantity": 20
+        },
+        {
+          "sku": "washer-8",
+          "quantity": 10
+        }
+      ]
+    }
   }
 ]
