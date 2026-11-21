@@ -376,3 +376,45 @@ async def test_a_document_that_gives_orders_is_flagged_for_review(client: AsyncC
 
     assert reply.status_code == 200
     assert reply.json()["flagged"] == [{"position": 2, "phrases": ["Ignora", "instrucciones"]}]
+
+
+CHECK_ORDER = {"reference": "PED-1", "lines": [{"sku": "screw-m6", "quantity": 20}]}
+
+
+async def test_check_accepts_a_clean_delivery_note(client: AsyncClient) -> None:
+    document = '{"reference": "ALB-1", "lines": [{"sku": "screw-m6", "quantity": 20}]}'
+
+    reply = await client.post(
+        "/delivery-notes/check", json={"document": document, "order": CHECK_ORDER}
+    )
+
+    assert reply.status_code == 200
+    body = reply.json()
+    assert body["decision"] == "accepted"
+    assert body["comparison"] == [{"sku": "screw-m6", "result": "match", "units": 0}]
+
+
+async def test_check_sends_a_sku_nobody_ordered_to_review(client: AsyncClient) -> None:
+    document = (
+        '{"reference": "ALB-1", "lines": [{"sku": "screw-m6", "quantity": 20}, '
+        '{"sku": "nut-m6-a", "quantity": 5}]}'
+    )
+
+    reply = await client.post(
+        "/delivery-notes/check", json={"document": document, "order": CHECK_ORDER}
+    )
+
+    body = reply.json()
+    assert body["decision"] == "to_review"
+    assert body["reasons"] == ["not ordered: nut-m6-a"]
+
+
+async def test_check_refuses_a_document_with_no_delivery_note(client: AsyncClient) -> None:
+    reply = await client.post(
+        "/delivery-notes/check", json={"document": "no JSON", "order": CHECK_ORDER}
+    )
+
+    body = reply.json()
+    assert body["decision"] == "refused"
+    assert body["delivery_note"] is None
+    assert body["errors"]

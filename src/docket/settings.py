@@ -43,6 +43,11 @@ class Settings(BaseSettings):
     """Times an invalid reply is sent back to the model with its errors (lesson 3.4). Off by
     default: without a catalog of real SKUs, a repair turned detected failures into silent ones."""
 
+    check_repairs: int = Field(default=1, ge=0)
+    """Repairs in /delivery-notes/check (lesson 3.6). On by default there: every repaired note
+    goes to review and a SKU outside the order is never accepted, so a repair cannot slip an
+    invented SKU through."""
+
     max_documents: int = Field(default=100, ge=1)
     """Documents accepted in a single extraction request."""
 

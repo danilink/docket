@@ -8,6 +8,7 @@ from pydantic import AfterValidator, BaseModel, Field
 from docket.amounts import CENT
 from docket.comparison import Match, NotDelivered, NotOrdered, Result, Shortage, Surplus
 from docket.documents import Amount, DeliveryNote, Invoice, PurchaseOrder, Sku
+from docket.intake import Accepted, Outcome, Refused, ToReview
 
 
 def _to_cents(amount: Decimal) -> Decimal:
@@ -137,3 +138,44 @@ class ReconciliationResponse(BaseModel, frozen=True):
     """True when the delivery note matches the order whole and everything invoiced arrived."""
     delivery: tuple[MatchedLine, ...]
     credit: CreditSummary
+
+
+class CheckRequest(BaseModel, frozen=True, extra="forbid"):
+    document: str = Field(min_length=1)
+    """The text of the delivery note, as it arrived."""
+    order: PurchaseOrder
+
+
+class CheckResponse(BaseModel, frozen=True):
+    decision: Literal["accepted", "to_review", "refused"]
+    delivery_note: DeliveryNote | None
+    comparison: tuple[MatchedLine, ...]
+    reasons: tuple[str, ...]
+    """Why a person must look at it: suspicious text, a repair, a SKU nobody ordered."""
+    errors: tuple[str, ...]
+    """Why no delivery note came out of it."""
+
+
+def to_check_response(outcome: Outcome) -> CheckResponse:
+    """Turns the decision of the complete extractor into its public form."""
+    match outcome:
+        case Accepted(delivery_note=note, comparison=comparison):
+            return CheckResponse(
+                decision="accepted",
+                delivery_note=note,
+                comparison=tuple(to_matched_line(result) for result in comparison),
+                reasons=(),
+                errors=(),
+            )
+        case ToReview(delivery_note=note, comparison=comparison, reasons=reasons):
+            return CheckResponse(
+                decision="to_review",
+                delivery_note=note,
+                comparison=tuple(to_matched_line(result) for result in comparison),
+                reasons=reasons,
+                errors=(),
+            )
+        case Refused(errors=errors):
+            return CheckResponse(
+                decision="refused", delivery_note=None, comparison=(), reasons=(), errors=errors
+            )
