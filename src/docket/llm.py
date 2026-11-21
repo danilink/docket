@@ -5,6 +5,7 @@ a local model served with Ollama, which understands the same request format;
 changing the URL, the model name and the key, it points to Claude.
 """
 
+import json
 import time
 from collections.abc import AsyncIterable, Callable, Sequence
 from dataclasses import dataclass
@@ -12,9 +13,10 @@ from itertools import pairwise
 
 from anthropic import APIConnectionError, APIError, APIStatusError, AsyncAnthropic, omit
 from anthropic.lib.streaming import ParsedMessageStreamEvent
-from anthropic.types import Message, MessageParam, ThinkingConfigParam
+from anthropic.types import Message, MessageParam, ThinkingConfigParam, ToolParam
 
 from docket.cost import Usage
+from docket.documents import DeliveryNote
 
 
 def create_client(url: str, key: str, *, timeout: float, retries: int = 2) -> AsyncAnthropic:
@@ -58,6 +60,7 @@ async def converse(
     system_prompt: str | None = None,
     think: bool = False,
     stop_sequences: Sequence[str] = (),
+    tools: Sequence[ToolParam] = (),
 ) -> Message:
     """Sends the whole conversation and returns the model's next reply.
 
@@ -70,6 +73,7 @@ async def converse(
         system=system_prompt if system_prompt is not None else omit,
         thinking=thinking_config(think),
         stop_sequences=list(stop_sequences) if stop_sequences else omit,
+        tools=list(tools) if tools else omit,
         messages=list(history),
     )
 
@@ -183,6 +187,7 @@ async def try_converse(
     system_prompt: str | None = None,
     think: bool = False,
     stop_sequences: Sequence[str] = (),
+    tools: Sequence[ToolParam] = (),
 ) -> Message | CallFailure:
     """Like `converse`, but the SDK errors come back as values instead of exceptions."""
     try:
@@ -194,6 +199,7 @@ async def try_converse(
             system_prompt=system_prompt,
             think=think,
             stop_sequences=stop_sequences,
+            tools=tools,
         )
     except APIError as error:
         return classify(error)
@@ -420,3 +426,60 @@ class LlmExtractor:
         if truncated(reply):
             return Rejected(f"output truncated at {self.max_tokens} tokens")
         return text_of(reply)
+
+
+DELIVERY_NOTE_TOOL: ToolParam = {
+    "name": "record_delivery_note",
+    "description": "Records the delivery note read from the document: its reference and lines.",
+    "input_schema": DeliveryNote.model_json_schema(),
+    "strict": True,
+}
+"""The delivery note as a tool (lesson 3.3). Its schema comes from the domain model, so it cannot
+drift from what Docket validates; it does not carry everything (the normalization of the
+reference, the rule against repeated SKUs), and that is why the reply is still validated.
+
+With Claude, `strict` guarantees the input matches the schema. Ollama 0.40.16 accepts it and
+does not enforce it: there, the shape is a habit of the model, not a guarantee.
+"""
+
+
+def tool_input_of(message: Message, tool: str) -> str:
+    """The input of the first call to `tool`, as JSON text; the reply's text if there is none.
+
+    Returning the text keeps the extractor's contract: whatever comes back is validated, and a
+    reply without the call fails validation like any other invalid reply.
+    """
+    for block in message.content:
+        if block.type == "tool_use" and block.name == tool:
+            return json.dumps(block.input, ensure_ascii=False)
+    return text_of(message)
+
+
+@dataclass(frozen=True, slots=True)
+class LlmToolExtractor:
+    """Extracts a delivery note by asking the model to call `record_delivery_note`.
+
+    It meets the `Extractor` protocol. `tool_choice` stays automatic: Claude Opus 5.5 rejects a
+    forced call, so the instructions ask for it and the validation checks what came back.
+    """
+
+    client: AsyncAnthropic
+    model: str
+    max_tokens: int = 300
+    think: bool = False
+
+    async def __call__(self, text: str) -> str | CallFailure:
+        reply = await try_converse(
+            self.client,
+            self.model,
+            [{"role": "user", "content": text}],
+            max_tokens=self.max_tokens,
+            system_prompt=EXTRACTION_PROMPT,
+            think=self.think,
+            tools=[DELIVERY_NOTE_TOOL],
+        )
+        if not isinstance(reply, Message):
+            return reply
+        if truncated(reply):
+            return Rejected(f"output truncated at {self.max_tokens} tokens")
+        return tool_input_of(reply, DELIVERY_NOTE_TOOL["name"])

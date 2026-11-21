@@ -15,6 +15,8 @@ import json
 import sys
 from pathlib import Path
 
+import httpx2
+
 import docket.llm as llm
 from docket.batch import read_delivery_note
 from docket.evaluation import (
@@ -27,7 +29,9 @@ from docket.evaluation import (
     parse_cases,
     tally,
 )
-from docket.llm import Example, LlmExtractor, create_client
+from docket.extraction import Extractor
+from docket.llm import Example, LlmExtractor, LlmToolExtractor, create_client
+from docket.ollama import OllamaStructuredExtractor
 from docket.settings import Settings
 
 BENCH = Path(__file__).parent.parent / "bench" / "delivery-notes.json"
@@ -57,6 +61,12 @@ async def main() -> None:
         "--stop", action="append", help="a stop sequence instead of llm.py's (repeatable)"
     )
     parser.add_argument("--no-stop", action="store_true", help="no stop sequences")
+    parser.add_argument(
+        "--mode",
+        choices=["text", "tool", "native"],
+        default="text",
+        help="a text reply, a call to the record_delivery_note tool or Ollama's /api/chat",
+    )
     args = parser.parse_args()
 
     label = "llm.py"
@@ -80,9 +90,22 @@ async def main() -> None:
     if args.no_stop:
         stops = ()
     print(f"{len(examples)} examples, stop sequences {list(stops)}", flush=True)
-    extractor = LlmExtractor(
-        client, settings.model, think=settings.think, examples=examples, stop_sequences=stops
-    )
+    extractor: Extractor
+    match args.mode:
+        case "tool":
+            extractor = LlmToolExtractor(client, settings.model, think=settings.think)
+        case "native":
+            ollama = httpx2.AsyncClient(base_url=settings.model_url, timeout=150)
+            extractor = OllamaStructuredExtractor(ollama, settings.model, examples=examples)
+        case _:
+            extractor = LlmExtractor(
+                client,
+                settings.model,
+                think=settings.think,
+                examples=examples,
+                stop_sequences=stops,
+            )
+    label += f" [{args.mode}]"
 
     grades: list[Grade | None] = []
     for run in range(1, args.runs + 1):
