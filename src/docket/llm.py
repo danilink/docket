@@ -316,6 +316,16 @@ Las claves, todas entre comillas dobles:
 - "lines": lista de objetos con exactamente las claves "sku" (texto) y "quantity" (entero).
   Ninguna otra clave: los precios y los importes no se extraen.
 
+Reglas para las líneas. El albarán dice lo que llegó al almacén, y eso es lo que se compara
+después con el pedido:
+- "quantity" es la cantidad servida. Si el documento muestra también la cantidad pedida o la
+  pendiente, usas la servida.
+- Un artículo con 0 unidades servidas (agotado, pendiente) no se incluye en "lines".
+- "quantity" se cuenta en unidades. Si el documento habla de cajas o paquetes, multiplicas por
+  las unidades de cada uno: 2 cajas de 10 unidades son 20.
+- "sku" va siempre en minúsculas, aunque el documento lo escriba en mayúsculas: SCREW-M6 es
+  screw-m6.
+
 Ejemplo de respuesta completa:
 """
     '{"reference": "ALB-21", "lines": [{"sku": "screw-m6", "quantity": 4}, '
@@ -325,7 +335,9 @@ Ejemplo de respuesta completa:
 
 Every sentence here answers a failure seen with the local model: a closing ``` after the JSON,
 the label copied into the reference ("ALBARÁN N.º ALB-7731") and a "price" key the document
-shows and the delivery note does not have.
+shows and the delivery note does not have. The rules for the lines come from the bench in
+bench/delivery-notes.json (lesson 3.1). Measured as a whole: removing the two rules that do not
+help (zero units, boxes) made other cases fail.
 """
 
 
