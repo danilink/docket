@@ -6,6 +6,7 @@ changing the URL, the model name and the key, it points to Claude.
 """
 
 import json
+import re
 import time
 from collections.abc import AsyncIterable, Callable, Sequence
 from dataclasses import dataclass
@@ -482,6 +483,21 @@ def tool_input_of(message: Message, tool: str) -> str:
     return text_of(message)
 
 
+DOCUMENT_OPEN = "<documento>"
+DOCUMENT_CLOSE = "</documento>"
+
+
+def wrap_document(text: str) -> str:
+    """The document between delimiters, so the instructions can say where the data is.
+
+    A closing delimiter inside the document is neutralized: otherwise the document itself could
+    close the data block and write outside it.
+    """
+    pattern = re.compile(re.escape(DOCUMENT_CLOSE), re.IGNORECASE)
+    safe = pattern.sub("[/documento]", text)
+    return f"{DOCUMENT_OPEN}\n{safe}\n{DOCUMENT_CLOSE}"
+
+
 REPAIR_CALL_ID = "extraction-1"
 """The id given to the rebuilt tool call. Any id works if the result points to the same one."""
 
@@ -550,12 +566,16 @@ class LlmToolExtractor:
     model: str
     max_tokens: int = 300
     think: bool = False
+    delimit: bool = False
+
+    def _document(self, text: str) -> str:
+        return wrap_document(text) if self.delimit else text
 
     async def __call__(self, text: str) -> str | CallFailure:
         reply = await try_converse(
             self.client,
             self.model,
-            [{"role": "user", "content": text}],
+            [{"role": "user", "content": self._document(text)}],
             max_tokens=self.max_tokens,
             system_prompt=TOOL_EXTRACTION_PROMPT,
             think=self.think,
@@ -572,7 +592,7 @@ class LlmToolExtractor:
         answer = await try_converse(
             self.client,
             self.model,
-            repair_turns(text, reply, errors),
+            repair_turns(self._document(text), reply, errors),
             max_tokens=self.max_tokens,
             system_prompt=TOOL_EXTRACTION_PROMPT,
             think=self.think,
