@@ -21,6 +21,9 @@ class Settings(BaseSettings):
     model: str = "lfm3:1.7b-q4_K_M"
     """Model name, as that service knows it."""
 
+    vision_model: str = "lfm3-vl:2b"
+    """Model that reads images of documents (lesson 4.1): same service, a model that sees."""
+
     model_key: SecretStr = SecretStr("ollama")
     """Access key. Ollama does not check it; a paid provider does."""
 

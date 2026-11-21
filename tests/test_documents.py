@@ -154,3 +154,15 @@ def test_the_delivery_note_schema_carries_the_reference_pattern() -> None:
 
 def test_a_sku_is_lowercased_before_it_is_validated() -> None:
     assert Line.model_validate({"sku": " SCREW-M6 ", "quantity": 20}) == SCREW
+
+
+@pytest.mark.parametrize(
+    "dash", ["\u2013", "\u2014", "\u2212", "\u2010"], ids=["en", "em", "minus", "hyphen"]
+)
+def test_a_look_alike_dash_is_read_as_a_hyphen(dash: str) -> None:
+    note = DeliveryNote.model_validate(
+        {"reference": f"ALB{dash}7731", "lines": [{"sku": f"screw{dash}m6", "quantity": 20}]}
+    )
+
+    assert note.reference == "ALB-7731"
+    assert note.lines[0].sku == "screw-m6"

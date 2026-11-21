@@ -19,3 +19,6 @@ delivery_notes.jsonl
 # Datos de cobertura
 .coverage
 runs/
+
+# Images generated from the bench (lesson 4.1)
+images/
