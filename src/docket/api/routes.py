@@ -13,6 +13,7 @@ from docket.api.schemas import (
     ExtractionRequest,
     ExtractionResponse,
     FailedDocument,
+    FlaggedDocument,
     Health,
     MatchedLine,
     ReconciliationRequest,
@@ -26,6 +27,7 @@ from docket.batch import ReadError
 from docket.comparison import compare, credit_note, describe_credit_note, reconcile
 from docket.documents import DeliveryNote
 from docket.extraction import extract_batch
+from docket.screening import flag_documents
 
 router = APIRouter()
 
@@ -124,4 +126,10 @@ async def extract_delivery_notes(
             case ReadError(line_number=position, errors=errors):
                 failed.append(FailedDocument(position=position, errors=errors))
 
-    return ExtractionResponse(delivery_notes=tuple(delivery_notes), failed=tuple(failed))
+    flagged = tuple(
+        FlaggedDocument(position=position, phrases=phrases)
+        for position, phrases in flag_documents(body.documents)
+    )
+    return ExtractionResponse(
+        delivery_notes=tuple(delivery_notes), failed=tuple(failed), flagged=flagged
+    )
