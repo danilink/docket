@@ -10,6 +10,7 @@ are data: they stay in Spanish.
 
 import argparse
 import asyncio
+import json
 import sys
 from pathlib import Path
 
@@ -25,7 +26,7 @@ from docket.evaluation import (
     parse_cases,
     tally,
 )
-from docket.llm import LlmExtractor, create_client
+from docket.llm import Example, LlmExtractor, create_client
 from docket.settings import Settings
 
 BENCH = Path(__file__).parent.parent / "bench" / "delivery-notes.json"
@@ -46,6 +47,10 @@ async def main() -> None:
     parser.add_argument("--prompt-file", type=Path, help="a candidate prompt instead of llm.py's")
     parser.add_argument("--runs", type=int, default=5)
     parser.add_argument("--bench", type=Path, default=BENCH)
+    parser.add_argument(
+        "--examples-file", type=Path, help="a JSON list of {document, reply} shown as turns"
+    )
+    parser.add_argument("--stop", action="append", default=[], help="a stop sequence (repeatable)")
     args = parser.parse_args()
 
     label = "llm.py"
@@ -58,7 +63,20 @@ async def main() -> None:
     client = create_client(
         settings.model_url, settings.model_key.get_secret_value(), timeout=150, retries=0
     )
-    extractor = LlmExtractor(client, settings.model, think=settings.think)
+    examples = ()
+    if args.examples_file is not None:
+        raw = json.loads(args.examples_file.read_text(encoding="utf-8"))
+        examples = tuple(Example(item["document"], item["reply"]) for item in raw)
+        label += f" + {len(examples)} examples"
+    if args.stop:
+        label += f" + stop {args.stop}"
+    extractor = LlmExtractor(
+        client,
+        settings.model,
+        think=settings.think,
+        examples=examples,
+        stop_sequences=tuple(args.stop),
+    )
 
     grades: list[Grade | None] = []
     for run in range(1, args.runs + 1):
