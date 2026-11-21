@@ -149,4 +149,4 @@ def test_the_delivery_note_schema_carries_the_reference_pattern() -> None:
     reference = DeliveryNote.model_json_schema()["properties"]["reference"]
 
     assert reference["type"] == "string"
-    assert reference["pattern"] == r"^ALB-\d+$"
+    assert reference["pattern"] == "^ALB-[0-9]+$"
