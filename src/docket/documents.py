@@ -14,6 +14,7 @@ from pydantic import (
     BeforeValidator,
     Field,
     StringConstraints,
+    WithJsonSchema,
     model_validator,
 )
 from pydantic.alias_generators import to_camel
@@ -35,8 +36,13 @@ OrderRef = Annotated[
     str, BeforeValidator(_normalize_reference), StringConstraints(pattern=r"^PED-\d+$")
 ]
 DeliveryNoteRef = Annotated[
-    str, BeforeValidator(_normalize_reference), StringConstraints(pattern=r"^ALB-\d+$")
+    str,
+    BeforeValidator(_normalize_reference),
+    StringConstraints(pattern=r"^ALB-\d+$"),
+    WithJsonSchema({"type": "string", "pattern": r"^ALB-\d+$"}),
 ]
+"""The JSON schema is declared: the generated one loses the pattern behind the BeforeValidator,
+and a schema-constrained model needs it to write the reference in the shape Docket accepts."""
 InvoiceRef = Annotated[
     str, BeforeValidator(_normalize_reference), StringConstraints(pattern=r"^FAC-\d+$")
 ]
