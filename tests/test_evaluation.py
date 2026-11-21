@@ -28,6 +28,12 @@ def test_the_same_note_in_another_order_is_correct() -> None:
     assert grade(EXPECTED, note("ALB-3", ("screw-m6", 5), ("nut-m6", 40))) == Correct()
 
 
+def test_a_line_with_zero_units_is_the_same_as_no_line() -> None:
+    with_zero = note("ALB-3", ("nut-m6", 40), ("screw-m6", 5), ("washer-8", 0))
+
+    assert grade(EXPECTED, with_zero) == Correct()
+
+
 @pytest.mark.parametrize(
     ("actual", "found"),
     [
