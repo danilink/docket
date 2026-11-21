@@ -143,3 +143,10 @@ def test_an_amount_does_not_allow_more_than_two_decimals() -> None:
 
     with pytest.raises(ValidationError):
         Invoice.model_validate({**INVOICE, "lines": [line]})
+
+
+def test_the_delivery_note_schema_carries_the_reference_pattern() -> None:
+    reference = DeliveryNote.model_json_schema()["properties"]["reference"]
+
+    assert reference["type"] == "string"
+    assert reference["pattern"] == r"^ALB-\d+$"
