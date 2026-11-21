@@ -494,6 +494,10 @@ def repair_turns(text: str, reply: str, errors: Sequence[str]) -> list[MessagePa
     Any other reply was text, and goes back as text. Either way the assistant turn is the
     model's real reply, never external text. The wording is data for the model: Spanish; the
     validation errors are Docket's own, in English, and travel as they are.
+
+    The error does not ask to call the tool again. With that request (lesson 3.4), the model
+    obeyed by inventing SKUs (nut-m6-a, nut-m6-b): a valid, wrong reply instead of a detected
+    invalid one. Without a catalog to catch invented SKUs, a less obedient repair is safer.
     """
     problem = "El albarán no es válido: " + "; ".join(errors)
     try:
