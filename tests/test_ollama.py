@@ -4,8 +4,9 @@ import httpx2
 import pytest
 
 from docket.documents import DeliveryNote
-from docket.llm import Example, Rejected, Unavailable
-from docket.ollama import OllamaStructuredExtractor, chat_request
+from docket.images import Image
+from docket.llm import IMAGE_REQUEST, Example, Rejected, Unavailable
+from docket.ollama import OllamaStructuredExtractor, chat_request, image_chat_request
 
 EXAMPLE = Example("ALBARÁN ALB-5\n2 x nut-m6", '{"reference": "ALB-5", "lines": []}')
 
@@ -90,3 +91,32 @@ async def test_a_timeout_is_unavailable() -> None:
     result = await OllamaStructuredExtractor(ollama(httpx2.MockTransport(slow)), "m")("ALB-9")
 
     assert result == Unavailable("timeout")
+
+
+IMAGE = Image(b"\x89PNG", "image/png")
+
+
+def test_an_image_request_carries_the_image_in_base64_and_the_schema() -> None:
+    schema = DeliveryNote.model_json_schema()
+
+    body = image_chat_request("m", "instructions", IMAGE, schema=schema, max_tokens=7)
+
+    assert body["format"] == schema
+    assert body["messages"] == [
+        {"role": "system", "content": "instructions"},
+        {"role": "user", "content": IMAGE_REQUEST, "images": ["iVBORw=="]},
+    ]
+
+
+async def test_read_image_returns_the_constrained_reply() -> None:
+    sent: list[dict[str, object]] = []
+
+    def answer(request: httpx2.Request) -> httpx2.Response:
+        sent.append(json.loads(request.content))
+        return httpx2.Response(200, json=chat_reply('{"reference": "ALB-9", "lines": []}'))
+
+    extractor = OllamaStructuredExtractor(ollama(httpx2.MockTransport(answer)), "vision")
+
+    assert await extractor.read_image(IMAGE) == '{"reference": "ALB-9", "lines": []}'
+    (body,) = sent
+    assert body["model"] == "vision"

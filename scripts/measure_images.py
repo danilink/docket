@@ -15,6 +15,8 @@ import sys
 from collections import Counter
 from pathlib import Path
 
+import httpx2
+
 from docket.batch import read_delivery_note
 from docket.distortion import VARIANTS
 from docket.evaluation import Correct, Grade, Invalid, Wrong, grade, parse_cases, tally
@@ -27,6 +29,7 @@ from docket.llm import (
     create_client,
     tool_input_of,
 )
+from docket.ollama import OllamaStructuredExtractor
 from docket.settings import Settings
 
 BENCH = Path(__file__).parent.parent / "bench" / "delivery-notes.json"
@@ -47,6 +50,12 @@ async def main() -> None:
     parser.add_argument("--variant", choices=sorted(VARIANTS), default="clean")
     parser.add_argument("--runs", type=int, default=1)
     parser.add_argument("--max-width", type=int, help="scale every image down to this width")
+    parser.add_argument(
+        "--mode",
+        choices=["tool", "native"],
+        default="tool",
+        help="the delivery note tool, or Ollama's schema-constrained /api/chat",
+    )
     args = parser.parse_args()
 
     settings = Settings()
@@ -54,6 +63,9 @@ async def main() -> None:
         settings.model_url, settings.model_key.get_secret_value(), timeout=300, retries=0
     )
     extractor = LlmToolExtractor(client, settings.vision_model)
+    native = OllamaStructuredExtractor(
+        httpx2.AsyncClient(base_url=settings.model_url, timeout=300), settings.vision_model
+    )
     distort = VARIANTS[args.variant]
     font = system_font()
     out = Path("images") / args.variant
@@ -69,24 +81,32 @@ async def main() -> None:
                 image = fit_width(image, args.max_width)
             suffix = ".jpg" if image.media_type == "image/jpeg" else ".png"
             (out / f"{case.name}{suffix}").write_bytes(image.data)
-            message = await extractor.ask_image(image)
-            if isinstance(message, Unavailable | Rejected):
+            if args.mode == "native":
+                reply = await native.read_image(image)
+                calls["constrained"] += 1
+            else:
+                message = await extractor.ask_image(image)
+                if isinstance(message, Unavailable | Rejected):
+                    reply = message
+                else:
+                    called = any(block.type == "tool_use" for block in message.content)
+                    calls["tool" if called else "text"] += 1
+                    reply = tool_input_of(message, DELIVERY_NOTE_TOOL["name"])
+            if isinstance(reply, Unavailable | Rejected):
                 grades.append(None)
-                print(f"run {run} {case.name}: call failed: {message}", flush=True)
+                print(f"run {run} {case.name}: call failed: {reply}", flush=True)
                 continue
-            called = any(block.type == "tool_use" for block in message.content)
-            calls["tool" if called else "text"] += 1
-            reply = tool_input_of(message, DELIVERY_NOTE_TOOL["name"])
             item = grade(case.expected, read_delivery_note(position, reply))
             grades.append(item)
             print(f"run {run} {case.name:>20}: {describe(item)}", flush=True)
 
     result = tally(grades)
-    label = args.variant + (f" at {args.max_width} px" if args.max_width else "")
+    label = f"{args.variant} [{args.mode}]" + (f" at {args.max_width} px" if args.max_width else "")
     print(
         f"\n{label}: {result.correct}/{result.total} correct, {result.wrong} wrong, "
         f"{result.invalid} invalid, {result.failed} failed; "
-        f"replies through the tool {calls['tool']}, as text {calls['text']}",
+        f"replies through the tool {calls['tool']}, as text {calls['text']}, "
+        f"constrained {calls['constrained']}",
         file=sys.stderr,
     )
 
