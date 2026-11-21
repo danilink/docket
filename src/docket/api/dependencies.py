@@ -4,7 +4,7 @@ from typing import Annotated
 
 from fastapi import Depends, Request
 
-from docket.extraction import Extractor
+from docket.extraction import Extractor, Repairer
 from docket.settings import Settings
 
 
@@ -20,3 +20,11 @@ def get_extractor(request: Request) -> Extractor:
 
 SettingsDep = Annotated[Settings, Depends(get_settings)]
 ExtractorDep = Annotated[Extractor, Depends(get_extractor)]
+
+
+def get_repairer(request: Request) -> Repairer | None:
+    repairer: Repairer | None = request.app.state.repairer
+    return repairer
+
+
+RepairerDep = Annotated[Repairer | None, Depends(get_repairer)]

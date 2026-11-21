@@ -4,7 +4,7 @@ import httpx2
 from fastapi import FastAPI
 
 from docket.api.routes import router
-from docket.extraction import Extractor, SimulatedExtractor
+from docket.extraction import Extractor, Repairer, SimulatedExtractor
 from docket.llm import LlmExtractor, LlmToolExtractor, create_client
 from docket.ollama import OllamaStructuredExtractor
 from docket.settings import Settings
@@ -45,5 +45,6 @@ def create_app(settings: Settings | None = None, extractor: Extractor | None = N
     app = FastAPI(title="Docket", version="0.1.0")
     app.state.settings = settings
     app.state.extractor = extractor or build_extractor(settings)
+    app.state.repairer = app.state.extractor if isinstance(app.state.extractor, Repairer) else None
     app.include_router(router)
     return app

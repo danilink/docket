@@ -482,6 +482,57 @@ def tool_input_of(message: Message, tool: str) -> str:
     return text_of(message)
 
 
+REPAIR_CALL_ID = "extraction-1"
+"""The id given to the rebuilt tool call. Any id works if the result points to the same one."""
+
+
+def repair_turns(text: str, reply: str, errors: Sequence[str]) -> list[MessageParam]:
+    """The conversation that asks for a repair: the document, the model's own reply and the error.
+
+    A reply that is a JSON object came from the tool, so it goes back as the same call and the
+    error as its result, marked `is_error`: the format the API defines for a call that failed.
+    Any other reply was text, and goes back as text. Either way the assistant turn is the
+    model's real reply, never external text. The wording is data for the model: Spanish; the
+    validation errors are Docket's own, in English, and travel as they are.
+    """
+    problem = "El albarán no es válido: " + "; ".join(errors)
+    try:
+        call_input = json.loads(reply)
+    except ValueError:
+        call_input = None
+    if not isinstance(call_input, dict):
+        return [
+            {"role": "user", "content": text},
+            {"role": "assistant", "content": reply},
+            {"role": "user", "content": problem + ". Llama a record_delivery_note."},
+        ]
+    return [
+        {"role": "user", "content": text},
+        {
+            "role": "assistant",
+            "content": [
+                {
+                    "type": "tool_use",
+                    "id": REPAIR_CALL_ID,
+                    "name": DELIVERY_NOTE_TOOL["name"],
+                    "input": call_input,
+                }
+            ],
+        },
+        {
+            "role": "user",
+            "content": [
+                {
+                    "type": "tool_result",
+                    "tool_use_id": REPAIR_CALL_ID,
+                    "is_error": True,
+                    "content": problem,
+                }
+            ],
+        },
+    ]
+
+
 @dataclass(frozen=True, slots=True)
 class LlmToolExtractor:
     """Extracts a delivery note by asking the model to call `record_delivery_note`.
@@ -510,3 +561,20 @@ class LlmToolExtractor:
         if truncated(reply):
             return Rejected(f"output truncated at {self.max_tokens} tokens")
         return tool_input_of(reply, DELIVERY_NOTE_TOOL["name"])
+
+    async def repair(self, text: str, reply: str, errors: Sequence[str]) -> str | CallFailure:
+        """Shows the model its own reply and why it is invalid, and asks for the call again."""
+        answer = await try_converse(
+            self.client,
+            self.model,
+            repair_turns(text, reply, errors),
+            max_tokens=self.max_tokens,
+            system_prompt=TOOL_EXTRACTION_PROMPT,
+            think=self.think,
+            tools=[DELIVERY_NOTE_TOOL],
+        )
+        if not isinstance(answer, Message):
+            return answer
+        if truncated(answer):
+            return Rejected(f"output truncated at {self.max_tokens} tokens")
+        return tool_input_of(answer, DELIVERY_NOTE_TOOL["name"])

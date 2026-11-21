@@ -3,7 +3,7 @@
 from fastapi import APIRouter, HTTPException, Request
 
 from docket.amounts import with_vat
-from docket.api.dependencies import ExtractorDep, SettingsDep
+from docket.api.dependencies import ExtractorDep, RepairerDep, SettingsDep
 from docket.api.schemas import (
     ClaimResponse,
     ComparisonRequest,
@@ -92,7 +92,10 @@ def reconcile_documents(body: ReconciliationRequest) -> ReconciliationResponse:
 
 @router.post("/delivery-notes/extraction")
 async def extract_delivery_notes(
-    body: ExtractionRequest, settings: SettingsDep, extractor: ExtractorDep
+    body: ExtractionRequest,
+    settings: SettingsDep,
+    extractor: ExtractorDep,
+    repairer: RepairerDep,
 ) -> ExtractionResponse:
     """Extracts a delivery note from each document. Failures do not stop the rest."""
     if len(body.documents) > settings.max_documents:
@@ -111,6 +114,8 @@ async def extract_delivery_notes(
         timeout=settings.timeout,
         attempts=settings.attempts,
         backoff=settings.backoff,
+        repairer=repairer,
+        repairs=settings.repairs,
     )
     async for reading in readings:
         match reading:
