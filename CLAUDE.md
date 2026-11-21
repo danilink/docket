@@ -41,8 +41,10 @@ errors. `extract_delivery_note` is the only retry layer, so the extractor's SDK 
 - **Tests that call the real model check the shape of the reply, never its content.** A small model
   changes its answer between runs; an exact assertion makes the test flaky.
 - **A change to a prompt is not finished until it is measured.** Measure before and after with
-  `uv run python scripts/measure_prompt.py` (the current prompt) and `--prompt-file` (a candidate),
-  and report how many replies validate. "It should work better" is not a result.
+  `uv run python scripts/measure_prompt.py` (the current prompt) and `--prompt-file` (a candidate)
+  against the whole bench in `bench/delivery-notes.json`, and report correct, wrong and invalid
+  replies case by case. A new rule can break a case it has nothing to do with. Adopt the exact
+  text you measured. "It should work better" is not a result.
 - **Text sent to the model is data and stays in Spanish**, like the documents. Code is in English.
   So is the text Docket sends out, such as the claim to the supplier: a product decision taken in
   lesson 2.7, not an oversight. Changing it is a decision for the team, not for a session.
