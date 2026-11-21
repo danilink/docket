@@ -12,6 +12,7 @@ from docket.images import (
     render_text,
     size_of,
     system_font,
+    to_jpeg,
 )
 
 
@@ -58,3 +59,10 @@ def test_render_text_draws_every_line() -> None:
     three = size_of(render_text("ALBARÁN ALB-1\n20 screw-m6\n50 washer-8", system_font()))
 
     assert three[1] > one[1]
+
+
+def test_to_jpeg_keeps_the_pixels_and_changes_the_format() -> None:
+    jpeg = to_jpeg(png(900, 460), 30)
+
+    assert jpeg.media_type == "image/jpeg"
+    assert size_of(jpeg) == (900, 460)

@@ -91,3 +91,11 @@ def render_text(text: str, font: Path, *, size: int = 28, margin: int = 40) -> I
     buffer = io.BytesIO()
     picture.save(buffer, format="PNG")
     return Image(buffer.getvalue(), "image/png")
+
+
+def to_jpeg(image: Image, quality: int) -> Image:
+    """The image as JPEG with the given quality (1 to 95): fewer bytes, the same pixels."""
+    with PillowImage.open(io.BytesIO(image.data)) as picture:
+        buffer = io.BytesIO()
+        picture.convert("RGB").save(buffer, format="JPEG", quality=quality)
+    return Image(buffer.getvalue(), "image/jpeg")
