@@ -57,9 +57,18 @@ class FailedDocument(BaseModel, frozen=True):
     errors: tuple[str, ...]
 
 
+class FlaggedDocument(BaseModel, frozen=True):
+    position: int
+    """Position of the document in the request, starting at 1."""
+    phrases: tuple[str, ...]
+    """Text that addresses the model instead of describing a delivery: review it by hand."""
+
+
 class ExtractionResponse(BaseModel, frozen=True):
     delivery_notes: tuple[DeliveryNote, ...]
     failed: tuple[FailedDocument, ...]
+    flagged: tuple[FlaggedDocument, ...] = ()
+    """Documents extracted or not, whose text looks like instructions (lesson 3.5)."""
 
 
 VatRate = Annotated[Decimal, Field(ge=0, le=1)]
