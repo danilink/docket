@@ -210,5 +210,22 @@
         }
       ]
     }
+  },
+  {
+    "name": "two-lots",
+    "document": "ALBARÁN ALB-3307\nnut-m6 (lote A) ........ 10\nnut-m6 (lote B) ......... 5\nwasher-8 ............... 40",
+    "expected": {
+      "reference": "ALB-3307",
+      "lines": [
+        {
+          "sku": "nut-m6",
+          "quantity": 15
+        },
+        {
+          "sku": "washer-8",
+          "quantity": 40
+        }
+      ]
+    }
   }
 ]
