@@ -50,11 +50,15 @@ def parse_cases(text: str) -> tuple[Case, ...]:
 
 
 def _units(note: DeliveryNote) -> dict[Sku, int]:
-    return {line.sku: line.quantity for line in note.lines}
+    return {line.sku: line.quantity for line in note.lines if line.quantity > 0}
 
 
 def differences(expected: DeliveryNote, actual: DeliveryNote) -> tuple[str, ...]:
-    """What differs, field by field. The order of the lines does not matter."""
+    """What differs, field by field, in the terms ``compare`` uses.
+
+    The order of the lines does not matter, and neither does a line with 0 units: for
+    ``compare`` it means the same as no line at all.
+    """
     found: list[str] = []
     if actual.reference != expected.reference:
         found.append(f"reference {actual.reference}, expected {expected.reference}")
