@@ -20,11 +20,18 @@ def test_a_clean_note_is_accepted_with_its_comparison() -> None:
     assert outcome == Accepted(NOTE, (Match(Sku("nut-m6")), Match(Sku("washer-8"))))
 
 
-def test_a_discrepancy_alone_does_not_send_a_note_to_review() -> None:
+def test_a_shortage_sends_the_note_to_review() -> None:
     outcome = decide(SHORT, ORDER, (), 0)
 
-    assert isinstance(outcome, Accepted)
+    assert isinstance(outcome, ToReview)
     assert outcome.comparison[0] == Shortage(Sku("nut-m6"), 5)
+    assert outcome.reasons == ("shortage: nut-m6, 5 units (a claim needs a person)",)
+
+
+def test_a_surplus_alone_does_not_send_a_note_to_review() -> None:
+    more = DeliveryNote(reference="ALB-9", lines=(line("nut-m6", 25), line("washer-8", 10)))
+
+    assert isinstance(decide(more, ORDER, (), 0), Accepted)
 
 
 def test_suspicious_text_sends_the_note_to_review() -> None:
@@ -59,6 +66,8 @@ def test_every_reason_is_listed() -> None:
         "suspicious text: 'IA:'",
         "repaired by the model (2 repairs)",
         "not ordered: x-1",
+        "shortage: nut-m6, 20 units (a claim needs a person)",
+        "shortage: washer-8, 10 units (a claim needs a person)",
     )
 
 
