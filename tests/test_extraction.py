@@ -4,7 +4,12 @@ import pytest
 
 from docket.batch import ReadError, summarize_async
 from docket.documents import DeliveryNote, Sku
-from docket.extraction import extract_batch, extract_delivery_note, repair_reading
+from docket.extraction import (
+    check_catalog,
+    extract_batch,
+    extract_delivery_note,
+    repair_reading,
+)
 from docket.llm import Rejected, Unavailable
 from tests.doubles import (
     CountingExtractor,
@@ -256,3 +261,33 @@ async def test_the_extraction_repairs_through_the_repairer() -> None:
     )
 
     assert isinstance(reading, DeliveryNote)
+
+
+CATALOG = frozenset({Sku("nut-m6"), Sku("washer-8")})
+INVENTED = '{"reference": "ALB-9", "lines": [{"sku": "nut-m6-a", "quantity": 10}]}'
+
+
+def test_a_sku_outside_the_catalog_makes_the_reading_invalid() -> None:
+    note = DeliveryNote.model_validate_json(INVENTED)
+
+    assert check_catalog(note, CATALOG, 3) == ReadError(
+        3, ("lines.0.sku: nut-m6-a is not in the catalog",)
+    )
+
+
+def test_without_a_catalog_nothing_is_checked() -> None:
+    note = DeliveryNote.model_validate_json(INVENTED)
+
+    assert check_catalog(note, None, 3) is note
+
+
+async def test_a_repair_that_invents_a_sku_is_caught_by_the_catalog() -> None:
+    repairer = ScriptedRepairer([INVENTED, FIXED])
+
+    reading, used = await repair_reading(
+        repairer, 1, "doc", DUPLICATED, repairs=2, timeout=TIMEOUT, catalog=CATALOG
+    )
+
+    assert isinstance(reading, DeliveryNote)
+    assert used == 2
+    assert repairer.calls[1] == (INVENTED, ("lines.0.sku: nut-m6-a is not in the catalog",))
