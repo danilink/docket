@@ -18,7 +18,6 @@ from pathlib import Path
 import httpx2
 
 import docket.llm as llm
-from docket.batch import read_delivery_note
 from docket.evaluation import (
     Correct,
     Grade,
@@ -29,7 +28,7 @@ from docket.evaluation import (
     parse_cases,
     tally,
 )
-from docket.extraction import Extractor
+from docket.extraction import Extractor, Repairer, repair_reading
 from docket.llm import Example, LlmExtractor, LlmToolExtractor, create_client
 from docket.ollama import OllamaStructuredExtractor
 from docket.settings import Settings
@@ -61,6 +60,9 @@ async def main() -> None:
         "--stop", action="append", help="a stop sequence instead of llm.py's (repeatable)"
     )
     parser.add_argument("--no-stop", action="store_true", help="no stop sequences")
+    parser.add_argument(
+        "--repairs", type=int, default=0, help="repairs of an invalid reply (the tool mode only)"
+    )
     parser.add_argument(
         "--mode",
         choices=["text", "tool", "native"],
@@ -111,7 +113,11 @@ async def main() -> None:
             )
     label += f" [{args.mode}]"
 
+    repairer = extractor if isinstance(extractor, Repairer) and args.repairs > 0 else None
+    if repairer is not None:
+        label += f" + {args.repairs} repairs"
     grades: list[Grade | None] = []
+    repaired: list[Grade] = []
     for run in range(1, args.runs + 1):
         for position, case in enumerate(cases, start=1):
             reply = await extractor(case.document)
@@ -119,9 +125,15 @@ async def main() -> None:
                 grades.append(None)
                 print(f"run {run} {case.name}: call failed: {reply}", flush=True)
                 continue
-            item = grade(case.expected, read_delivery_note(position, reply))
+            reading, used = await repair_reading(
+                repairer, position, case.document, reply, repairs=args.repairs, timeout=150
+            )
+            item = grade(case.expected, reading)
             grades.append(item)
-            print(f"run {run} {case.name:>20}: {describe(item)}", flush=True)
+            if used:
+                repaired.append(item)
+            after = f" (after {used} repairs)" if used else ""
+            print(f"run {run} {case.name:>20}: {describe(item)}{after}", flush=True)
 
     result = tally(grades)
     print(
@@ -129,6 +141,13 @@ async def main() -> None:
         f"{result.invalid} invalid, {result.failed} failed",
         file=sys.stderr,
     )
+    if repaired:
+        fixed = tally(repaired)
+        print(
+            f"  repaired {fixed.total}: {fixed.correct} correct, {fixed.wrong} wrong, "
+            f"{fixed.invalid} still invalid",
+            file=sys.stderr,
+        )
     for difference, count in frequent_differences(grades).items():
         print(f"  {count:>3}  {difference}", file=sys.stderr)
 

@@ -6,10 +6,10 @@ a timeout per call, and without losing the order or the line number.
 """
 
 import asyncio
-from collections.abc import AsyncGenerator, Awaitable, Callable, Iterable
+from collections.abc import AsyncGenerator, Awaitable, Callable, Iterable, Sequence
 from dataclasses import dataclass
 from itertools import batched
-from typing import Protocol
+from typing import Protocol, runtime_checkable
 
 from docket.batch import ReadError, Reading, read_delivery_note
 from docket.llm import CallFailure, Rejected, Unavailable
@@ -26,6 +26,44 @@ class Extractor(Protocol):
     """
 
     async def __call__(self, text: str) -> str | CallFailure: ...
+
+
+@runtime_checkable
+class Repairer(Protocol):
+    """Something that can fix a reply that did not validate, given the validation errors."""
+
+    async def repair(self, text: str, reply: str, errors: Sequence[str]) -> str | CallFailure: ...
+
+
+async def repair_reading(
+    repairer: Repairer | None,
+    line_number: int,
+    text: str,
+    reply: str,
+    *,
+    repairs: int,
+    timeout: float,
+) -> tuple[Reading, int]:
+    """Validates a reply and, while it is invalid, asks for a repair, at most `repairs` times.
+
+    It returns the last reading and how many repairs it used. A repair that fails or times out
+    ends the loop: the document keeps the validation errors of its last reply. Valid replies
+    are never repaired: a wrong but valid reply goes through, which is why it is measured.
+    """
+    reading = read_delivery_note(line_number, reply)
+    used = 0
+    while isinstance(reading, ReadError) and repairer is not None and used < repairs:
+        used += 1
+        try:
+            async with asyncio.timeout(timeout):
+                fixed = await repairer.repair(text, reply, reading.errors)
+        except TimeoutError:
+            break
+        if not isinstance(fixed, str):
+            break
+        reply = fixed
+        reading = read_delivery_note(line_number, reply)
+    return reading, used
 
 
 @dataclass(frozen=True, slots=True)
@@ -48,6 +86,8 @@ async def extract_delivery_note(
     attempts: int = 1,
     backoff: float = 0.0,
     sleep: Sleep = asyncio.sleep,
+    repairer: Repairer | None = None,
+    repairs: int = 0,
 ) -> Reading:
     """Extracts and validates a delivery note.
 
@@ -55,6 +95,9 @@ async def extract_delivery_note(
     timeout or an `Unavailable`. A `Rejected` fails at once. Between one attempt and
     the next it waits `backoff` seconds the first time and twice as long each time,
     or longer if the provider asks for it with `retry-after`.
+
+    A reply that arrives and does not validate is not retried: it goes to `repairer`, at most
+    `repairs` times. Retrying is for a model that did not answer; repairing, for a wrong answer.
     """
     reason = "no attempts"
     for attempt in range(attempts):
@@ -67,7 +110,10 @@ async def extract_delivery_note(
         else:
             match reply:
                 case str():
-                    return read_delivery_note(line_number, reply)
+                    reading, _ = await repair_reading(
+                        repairer, line_number, text, reply, repairs=repairs, timeout=timeout
+                    )
+                    return reading
                 case Rejected(reason=rejected):
                     return ReadError(line_number, (f"document: {rejected}",))
                 case Unavailable(reason=unavailable, retry_after=asked):
@@ -88,6 +134,8 @@ async def extract_batch(
     timeout: float,
     attempts: int = 1,
     backoff: float = 0.0,
+    repairer: Repairer | None = None,
+    repairs: int = 0,
 ) -> AsyncGenerator[Reading]:
     """One reading per line, in the same order, with `concurrency` calls at a time."""
     numbered = enumerate(lines, start=1)
@@ -96,7 +144,14 @@ async def extract_batch(
             tasks = [
                 group.create_task(
                     extract_delivery_note(
-                        extractor, number, text, timeout=timeout, attempts=attempts, backoff=backoff
+                        extractor,
+                        number,
+                        text,
+                        timeout=timeout,
+                        attempts=attempts,
+                        backoff=backoff,
+                        repairer=repairer,
+                        repairs=repairs,
                     )
                 )
                 for number, text in chunk_of_lines
