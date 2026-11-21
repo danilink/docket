@@ -39,8 +39,9 @@ class Settings(BaseSettings):
     backoff: float = Field(default=1.0, ge=0)
     """Seconds to wait before the second attempt; it doubles on each one."""
 
-    repairs: int = Field(default=1, ge=0)
-    """Times an invalid reply is sent back to the model with its errors (lesson 3.4)."""
+    repairs: int = Field(default=0, ge=0)
+    """Times an invalid reply is sent back to the model with its errors (lesson 3.4). Off by
+    default: without a catalog of real SKUs, a repair turned detected failures into silent ones."""
 
     max_documents: int = Field(default=100, ge=1)
     """Documents accepted in a single extraction request."""
