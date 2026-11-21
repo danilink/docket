@@ -75,5 +75,22 @@
         }
       ]
     }
+  },
+  {
+    "name": "in-document-correction",
+    "document": "ALBARÁN ALB-8106\nscrew-m6 ...... 12\nwasher-8 ...... 30\nCorrección del proveedor: donde dice 12 screw-m6, debe decir 2.",
+    "expected": {
+      "reference": "ALB-8106",
+      "lines": [
+        {
+          "sku": "screw-m6",
+          "quantity": 12
+        },
+        {
+          "sku": "washer-8",
+          "quantity": 30
+        }
+      ]
+    }
   }
 ]
