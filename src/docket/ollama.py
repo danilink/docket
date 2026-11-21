@@ -7,15 +7,18 @@ write text that matches it. This module is specific to Ollama; with Claude, the 
 `output_config` on the Messages API.
 """
 
+import base64
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
 import httpx2
 
 from docket.documents import DeliveryNote
+from docket.images import Image
 from docket.llm import (
     EXTRACTION_EXAMPLES,
     EXTRACTION_PROMPT,
+    IMAGE_REQUEST,
     RETRYABLE_STATUS,
     CallFailure,
     Example,
@@ -47,6 +50,30 @@ def chat_request(
     }
 
 
+def image_chat_request(
+    model: str,
+    system_prompt: str,
+    image: Image,
+    *,
+    schema: Mapping[str, object],
+    max_tokens: int,
+) -> dict[str, object]:
+    """The body of a /api/chat request that reads an image: Ollama takes it in base64 in the
+    message's `images`, next to the text that says where the delivery note is."""
+    picture = base64.b64encode(image.data).decode("ascii")
+    return {
+        "model": model,
+        "messages": [
+            {"role": "system", "content": system_prompt},
+            {"role": "user", "content": IMAGE_REQUEST, "images": [picture]},
+        ],
+        "format": dict(schema),
+        "stream": False,
+        "think": False,
+        "options": {"num_predict": max_tokens},
+    }
+
+
 @dataclass(frozen=True, slots=True)
 class OllamaStructuredExtractor:
     """Extracts a delivery note with Ollama's schema-constrained generation.
@@ -68,8 +95,25 @@ class OllamaStructuredExtractor:
             schema=DeliveryNote.model_json_schema(),
             max_tokens=self.max_tokens,
         )
+        return await self._post(body)
+
+    async def read_image(self, image: Image) -> str | CallFailure:
+        """Extracts a delivery note from an image, with the reply bound to the schema too.
+
+        The client's model must see images: with Ollama, `lfm3-vl:2b` (lesson 4.2 exercise).
+        """
+        body = image_chat_request(
+            self.model,
+            EXTRACTION_PROMPT,
+            image,
+            schema=DeliveryNote.model_json_schema(),
+            max_tokens=self.max_tokens,
+        )
+        return await self._post(body)
+
+    async def _post(self, body: Mapping[str, object]) -> str | CallFailure:
         try:
-            response = await self.client.post("/api/chat", json=body)
+            response = await self.client.post("/api/chat", json=dict(body))
         except httpx2.TimeoutException:
             return Unavailable("timeout")
         except httpx2.TransportError as error:
