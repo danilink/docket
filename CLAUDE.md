@@ -23,6 +23,10 @@ tests reach it with no configuration. Use it, through `uv run`, whenever a chang
 model receives or returns. With thinking on, calls exceed the default 10 s timeout: use
 `DOCKET_TIMEOUT=150`.
 
+Ollama's Anthropic-compatible endpoint silently ignores `output_config` and accepts `strict` tools
+without enforcing them; only its own `/api/chat` with `format` constrains the reply to a schema
+(`docket/ollama.py`). Check that a request option is honored before relying on it.
+
 ## Architecture
 
 Three layers; imports only point inwards (edge → application → domain).

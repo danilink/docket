@@ -8,7 +8,8 @@ from docket.api.schemas import MatchedLine, to_matched_line, to_not_delivered_li
 from docket.comparison import Match, NotDelivered, NotOrdered, Result, Shortage, Surplus
 from docket.documents import Sku
 from docket.extraction import SimulatedExtractor
-from docket.llm import LlmExtractor
+from docket.llm import LlmExtractor, LlmToolExtractor
+from docket.ollama import OllamaStructuredExtractor
 from docket.settings import Settings
 from tests.conftest import MakeClient
 from tests.doubles import UnresponsiveExtractor
@@ -342,3 +343,17 @@ def test_with_extractor_llm_the_api_uses_the_language_model(settings: Settings) 
 
     assert isinstance(extractor, LlmExtractor)
     assert extractor.client.max_retries == 0
+
+
+def test_with_extractor_tool_the_api_uses_the_delivery_note_tool(settings: Settings) -> None:
+    extractor = build_extractor(settings.model_copy(update={"extractor": "tool"}))
+
+    assert isinstance(extractor, LlmToolExtractor)
+    assert extractor.client.max_retries == 0
+
+
+def test_with_extractor_native_the_api_uses_ollamas_constrained_chat(settings: Settings) -> None:
+    extractor = build_extractor(settings.model_copy(update={"extractor": "native"}))
+
+    assert isinstance(extractor, OllamaStructuredExtractor)
+    assert str(extractor.client.base_url).startswith(settings.model_url)

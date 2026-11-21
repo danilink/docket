@@ -1,10 +1,12 @@
 """The application factory."""
 
+import httpx2
 from fastapi import FastAPI
 
 from docket.api.routes import router
 from docket.extraction import Extractor, SimulatedExtractor
-from docket.llm import LlmExtractor, create_client
+from docket.llm import LlmExtractor, LlmToolExtractor, create_client
+from docket.ollama import OllamaStructuredExtractor
 from docket.settings import Settings
 
 
@@ -17,13 +19,18 @@ def build_extractor(settings: Settings) -> Extractor:
     match settings.extractor:
         case "simulated":
             return SimulatedExtractor(settings.simulated_latency)
-        case "llm":
+        case "native":
+            client = httpx2.AsyncClient(base_url=settings.model_url, timeout=settings.timeout)
+            return OllamaStructuredExtractor(client, settings.model)
+        case "llm" | "tool":
             client = create_client(
                 settings.model_url,
                 settings.model_key.get_secret_value(),
                 timeout=settings.timeout,
                 retries=0,
             )
+            if settings.extractor == "tool":
+                return LlmToolExtractor(client, settings.model, think=settings.think)
             return LlmExtractor(client, settings.model, think=settings.think)
 
 

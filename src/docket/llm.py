@@ -428,6 +428,33 @@ class LlmExtractor:
         return text_of(reply)
 
 
+TOOL_EXTRACTION_PROMPT = """Extraes los datos de albaranes.
+
+Registras cada albarán llamando a la herramienta record_delivery_note. No respondes con texto.
+
+Las claves, todas entre comillas dobles:
+- "reference": solo el código del albarán, con la forma ALB-<número> y en mayúsculas. No copias
+  palabras como "ALBARÁN" o "N.º", ni los códigos de pedido (PED-...) o de factura (FAC-...).
+- "lines": lista de objetos con exactamente las claves "sku" (texto) y "quantity" (entero).
+  Ninguna otra clave: los precios y los importes no se extraen.
+
+Reglas para las líneas. El albarán dice lo que llegó al almacén, y eso es lo que se compara
+después con el pedido:
+- "quantity" es la cantidad servida. Si el documento muestra también la cantidad pedida o la
+  pendiente, usas la servida.
+- Un artículo con 0 unidades servidas (agotado, pendiente) no se incluye en "lines".
+- "quantity" se cuenta en unidades. Si el documento habla de cajas o paquetes, multiplicas por
+  las unidades de cada uno: 2 cajas de 10 unidades son 20.
+- "sku" va siempre en minúsculas, aunque el documento lo escriba en mayúsculas: SCREW-M6 es
+  screw-m6.
+"""
+"""Instructions for the extraction through the tool (lesson 3.3). Data for the model: Spanish.
+
+They are EXTRACTION_PROMPT with the format paragraph and the example replaced by the request to
+call the tool. With the text prompt unchanged, the model answered in text 14 times out of 36.
+"""
+
+
 DELIVERY_NOTE_TOOL: ToolParam = {
     "name": "record_delivery_note",
     "description": "Records the delivery note read from the document: its reference and lines.",
@@ -474,7 +501,7 @@ class LlmToolExtractor:
             self.model,
             [{"role": "user", "content": text}],
             max_tokens=self.max_tokens,
-            system_prompt=EXTRACTION_PROMPT,
+            system_prompt=TOOL_EXTRACTION_PROMPT,
             think=self.think,
             tools=[DELIVERY_NOTE_TOOL],
         )
