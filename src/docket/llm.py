@@ -367,6 +367,30 @@ def few_shot(examples: Sequence[Example], text: str) -> list[MessageParam]:
     return history
 
 
+EXTRACTION_EXAMPLES: tuple[Example, ...] = (
+    Example(
+        "ALBARÁN ALB-5003\nSe sirven 2 cajas de nut-m6 (25 unidades por caja) y 4 unidades "
+        "sueltas de bracket-l.",
+        '{"reference": "ALB-5003", "lines": [{"sku": "nut-m6", "quantity": 50}, '
+        '{"sku": "bracket-l", "quantity": 4}]}',
+    ),
+    Example(
+        "Albarán ALB-618\nServido: washer-8 x 30, screw-m6 x 0 (agotado)\n"
+        "Devolución del cliente: washer-8 x 5",
+        '{"reference": "ALB-618", "lines": [{"sku": "washer-8", "quantity": 30}]}',
+    ),
+)
+"""Worked examples shown as turns before every document (lesson 3.2). They are data: Spanish.
+
+Measured against the bench: 33/36 correct and no invalid replies, against 27/36 and 6 invalid
+without them. The same examples written inside the system prompt fixed the data and doubled
+the format failures. They must never be bench cases: the bench would measure memory.
+"""
+
+EXTRACTION_STOP: tuple[str, ...] = ("```",)
+"""Generation stops at a code fence: the closing ``` the model sometimes adds after the JSON."""
+
+
 @dataclass(frozen=True, slots=True)
 class LlmExtractor:
     """Extracts a delivery note with a language model. It meets the `Extractor` protocol."""
@@ -376,8 +400,8 @@ class LlmExtractor:
     max_tokens: int = 300
     """A delivery note in JSON takes 70 to 150 tokens; more than 300 means the model is rambling."""
     think: bool = False
-    examples: Sequence[Example] = ()
-    stop_sequences: Sequence[str] = ()
+    examples: Sequence[Example] = EXTRACTION_EXAMPLES
+    stop_sequences: Sequence[str] = EXTRACTION_STOP
 
     async def __call__(self, text: str) -> str | CallFailure:
         reply = await try_converse(

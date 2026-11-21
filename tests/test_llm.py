@@ -1,4 +1,5 @@
 import json
+from pathlib import Path
 
 import httpx2
 import pytest
@@ -6,7 +7,10 @@ from anthropic import APIConnectionError, APIError, APIStatusError, APITimeoutEr
 from anthropic.types import Message, MessageParam
 
 from docket.cost import Usage
+from docket.documents import DeliveryNote
+from docket.evaluation import parse_cases
 from docket.llm import (
+    EXTRACTION_EXAMPLES,
     Example,
     LlmExtractor,
     Rejected,
@@ -348,3 +352,15 @@ async def test_the_extractor_sends_its_examples_and_stop_sequences() -> None:
         {"role": "assistant", "content": EXAMPLE.reply},
         {"role": "user", "content": "ALBARÁN ALB-9"},
     ]
+
+
+def test_no_extraction_example_is_a_bench_case() -> None:
+    bench = Path(__file__).parent.parent / "bench" / "delivery-notes.json"
+    documents = {case.document for case in parse_cases(bench.read_text(encoding="utf-8"))}
+
+    assert not documents & {example.document for example in EXTRACTION_EXAMPLES}
+
+
+def test_every_extraction_example_reply_is_a_valid_delivery_note() -> None:
+    for example in EXTRACTION_EXAMPLES:
+        DeliveryNote.model_validate_json(example.reply)

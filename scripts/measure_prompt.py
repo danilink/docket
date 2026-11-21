@@ -1,7 +1,8 @@
 """Measures an extraction prompt against the real local model and a bench of expected answers.
 
-Usage: uv run python scripts/measure_prompt.py                      # the prompt in llm.py
+Usage: uv run python scripts/measure_prompt.py               # llm.py's prompt, examples and stops
        uv run python scripts/measure_prompt.py --prompt-file new.txt --runs 5
+       uv run python scripts/measure_prompt.py --examples-file none.json --no-stop
 
 It runs the extractor on every case of the bench (bench/delivery-notes.json), several times,
 and grades each reply: correct, wrong (valid, with different data) or invalid. The documents
@@ -48,9 +49,14 @@ async def main() -> None:
     parser.add_argument("--runs", type=int, default=5)
     parser.add_argument("--bench", type=Path, default=BENCH)
     parser.add_argument(
-        "--examples-file", type=Path, help="a JSON list of {document, reply} shown as turns"
+        "--examples-file",
+        type=Path,
+        help="a JSON list of {document, reply} instead of llm.py's examples ([] for none)",
     )
-    parser.add_argument("--stop", action="append", default=[], help="a stop sequence (repeatable)")
+    parser.add_argument(
+        "--stop", action="append", help="a stop sequence instead of llm.py's (repeatable)"
+    )
+    parser.add_argument("--no-stop", action="store_true", help="no stop sequences")
     args = parser.parse_args()
 
     label = "llm.py"
@@ -63,19 +69,19 @@ async def main() -> None:
     client = create_client(
         settings.model_url, settings.model_key.get_secret_value(), timeout=150, retries=0
     )
-    examples = ()
+    examples = llm.EXTRACTION_EXAMPLES
     if args.examples_file is not None:
         raw = json.loads(args.examples_file.read_text(encoding="utf-8"))
         examples = tuple(Example(item["document"], item["reply"]) for item in raw)
-        label += f" + {len(examples)} examples"
-    if args.stop:
-        label += f" + stop {args.stop}"
+        label += f" + {args.examples_file}"
+    stops = llm.EXTRACTION_STOP
+    if args.stop is not None:
+        stops = tuple(args.stop)
+    if args.no_stop:
+        stops = ()
+    print(f"{len(examples)} examples, stop sequences {list(stops)}", flush=True)
     extractor = LlmExtractor(
-        client,
-        settings.model,
-        think=settings.think,
-        examples=examples,
-        stop_sequences=tuple(args.stop),
+        client, settings.model, think=settings.think, examples=examples, stop_sequences=stops
     )
 
     grades: list[Grade | None] = []
