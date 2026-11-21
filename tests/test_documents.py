@@ -150,3 +150,7 @@ def test_the_delivery_note_schema_carries_the_reference_pattern() -> None:
 
     assert reference["type"] == "string"
     assert reference["pattern"] == "^ALB-[0-9]+$"
+
+
+def test_a_sku_is_lowercased_before_it_is_validated() -> None:
+    assert Line.model_validate({"sku": " SCREW-M6 ", "quantity": 20}) == SCREW

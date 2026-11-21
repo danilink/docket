@@ -21,8 +21,21 @@ from pydantic.alias_generators import to_camel
 
 Sku = NewType("Sku", str)
 
+
+def _normalize_sku(value: object) -> object:
+    """Strips spaces and lowercases before validating: " SCREW-M6 " → "screw-m6"."""
+    return value.strip().lower() if isinstance(value, str) else value
+
+
 # Constrained types: defined once and reused in the models.
-SkuCode = Annotated[Sku, StringConstraints(pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$")]
+SkuCode = Annotated[
+    Sku,
+    BeforeValidator(_normalize_sku),
+    StringConstraints(pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$"),
+    WithJsonSchema({"type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"}),
+]
+"""Lowercased in code (lesson 3.5): asking the model for it in the prompt broke whenever the
+prompt changed. The schema is declared, like the reference's, so the pattern is not lost."""
 Quantity = Annotated[int, Field(ge=0)]
 Amount = Annotated[Decimal, Field(ge=0, max_digits=12, decimal_places=2)]
 
