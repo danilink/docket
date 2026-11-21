@@ -1,10 +1,13 @@
+import json
+
 import httpx2
 import pytest
-from anthropic import APIConnectionError, APIError, APIStatusError, APITimeoutError
+from anthropic import APIConnectionError, APIError, APIStatusError, APITimeoutError, AsyncAnthropic
 from anthropic.types import Message, MessageParam
 
 from docket.cost import Usage
 from docket.llm import (
+    Example,
     LlmExtractor,
     Rejected,
     Unavailable,
@@ -14,6 +17,7 @@ from docket.llm import (
     continue_conversation,
     converse,
     create_client,
+    few_shot,
     text_of,
     thinking_config,
     trim,
@@ -302,3 +306,45 @@ async def test_the_real_extractor_gets_an_answer(settings: Settings) -> None:
     reply = await extractor("ALBARÁN ALB-12\n- 20 unidades de screw-m6")
 
     assert not isinstance(reply, Unavailable)
+
+
+EXAMPLE = Example("ALBARÁN ALB-5\n2 x nut-m6", '{"reference": "ALB-5", "lines": []}')
+
+
+def test_few_shot_alternates_example_turns_and_ends_with_the_document() -> None:
+    history = few_shot([EXAMPLE], "ALBARÁN ALB-9")
+
+    check_turns(history)
+    assert [turn["role"] for turn in history] == ["user", "assistant", "user"]
+    assert history[1]["content"] == EXAMPLE.reply
+    assert history[-1]["content"] == "ALBARÁN ALB-9"
+
+
+def test_few_shot_without_examples_is_just_the_document() -> None:
+    assert few_shot([], "ALBARÁN ALB-9") == [{"role": "user", "content": "ALBARÁN ALB-9"}]
+
+
+async def test_the_extractor_sends_its_examples_and_stop_sequences() -> None:
+    sent: list[dict[str, object]] = []
+
+    def answer(request: httpx2.Request) -> httpx2.Response:
+        sent.append(json.loads(request.content))
+        return httpx2.Response(200, json=model_reply('{"reference": "ALB-9"}'))
+
+    client = AsyncAnthropic(
+        base_url="http://model",
+        api_key="test",
+        max_retries=0,
+        http_client=httpx2.AsyncClient(transport=httpx2.MockTransport(answer)),
+    )
+    extractor = LlmExtractor(client, "some-model", examples=[EXAMPLE], stop_sequences=["```"])
+
+    await extractor("ALBARÁN ALB-9")
+
+    (body,) = sent
+    assert body["stop_sequences"] == ["```"]
+    assert body["messages"] == [
+        {"role": "user", "content": EXAMPLE.document},
+        {"role": "assistant", "content": EXAMPLE.reply},
+        {"role": "user", "content": "ALBARÁN ALB-9"},
+    ]

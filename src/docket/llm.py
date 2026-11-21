@@ -182,11 +182,18 @@ async def try_converse(
     max_tokens: int,
     system_prompt: str | None = None,
     think: bool = False,
+    stop_sequences: Sequence[str] = (),
 ) -> Message | CallFailure:
     """Like `converse`, but the SDK errors come back as values instead of exceptions."""
     try:
         return await converse(
-            client, model, history, max_tokens=max_tokens, system_prompt=system_prompt, think=think
+            client,
+            model,
+            history,
+            max_tokens=max_tokens,
+            system_prompt=system_prompt,
+            think=think,
+            stop_sequences=stop_sequences,
         )
     except APIError as error:
         return classify(error)
@@ -342,6 +349,25 @@ help (zero units, boxes) made other cases fail.
 
 
 @dataclass(frozen=True, slots=True)
+class Example:
+    """A document and the reply the team expects for it, shown to the model before the real one."""
+
+    document: str
+    reply: str
+
+
+def few_shot(examples: Sequence[Example], text: str) -> list[MessageParam]:
+    """The conversation for an extraction: each example as a user turn and an assistant reply,
+    then the real document. The assistant turns are the team's examples, never external text."""
+    history: list[MessageParam] = []
+    for example in examples:
+        history.append({"role": "user", "content": example.document})
+        history.append({"role": "assistant", "content": example.reply})
+    history.append({"role": "user", "content": text})
+    return history
+
+
+@dataclass(frozen=True, slots=True)
 class LlmExtractor:
     """Extracts a delivery note with a language model. It meets the `Extractor` protocol."""
 
@@ -350,15 +376,18 @@ class LlmExtractor:
     max_tokens: int = 300
     """A delivery note in JSON takes 70 to 150 tokens; more than 300 means the model is rambling."""
     think: bool = False
+    examples: Sequence[Example] = ()
+    stop_sequences: Sequence[str] = ()
 
     async def __call__(self, text: str) -> str | CallFailure:
         reply = await try_converse(
             self.client,
             self.model,
-            [{"role": "user", "content": text}],
+            few_shot(self.examples, text),
             max_tokens=self.max_tokens,
             system_prompt=EXTRACTION_PROMPT,
             think=self.think,
+            stop_sequences=self.stop_sequences,
         )
         if not isinstance(reply, Message):
             return reply
