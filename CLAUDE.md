@@ -32,7 +32,9 @@ without enforcing them; only its own `/api/chat` with `format` constrains the re
 Three layers; imports only point inwards (edge → application → domain).
 
 - **domain**: `documents.py`, `comparison.py`, `amounts.py`, `cost.py`. No I/O, no SDK, no settings.
-- **application**: `batch.py`, `extraction.py`, `llm.py` (the only module that imports `anthropic`).
+- **application**: `batch.py`, `extraction.py` (retries and repairs), `llm.py` (the only module
+  that imports `anthropic`), `ollama.py`, `evaluation.py` (the bench), `screening.py` and
+  `intake.py` (the complete extractor: accepted, to review or refused).
 - **edge**: `settings.py` (configuration only from the environment, which a local `.env` may
   fill) and `api/` (`create_app` builds every dependency; routes translate HTTP and decide
   nothing; edge models live in `api/schemas.py`).
