@@ -385,6 +385,8 @@ EXTRACTION_EXAMPLES: tuple[Example, ...] = (
 Measured against the bench: 33/36 correct and no invalid replies, against 27/36 and 6 invalid
 without them. The same examples written inside the system prompt fixed the data and doubled
 the format failures. They must never be bench cases: the bench would measure memory.
+A third example shaped like the returned-line case (lesson 3.2 exercise) did not fix it, still
+18 instead of 20, and broke out-of-stock: it was not adopted.
 """
 
 EXTRACTION_STOP: tuple[str, ...] = ("```",)
