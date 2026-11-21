@@ -26,9 +26,12 @@ def _jpeg(picture: PillowImage.Image, quality: int) -> Image:
     return Image(buffer.getvalue(), "image/jpeg")
 
 
-def _noise(picture: PillowImage.Image, sigma: float) -> PillowImage.Image:
-    """Grain: Gaussian noise around mid grey, added to the picture."""
-    grain = PillowImage.effect_noise(picture.size, sigma)
+def _noise(picture: PillowImage.Image, amplitude: int, rng: random.Random) -> PillowImage.Image:
+    """Grain: random values around mid grey, added to the picture. It comes from `rng`, so the
+    same seed gives the same grain (Pillow's own noise has a generator a seed does not reach)."""
+    table = bytes(128 + (value - 128) * amplitude // 128 for value in range(256))
+    grain_bytes = rng.randbytes(picture.width * picture.height).translate(table)
+    grain = PillowImage.frombytes("L", picture.size, grain_bytes)
     return ImageChops.add(picture, grain, scale=1.0, offset=-128)
 
 
@@ -54,7 +57,7 @@ def scan(image: Image, seed: int) -> Image:
     picture = picture.rotate(
         rng.uniform(-2.0, 2.0), resample=PillowImage.Resampling.BICUBIC, expand=True, fillcolor=225
     )
-    picture = _noise(picture, 18.0)
+    picture = _noise(picture, 40, rng)
     picture = picture.filter(ImageFilter.GaussianBlur(0.7))
     return _jpeg(picture, 60)
 
@@ -90,11 +93,11 @@ def photo(image: Image, seed: int) -> Image:
     )
     smaller = picture.copy()
     smaller.thumbnail((round(picture.width * 0.7), picture.height), PillowImage.Resampling.LANCZOS)
-    smaller = _noise(smaller, 10.0).filter(ImageFilter.GaussianBlur(1.0))
+    smaller = _noise(smaller, 24, rng).filter(ImageFilter.GaussianBlur(1.0))
     return _jpeg(smaller, 50)
 
 
-def clean(image: Image, seed: int) -> Image:
+def clean(image: Image, _seed: int) -> Image:
     """The picture as it was rendered: the easy case."""
     return image
 
