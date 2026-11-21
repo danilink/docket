@@ -42,8 +42,10 @@ class Settings(BaseSettings):
     max_documents: int = Field(default=100, ge=1)
     """Documents accepted in a single extraction request."""
 
-    extractor: Literal["simulated", "llm"] = "simulated"
-    """Which extractor the API uses: the simulated one, or the language model."""
+    extractor: Literal["simulated", "llm", "tool", "native"] = "simulated"
+    """Which extractor the API uses: the simulated one, or the language model replying in text
+    (`llm`), through the delivery note tool (`tool`) or through Ollama's schema-constrained chat
+    (`native`, only with Ollama). Lesson 3.3 measured `tool` as the one with no wrong replies."""
 
     simulated_latency: float = Field(default=0.05, ge=0)
     """Seconds the simulated extractor takes."""

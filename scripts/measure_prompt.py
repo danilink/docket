@@ -71,7 +71,11 @@ async def main() -> None:
 
     label = "llm.py"
     if args.prompt_file is not None:
-        llm.EXTRACTION_PROMPT = args.prompt_file.read_text(encoding="utf-8").strip()
+        candidate = args.prompt_file.read_text(encoding="utf-8").strip()
+        if args.mode == "tool":
+            llm.TOOL_EXTRACTION_PROMPT = candidate
+        else:
+            llm.EXTRACTION_PROMPT = candidate
         label = str(args.prompt_file)
 
     cases = parse_cases(args.bench.read_text(encoding="utf-8"))
