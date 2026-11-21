@@ -5,6 +5,8 @@ from fastapi import APIRouter, HTTPException, Request
 from docket.amounts import with_vat
 from docket.api.dependencies import ExtractorDep, RepairerDep, SettingsDep
 from docket.api.schemas import (
+    CheckRequest,
+    CheckResponse,
     ClaimResponse,
     ComparisonRequest,
     CreditNoteRequest,
@@ -20,6 +22,7 @@ from docket.api.schemas import (
     ReconciliationResponse,
     TotalWithVat,
     TotalWithVatRequest,
+    to_check_response,
     to_matched_line,
     to_not_delivered_line,
 )
@@ -27,6 +30,7 @@ from docket.batch import ReadError
 from docket.comparison import compare, credit_note, describe_credit_note, reconcile
 from docket.documents import DeliveryNote
 from docket.extraction import extract_batch
+from docket.intake import check_delivery_note
 from docket.screening import flag_documents
 
 router = APIRouter()
@@ -133,3 +137,24 @@ async def extract_delivery_notes(
     return ExtractionResponse(
         delivery_notes=tuple(delivery_notes), failed=tuple(failed), flagged=flagged
     )
+
+
+@router.post("/delivery-notes/check")
+async def check_delivery_note_against_order(
+    body: CheckRequest,
+    settings: SettingsDep,
+    extractor: ExtractorDep,
+    repairer: RepairerDep,
+) -> CheckResponse:
+    """Reads a delivery note from its text, compares it with its order, and decides what to do."""
+    outcome = await check_delivery_note(
+        extractor,
+        body.document,
+        body.order,
+        timeout=settings.timeout,
+        attempts=settings.attempts,
+        backoff=settings.backoff,
+        repairer=repairer,
+        repairs=settings.check_repairs,
+    )
+    return to_check_response(outcome)
