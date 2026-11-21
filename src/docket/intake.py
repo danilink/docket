@@ -6,7 +6,9 @@ with its purchase order. The result is not just a delivery note but what Docket 
 
 - `Accepted`: nothing to doubt. Its comparison goes on to the rest of Docket.
 - `ToReview`: it validates, and something about it needs a person: suspicious text, a repair
-  made by the model, or a SKU nobody ordered (it may be real, or invented by the model).
+  made by the model, a SKU nobody ordered (it may be real, or invented by the model), or a
+  shortage, which becomes a claim to the supplier (lesson 3.6 exercise: an attack written like
+  data can fabricate one, and nothing else catches it).
 - `Refused`: no valid delivery note came out of it.
 
 The order is the catalog, but a soft one: a SKU outside it sends the note to review instead of
@@ -19,7 +21,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 from docket.batch import ReadError, Reading
-from docket.comparison import NotOrdered, Result, compare
+from docket.comparison import NotOrdered, Result, Shortage, compare
 from docket.documents import DeliveryNote, PurchaseOrder
 from docket.extraction import Extractor, Repairer, Sleep, extract_and_repair
 from docket.screening import screen
@@ -63,6 +65,11 @@ def decide(reading: Reading, order: PurchaseOrder, phrases: Sequence[str], repai
                 f"not ordered: {result.sku}"
                 for result in comparison
                 if isinstance(result, NotOrdered)
+            )
+            reasons.extend(
+                f"shortage: {result.sku}, {result.units} units (a claim needs a person)"
+                for result in comparison
+                if isinstance(result, Shortage)
             )
             if reasons:
                 return ToReview(reading, comparison, tuple(reasons))
