@@ -39,10 +39,11 @@ DeliveryNoteRef = Annotated[
     str,
     BeforeValidator(_normalize_reference),
     StringConstraints(pattern=r"^ALB-\d+$"),
-    WithJsonSchema({"type": "string", "pattern": r"^ALB-\d+$"}),
+    WithJsonSchema({"type": "string", "pattern": "^ALB-[0-9]+$"}),
 ]
 """The JSON schema is declared: the generated one loses the pattern behind the BeforeValidator,
-and a schema-constrained model needs it to write the reference in the shape Docket accepts."""
+and a schema-constrained model needs it to write the reference in the shape Docket accepts.
+It says [0-9] and not \\d: Ollama 0.40.16 drops a pattern with \\d without an error."""
 InvoiceRef = Annotated[
     str, BeforeValidator(_normalize_reference), StringConstraints(pattern=r"^FAC-\d+$")
 ]
