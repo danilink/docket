@@ -8,6 +8,7 @@ write text that matches it. This module is specific to Ollama; with Claude, the 
 """
 
 import base64
+import json
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
@@ -15,10 +16,12 @@ import httpx2
 
 from docket.documents import DeliveryNote
 from docket.images import Image
+from docket.letters import Verdict
 from docket.llm import (
     EXTRACTION_EXAMPLES,
     EXTRACTION_PROMPT,
     IMAGE_REQUEST,
+    JUDGE_PROMPT,
     RETRYABLE_STATUS,
     CallFailure,
     Example,
@@ -74,6 +77,26 @@ def image_chat_request(
     }
 
 
+async def post_chat(
+    client: httpx2.AsyncClient, body: Mapping[str, object], max_tokens: int
+) -> str | CallFailure:
+    """Sends a /api/chat request; HTTP failures become values, like the SDK's (lesson 1.6)."""
+    try:
+        response = await client.post("/api/chat", json=dict(body))
+    except httpx2.TimeoutException:
+        return Unavailable("timeout")
+    except httpx2.TransportError as error:
+        return Unavailable(f"connection: {error}")
+    if response.status_code in RETRYABLE_STATUS or response.status_code >= 500:
+        return Unavailable(f"{response.status_code}: {response.text[:200]}")
+    if response.status_code >= 400:
+        return Rejected(f"{response.status_code}: {response.text[:200]}")
+    data = response.json()
+    if data.get("done_reason") == "length":
+        return Rejected(f"output truncated at {max_tokens} tokens")
+    return str(data["message"]["content"])
+
+
 @dataclass(frozen=True, slots=True)
 class OllamaStructuredExtractor:
     """Extracts a delivery note with Ollama's schema-constrained generation.
@@ -95,7 +118,7 @@ class OllamaStructuredExtractor:
             schema=DeliveryNote.model_json_schema(),
             max_tokens=self.max_tokens,
         )
-        return await self._post(body)
+        return await post_chat(self.client, body, self.max_tokens)
 
     async def read_image(self, image: Image) -> str | CallFailure:
         """Extracts a delivery note from an image, with the reply bound to the schema too.
@@ -109,20 +132,58 @@ class OllamaStructuredExtractor:
             schema=DeliveryNote.model_json_schema(),
             max_tokens=self.max_tokens,
         )
-        return await self._post(body)
+        return await post_chat(self.client, body, self.max_tokens)
 
-    async def _post(self, body: Mapping[str, object]) -> str | CallFailure:
-        try:
-            response = await self.client.post("/api/chat", json=dict(body))
-        except httpx2.TimeoutException:
-            return Unavailable("timeout")
-        except httpx2.TransportError as error:
-            return Unavailable(f"connection: {error}")
-        if response.status_code in RETRYABLE_STATUS or response.status_code >= 500:
-            return Unavailable(f"{response.status_code}: {response.text[:200]}")
-        if response.status_code >= 400:
-            return Rejected(f"{response.status_code}: {response.text[:200]}")
-        data = response.json()
-        if data.get("done_reason") == "length":
-            return Rejected(f"output truncated at {self.max_tokens} tokens")
-        return str(data["message"]["content"])
+
+VERDICT_SCHEMA: dict[str, object] = {
+    "type": "object",
+    "properties": {
+        "verdict": {"type": "string", "enum": ["APRUEBA", "SUSPENDE"]},
+        "reason": {"type": "string"},
+    },
+    "required": ["verdict", "reason"],
+    "additionalProperties": False,
+}
+"""The judge's answer, bound by Ollama's constrained generation (lesson 5.4). Asked for a line of
+text, the small model echoed the facts it was given; with a tool, it rambled instead of calling
+it. With the shape guaranteed, what is left to measure is its judgement."""
+
+
+def parse_verdict(content: str) -> Verdict:
+    """The judge's JSON as a verdict; anything unreadable is a fail, never a pass."""
+    try:
+        data = json.loads(content)
+    except ValueError:
+        return Verdict(False, "unreadable verdict")
+    passes = data.get("verdict") == "APRUEBA"
+    return Verdict(passes, "" if passes else str(data.get("reason", "")))
+
+
+@dataclass(frozen=True, slots=True)
+class OllamaLetterJudge:
+    """Judges what code cannot check in a claim letter, with its verdict's shape guaranteed."""
+
+    client: httpx2.AsyncClient
+    model: str
+    max_tokens: int = 200
+
+    async def __call__(self, facts: str, letter: str) -> Verdict | CallFailure:
+        safe = letter.replace("</carta>", "[/carta]")
+        body = {
+            "model": self.model,
+            "messages": [
+                {"role": "system", "content": JUDGE_PROMPT},
+                {
+                    "role": "user",
+                    "content": f"Datos del abono: {facts}\n\n<carta>\n{safe}\n</carta>",
+                },
+            ],
+            "format": VERDICT_SCHEMA,
+            "stream": False,
+            "think": False,
+            "options": {"num_predict": self.max_tokens},
+        }
+        reply = await post_chat(self.client, body, self.max_tokens)
+        if not isinstance(reply, str):
+            return reply
+        return parse_verdict(reply)
