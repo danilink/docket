@@ -30,6 +30,7 @@ from docket.llm import (
     tool_input_of,
 )
 from docket.ollama import OllamaStructuredExtractor
+from docket.preprocess import PREPROCESSORS, apply
 from docket.settings import Settings
 
 BENCH = Path(__file__).parent.parent / "bench" / "delivery-notes.json"
@@ -51,6 +52,9 @@ async def main() -> None:
     parser.add_argument("--runs", type=int, default=1)
     parser.add_argument("--max-width", type=int, help="scale every image down to this width")
     parser.add_argument(
+        "--prep", default="", help="fixes to apply before reading, comma-separated, in order"
+    )
+    parser.add_argument(
         "--mode",
         choices=["tool", "native"],
         default="tool",
@@ -67,8 +71,12 @@ async def main() -> None:
         httpx2.AsyncClient(base_url=settings.model_url, timeout=300), settings.vision_model
     )
     distort = VARIANTS[args.variant]
+    prep = [name for name in args.prep.split(",") if name]
+    unknown = [name for name in prep if name not in PREPROCESSORS]
+    if unknown:
+        parser.error(f"unknown fixes {unknown}; known: {sorted(PREPROCESSORS)}")
     font = system_font()
-    out = Path("images") / args.variant
+    out = Path("images") / "-".join([args.variant, *prep])
     out.mkdir(parents=True, exist_ok=True)
 
     grades: list[Grade | None] = []
@@ -77,6 +85,7 @@ async def main() -> None:
     for run in range(1, args.runs + 1):
         for position, case in enumerate(cases, start=1):
             image = distort(render_text(case.document, font), position)
+            image = apply(image, prep)
             if args.max_width is not None:
                 image = fit_width(image, args.max_width)
             suffix = ".jpg" if image.media_type == "image/jpeg" else ".png"
@@ -102,6 +111,8 @@ async def main() -> None:
 
     result = tally(grades)
     label = f"{args.variant} [{args.mode}]" + (f" at {args.max_width} px" if args.max_width else "")
+    if prep:
+        label += " + " + ", ".join(prep)
     print(
         f"\n{label}: {result.correct}/{result.total} correct, {result.wrong} wrong, "
         f"{result.invalid} invalid, {result.failed} failed; "

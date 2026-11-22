@@ -34,7 +34,7 @@ def test_clean_is_the_image_as_it_was() -> None:
 
 
 def test_the_variants_go_from_easiest_to_hardest() -> None:
-    assert list(VARIANTS) == ["clean", "scan", "photo"]
+    assert list(VARIANTS) == ["clean", "scan", "photo", "dock"]
 
 
 def test_every_variant_returns_an_image() -> None:
