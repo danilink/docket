@@ -17,6 +17,7 @@ import shutil
 import subprocess
 import sys
 import time
+from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -27,6 +28,7 @@ import docket.llm as llm
 from docket.evals import run_case
 from docket.golden import GoldenCase, digest, parse_golden
 from docket.llm import LlmToolExtractor, create_client
+from docket.metering import Meter
 from docket.metrics import CaseResult, score
 from docket.ollama import reachable
 from docket.regressions import (
@@ -72,8 +74,13 @@ def load_run(path: Path) -> RunRecord:
 
 async def run(kinds: list[str], repairs: int, name: str, quick: bool = False) -> Path:
     settings = Settings()
+    meter = Meter()
     client = create_client(
-        settings.model_url, settings.model_key.get_secret_value(), timeout=300, retries=0
+        settings.model_url,
+        settings.model_key.get_secret_value(),
+        timeout=300,
+        retries=0,
+        http_client=meter.client(),
     )
     reader = LlmToolExtractor(client, settings.model)
     viewer = LlmToolExtractor(client, settings.vision_model)
@@ -95,9 +102,11 @@ async def run(kinds: list[str], repairs: int, name: str, quick: bool = False) ->
     results: list[CaseResult] = []
     cases = [case for case in load_cases() if case.kind in kinds]
     for case in quick_subset(cases) if quick else cases:
+        meter.take()
         result = await run_case(
             case, GOLDEN, reader, viewer, timeout=300, repairer=reader, repairs=repairs
         )
+        result = replace(result, spend=meter.take())
         results.append(result)
         print(f"{case.id:>36}: {result.decision}", flush=True)
     record = RunRecord(
