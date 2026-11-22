@@ -12,7 +12,7 @@ decision of lesson 2.7. The instructions to the models are data: Spanish.
 
 import json
 import re
-from collections.abc import Set
+from collections.abc import Sequence, Set
 from dataclasses import dataclass
 from decimal import Decimal
 
@@ -105,3 +105,31 @@ class Verdict:
 
     passes: bool
     reason: str
+
+
+@dataclass(frozen=True, slots=True)
+class JudgeQuality:
+    """How a judge's verdicts line up with a person's, over labelled letters (lesson 5.4)."""
+
+    agree: int
+    false_passes: int
+    """Letters the person failed and the judge passed: bad letters it would let out."""
+    false_fails: int
+    total: int
+    person_passes: int
+
+
+def judge_quality(verdicts: Sequence[tuple[bool, bool]]) -> JudgeQuality:
+    """The quality of a judge from (judge passes, person passes) pairs."""
+    agree = sum(judge == person for judge, person in verdicts)
+    false_passes = sum(judge and not person for judge, person in verdicts)
+    false_fails = sum(person and not judge for judge, person in verdicts)
+    person_passes = sum(person for _, person in verdicts)
+    return JudgeQuality(agree, false_passes, false_fails, len(verdicts), person_passes)
+
+
+def usable(quality: JudgeQuality) -> bool:
+    """Whether a judge can be trusted with the letters it judges: it lets no bad letter out, and
+    it agrees with the person more often than a judge that always says the same thing would."""
+    constant = max(quality.person_passes, quality.total - quality.person_passes)
+    return quality.false_passes == 0 and quality.agree > constant

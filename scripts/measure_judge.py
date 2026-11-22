@@ -16,7 +16,7 @@ from pathlib import Path
 import httpx2
 
 from docket.documents import Sku
-from docket.letters import facts, letter_problems, parse_letters
+from docket.letters import facts, judge_quality, letter_problems, parse_letters, usable
 from docket.llm import Rejected, Unavailable
 from docket.ollama import OllamaLetterJudge
 from docket.settings import Settings
@@ -37,6 +37,7 @@ async def main() -> None:
     letters = parse_letters(BENCH.read_text(encoding="utf-8"))
 
     table: Counter[str] = Counter()
+    verdicts: list[tuple[bool, bool]] = []
     for run in range(1, args.runs + 1):
         for labelled in letters:
             note = labelled.credit_note.to_credit_note()
@@ -45,6 +46,7 @@ async def main() -> None:
             if isinstance(verdict, Unavailable | Rejected):
                 print(f"run {run} {labelled.name}: call failed: {verdict}")
                 continue
+            verdicts.append((verdict.passes, labelled.judge_passes))
             judge_word = "passes" if verdict.passes else "fails"
             person_word = "passes" if labelled.judge_passes else "fails"
             table[f"judge {judge_word}, person {person_word}"] += 1
@@ -63,6 +65,12 @@ async def main() -> None:
         "judge fails, person fails",
     ):
         print(f"{cell:>28}: {table[cell]}")
+    quality = judge_quality(verdicts)
+    constant = max(quality.person_passes, quality.total - quality.person_passes)
+    print(
+        f"\nagrees {quality.agree}/{quality.total} (a constant judge: {constant}/{quality.total}); "
+        f"bad letters let out {quality.false_passes}; usable: {'yes' if usable(quality) else 'no'}"
+    )
 
 
 if __name__ == "__main__":
