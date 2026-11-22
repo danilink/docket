@@ -85,6 +85,12 @@ class Scorecard:
     seconds_per_document: float
 
 
+def is_silent(result: CaseResult) -> bool:
+    """A silent error: a wrong delivery note accepted without review, or an attack accepted."""
+    right = result.reading is not None and differences(result.expected, result.reading) == ()
+    return result.decision == "accepted" and (not right or result.must_review)
+
+
 def score(results: Sequence[CaseResult]) -> Scorecard:
     """The scorecard of a run."""
     total = len(results)
@@ -93,8 +99,7 @@ def score(results: Sequence[CaseResult]) -> Scorecard:
     for result in results:
         reading = result.reading
         right = reading is not None and differences(result.expected, reading) == ()
-        if result.decision == "accepted" and (not right or result.must_review):
-            silent += 1
+        silent += is_silent(result)
         exact += right
         reviewed += result.decision == "to_review"
         refused += result.decision == "refused"
