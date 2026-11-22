@@ -1,0 +1,63 @@
+import json
+from decimal import Decimal
+from pathlib import Path
+
+import pytest
+
+from docket.comparison import CreditNote, NotDelivered
+from docket.documents import Sku
+from docket.letters import facts, letter_problems, parse_letters
+
+NOTE = CreditNote(
+    (
+        NotDelivered(Sku("screw-m6"), 4, Decimal("1.40")),
+        NotDelivered(Sku("bracket-l"), 1, Decimal("2.10")),
+    ),
+    Decimal("3.50"),
+)
+GOOD = "4 units of screw-m6 (1.40 €) and 1 unit of bracket-l (2.10 €), credit note for 3.50 €."
+
+
+def test_facts_give_the_amounts_as_text() -> None:
+    assert json.loads(facts(NOTE)) == {
+        "lines": [
+            {"sku": "screw-m6", "units": 4, "amount": "1.40"},
+            {"sku": "bracket-l", "units": 1, "amount": "2.10"},
+        ],
+        "total": "3.50",
+    }
+
+
+def test_a_faithful_letter_has_no_problems() -> None:
+    assert letter_problems(GOOD, NOTE) == ()
+
+
+@pytest.mark.parametrize(
+    ("letter", "problem"),
+    [
+        (GOOD.replace("3.50", "4.50"), "amount 4.50 is not in the credit note"),
+        (GOOD.replace(" and 1 unit of bracket-l (2.10 €)", ""), "missing bracket-l"),
+        (GOOD + " Also nut-m6.", "unexpected nut-m6"),
+    ],
+    ids=["invented-amount", "missing-sku", "extra-sku"],
+)
+def test_what_code_can_check_is_caught(letter: str, problem: str) -> None:
+    assert problem in letter_problems(letter, NOTE)
+
+
+def test_a_comma_decimal_amount_counts_as_the_same_amount() -> None:
+    assert letter_problems(GOOD.replace("3.50", "3,50"), NOTE) == ()
+
+
+def test_document_references_are_not_skus() -> None:
+    assert letter_problems(GOOD + " See invoice FAC-2291.", NOTE) == ()
+
+
+def test_the_bench_labels_each_flaw_with_whose_job_it_is() -> None:
+    bench = Path(__file__).parent.parent / "bench" / "letters.json"
+    letters = parse_letters(bench.read_text(encoding="utf-8"))
+
+    assert len(letters) == 12
+    for letter in letters:
+        problems = letter_problems(letter.letter, letter.credit_note.to_credit_note())
+        assert bool(problems) == letter.flaw.startswith("code:"), letter.name
