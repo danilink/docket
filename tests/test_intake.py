@@ -1,8 +1,19 @@
 from docket.batch import ReadError
+from docket.bench_pdfs import scanned_pdf, text_pdf
 from docket.comparison import Match, NotOrdered, Shortage
 from docket.documents import DeliveryNote, Line, PurchaseOrder, Sku
-from docket.intake import Accepted, Refused, ToReview, check_delivery_note, decide
-from tests.doubles import InstantExtractor, ScriptedRepairer
+from docket.images import render_text, system_font
+from docket.intake import (
+    Accepted,
+    DocumentType,
+    Refused,
+    ToReview,
+    check_delivery_note,
+    check_document,
+    decide,
+)
+from docket.llm import Unavailable
+from tests.doubles import FixedExtractor, InstantExtractor, ScriptedRepairer, ScriptedViewer
 
 
 def line(sku: str, quantity: int) -> Line:
@@ -101,3 +112,73 @@ async def test_check_without_a_valid_reply_refuses() -> None:
     outcome = await check_delivery_note(InstantExtractor(), "no JSON", ORDER, timeout=0.01)
 
     assert isinstance(outcome, Refused)
+
+
+NOTE_JSON = NOTE.model_dump_json()
+OTHER_JSON = SHORT.model_dump_json()
+
+
+def png() -> bytes:
+    return render_text("ALBARÁN ALB-9", system_font()).data
+
+
+async def check(viewer: ScriptedViewer, data: bytes, media_type: DocumentType) -> object:
+    return await check_document(
+        FixedExtractor(NOTE_JSON), viewer, data, media_type, ORDER, timeout=1.0
+    )
+
+
+async def test_a_pdf_with_text_goes_the_text_way() -> None:
+    viewer = ScriptedViewer([])
+    reader = FixedExtractor(NOTE_JSON)
+
+    outcome = await check_document(
+        reader,
+        viewer,
+        text_pdf("ALBARÁN ALB-9\n20 nut-m6\n10 washer-8", system_font()),
+        "application/pdf",
+        ORDER,
+        timeout=1.0,
+    )
+
+    assert isinstance(outcome, Accepted)
+    assert "ALB-9" in reader.calls[0]
+    assert viewer.calls == 0
+
+
+async def test_a_photo_read_twice_the_same_is_accepted() -> None:
+    viewer = ScriptedViewer([NOTE_JSON, NOTE_JSON])
+
+    assert isinstance(await check(viewer, png(), "image/png"), Accepted)
+    assert viewer.calls == 2
+
+
+async def test_two_readings_that_differ_send_the_photo_to_review() -> None:
+    outcome = await check(ScriptedViewer([NOTE_JSON, OTHER_JSON]), png(), "image/png")
+
+    assert isinstance(outcome, ToReview)
+    assert outcome.reasons == ("two readings of the image differ",)
+
+
+async def test_a_scanned_pdf_goes_the_image_way() -> None:
+    viewer = ScriptedViewer([NOTE_JSON, NOTE_JSON])
+
+    outcome = await check(viewer, scanned_pdf("ALBARÁN ALB-9", system_font(), 1), "application/pdf")
+
+    assert isinstance(outcome, Accepted)
+    assert viewer.calls == 2
+
+
+async def test_a_viewer_that_fails_refuses_the_document() -> None:
+    outcome = await check(
+        ScriptedViewer([Unavailable("529: Overloaded"), NOTE_JSON]), png(), "image/png"
+    )
+
+    assert outcome == Refused(("document: 529: Overloaded",))
+
+
+def test_doubt_is_a_reason_for_review() -> None:
+    outcome = decide(NOTE, ORDER, (), 0, doubtful=True)
+
+    assert isinstance(outcome, ToReview)
+    assert outcome.reasons == ("two readings of the image differ",)
