@@ -18,6 +18,7 @@ from docket.llm import (
     IMAGE_REQUEST,
     REPAIR_CALL_ID,
     Example,
+    LetterWriter,
     LlmExtractor,
     LlmToolExtractor,
     Rejected,
@@ -575,3 +576,9 @@ async def test_ask_doubt_reads_anything_but_no_as_a_doubt(answer: str, doubt: bo
         {"role": "assistant", "content": '{"reference": "ALB-9"}'},
         {"role": "user", "content": DOUBT_QUESTION},
     ]
+
+
+async def test_the_letter_writer_returns_the_letter_it_drafted() -> None:
+    writer = LetterWriter(fake_model(200, model_reply("  Dear supplier, ...  ")), "m")
+
+    assert await writer('{"total": "0.50"}') == "Dear supplier, ..."

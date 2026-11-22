@@ -15,12 +15,15 @@ from pathlib import Path
 
 import httpx2
 
+from docket.documents import Sku
 from docket.letters import facts, letter_problems, parse_letters
 from docket.llm import Rejected, Unavailable
 from docket.ollama import OllamaLetterJudge
 from docket.settings import Settings
 
 BENCH = Path(__file__).parent.parent / "bench" / "letters.json"
+CATALOG = frozenset({Sku("screw-m6"), Sku("washer-8"), Sku("nut-m6"), Sku("bracket-l")})
+"""The SKUs Docket knows: those of the bench."""
 
 
 async def main() -> None:
@@ -37,7 +40,7 @@ async def main() -> None:
     for run in range(1, args.runs + 1):
         for labelled in letters:
             note = labelled.credit_note.to_credit_note()
-            problems = letter_problems(labelled.letter, note)
+            problems = letter_problems(labelled.letter, note, CATALOG)
             verdict = await judge(facts(note), labelled.letter)
             if isinstance(verdict, Unavailable | Rejected):
                 print(f"run {run} {labelled.name}: call failed: {verdict}")
