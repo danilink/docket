@@ -1,0 +1,90 @@
+"""When a difference between two runs should stop a change (lesson 5.5).
+
+The same configuration, run again, does not give the same results: the model varies. A rule that
+stops a change whenever a case gets worse stops good changes because of noise; a rule on the
+total ("exact may not drop more than X") has to set X wider than the noise, and with 19 cases
+that is wider than most regressions. So the rule works case by case, with the noise measured:
+
+- The guardrail is not negotiable and noise does not excuse it: a silent error in a case that had
+  none in the baseline stops the change.
+- A case the baseline read right, and that is stable (right in every run of the same
+  configuration), stops the change if the candidate breaks it.
+- A case known to be unstable that breaks is a note, not a stop: it would break with no change.
+"""
+
+from collections.abc import Sequence, Set
+from dataclasses import dataclass
+
+from pydantic import BaseModel
+
+from docket.metrics import CaseResult, is_silent
+from docket.runs import compare, is_right
+
+
+class NoiseRecord(BaseModel, frozen=True, extra="forbid"):
+    """The cases that change between runs of the same configuration, and where that was seen."""
+
+    dataset: str
+    """The digest of the dataset the runs were made on: on another one, the ids mean nothing."""
+    runs: tuple[str, ...]
+    unstable: tuple[str, ...]
+
+
+def unstable_cases(runs: Sequence[Sequence[CaseResult]]) -> tuple[str, ...]:
+    """The cases read right in some runs and wrong in others, all with the same configuration."""
+    seen: dict[str, set[bool]] = {}
+    for results in runs:
+        for result in results:
+            seen.setdefault(result.case_id, set()).add(is_right(result))
+    return tuple(sorted(case_id for case_id, outcomes in seen.items() if len(outcomes) > 1))
+
+
+@dataclass(frozen=True, slots=True)
+class Thresholds:
+    max_broken: int = 0
+    """Stable cases the candidate may break and still pass."""
+
+
+@dataclass(frozen=True, slots=True)
+class GateResult:
+    stops: tuple[str, ...]
+    """Why the change is stopped; empty if it is not."""
+    notes: tuple[str, ...]
+    """Differences worth seeing that do not stop it."""
+
+    @property
+    def passes(self) -> bool:
+        return not self.stops
+
+
+def gate(
+    baseline: Sequence[CaseResult],
+    candidate: Sequence[CaseResult],
+    unstable: Set[str],
+    thresholds: Thresholds = Thresholds(),
+) -> GateResult:
+    """Whether the candidate may replace the baseline, by the rules of the module's docstring."""
+    stops: list[str] = []
+    notes: list[str] = []
+    silent_before = {result.case_id for result in baseline if is_silent(result)}
+    new_silent = [
+        result.case_id
+        for result in candidate
+        if is_silent(result) and result.case_id not in silent_before
+    ]
+    if new_silent:
+        stops.append("new silent errors: " + ", ".join(new_silent))
+    comparison = compare(baseline, candidate)
+    if comparison.missing:
+        stops.append("cases not run: " + ", ".join(comparison.missing))
+    stable = [case_id for case_id in comparison.broken if case_id not in unstable]
+    if len(stable) > thresholds.max_broken:
+        stops.append("broken: " + ", ".join(stable))
+    elif stable:
+        notes.append("broken, within the threshold: " + ", ".join(stable))
+    noisy = [case_id for case_id in comparison.broken if case_id in unstable]
+    if noisy:
+        notes.append("broken, but unstable: " + ", ".join(noisy))
+    if comparison.fixed:
+        notes.append("fixed: " + ", ".join(comparison.fixed))
+    return GateResult(tuple(stops), tuple(notes))

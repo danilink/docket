@@ -3,14 +3,18 @@
 Usage: uv run python scripts/eval.py run --kinds text --name repairs-1
        uv run python scripts/eval.py baseline evals/runs/<run>.json
        uv run python scripts/eval.py compare evals/baseline.json evals/runs/<run>.json
+       uv run python scripts/eval.py noise evals/runs/<run>.json evals/runs/<run>.json ...
+       uv run python scripts/eval.py gate evals/baseline.json evals/runs/<run>.json
 
-Runs go to evals/runs/ (ignored by git); the baseline, evals/baseline.json, is versioned.
+Runs go to evals/runs/ (ignored by git); the baseline, evals/baseline.json, and the noise
+measured for it, evals/noise.json, are versioned. `gate` exits with 1 if the change must stop.
 """
 
 import argparse
 import asyncio
 import shutil
 import subprocess
+import sys
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -21,6 +25,7 @@ from docket.evals import run_case
 from docket.golden import GoldenCase, digest, parse_golden
 from docket.llm import LlmToolExtractor, create_client
 from docket.metrics import CaseResult, score
+from docket.regressions import NoiseRecord, gate, unstable_cases
 from docket.runs import (
     RunConfig,
     RunRecord,
@@ -37,6 +42,7 @@ ROOT = Path(__file__).parent.parent
 GOLDEN = ROOT / "golden"
 RUNS = ROOT / "evals" / "runs"
 BASELINE = ROOT / "evals" / "baseline.json"
+NOISE = ROOT / "evals" / "noise.json"
 
 
 def git(*arguments: str) -> str:
@@ -132,6 +138,40 @@ def show_comparison(baseline_path: Path, candidate_path: Path) -> None:
         print("not run by the candidate:", ", ".join(comparison.missing))
 
 
+def measure_noise(paths: list[Path]) -> None:
+    runs = [load_run(path) for path in paths]
+    configs = {run.config.model_dump_json() for run in runs}
+    if len(configs) > 1:
+        raise SystemExit("noise is measured with runs of the same configuration")
+    cases = load_cases()
+    unstable = unstable_cases([results_of(run, cases) for run in runs])
+    record = NoiseRecord(
+        dataset=runs[0].config.dataset,
+        runs=tuple(run.run_id for run in runs),
+        unstable=unstable,
+    )
+    NOISE.write_text(record.model_dump_json(indent=1), encoding="utf-8")
+    print(f"{len(runs)} runs of the same configuration; unstable: {', '.join(unstable) or '-'}")
+    print(f"saved {NOISE.relative_to(ROOT)}")
+
+
+def check_gate(baseline_path: Path, candidate_path: Path) -> None:
+    cases = load_cases()
+    baseline, candidate = load_run(baseline_path), load_run(candidate_path)
+    problems = incompatibilities(baseline.config, candidate.config)
+    if problems:
+        raise SystemExit("cannot compare: " + "; ".join(problems))
+    noise = NoiseRecord.model_validate_json(NOISE.read_text(encoding="utf-8"))
+    verdict = gate(results_of(baseline, cases), results_of(candidate, cases), set(noise.unstable))
+    for stop in verdict.stops:
+        print(f"stop: {stop}")
+    for note in verdict.notes:
+        print(f"note: {note}")
+    print("PASS" if verdict.passes else "STOP")
+    if not verdict.passes:
+        sys.exit(1)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     commands = parser.add_subparsers(dest="command", required=True)
@@ -144,6 +184,11 @@ def main() -> None:
     compare_parser = commands.add_parser("compare", help="compare two runs case by case")
     compare_parser.add_argument("baseline", type=Path)
     compare_parser.add_argument("candidate", type=Path)
+    noise_parser = commands.add_parser("noise", help="record the cases that vary between runs")
+    noise_parser.add_argument("runs", type=Path, nargs="+")
+    gate_parser = commands.add_parser("gate", help="whether a candidate may replace the baseline")
+    gate_parser.add_argument("baseline", type=Path)
+    gate_parser.add_argument("candidate", type=Path)
     args = parser.parse_args()
 
     match args.command:
@@ -154,6 +199,10 @@ def main() -> None:
             print(f"{BASELINE.relative_to(ROOT)} is now {load_run(BASELINE).run_id}")
         case "compare":
             show_comparison(args.baseline, args.candidate)
+        case "noise":
+            measure_noise(args.runs)
+        case "gate":
+            check_gate(args.baseline, args.candidate)
         case _:
             parser.error(f"unknown command {args.command!r}")
 
