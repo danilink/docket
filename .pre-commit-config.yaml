@@ -17,3 +17,9 @@ repos:
         language: system
         types: [python]
         pass_filenames: false
+      - id: evals
+        name: evals (quick subset, local model)
+        entry: uv run python scripts/eval.py check
+        language: system
+        pass_filenames: false
+        files: ^(src/docket/|golden/|evals/(baseline|noise)\.json$|scripts/eval\.py$)
