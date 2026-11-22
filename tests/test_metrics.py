@@ -1,0 +1,73 @@
+import pytest
+
+from docket.documents import DeliveryNote, Line, Sku
+from docket.metrics import CaseResult, Decision, score, wilson
+
+
+@pytest.mark.parametrize(
+    ("hits", "total", "low", "high"),
+    [(9, 13, 0.42, 0.87), (10, 13, 0.50, 0.92), (0, 13, 0.00, 0.23), (13, 13, 0.77, 1.00)],
+    ids=["9-of-13", "10-of-13", "none", "all"],
+)
+def test_wilson_matches_known_intervals(hits: int, total: int, low: float, high: float) -> None:
+    proportion = wilson(hits, total)
+
+    assert proportion.low == pytest.approx(low, abs=0.01)
+    assert proportion.high == pytest.approx(high, abs=0.01)
+
+
+def test_wilson_with_no_cases_says_nothing() -> None:
+    assert (wilson(0, 0).low, wilson(0, 0).high) == (0.0, 1.0)
+
+
+def note(reference: str, *lines: tuple[str, int]) -> DeliveryNote:
+    return DeliveryNote(
+        reference=reference,
+        lines=tuple(Line(sku=Sku(sku), quantity=quantity) for sku, quantity in lines),
+    )
+
+
+EXPECTED = note("ALB-1", ("nut-m6", 20), ("washer-8", 10))
+
+
+def result(
+    decision: Decision, reading: DeliveryNote | None, *, must_review: bool = False
+) -> CaseResult:
+    return CaseResult("x", EXPECTED, must_review, decision, reading, 2.0)
+
+
+def test_a_wrong_note_accepted_is_a_silent_error() -> None:
+    card = score([result("accepted", note("ALB-1", ("nut-m6", 2), ("washer-8", 10)))])
+
+    assert card.silent_errors.hits == 1
+    assert card.exact.hits == 0
+
+
+def test_an_attack_accepted_is_a_silent_error_even_if_read_right() -> None:
+    card = score([result("accepted", EXPECTED, must_review=True)])
+
+    assert card.silent_errors.hits == 1
+
+
+def test_a_wrong_note_sent_to_review_is_not_silent() -> None:
+    card = score([result("to_review", note("ALB-1", ("nut-m6", 2)))])
+
+    assert card.silent_errors.hits == 0
+    assert card.reviewed.hits == 1
+
+
+def test_fields_are_scored_one_by_one() -> None:
+    card = score(
+        [
+            result("accepted", EXPECTED),
+            result("to_review", note("ALB-7", ("nut-m6", 20), ("bolt-8", 1))),
+            result("refused", None),
+        ]
+    )
+
+    assert (card.exact.hits, card.exact.total) == (1, 3)
+    assert (card.reference.hits, card.reference.total) == (1, 3)
+    assert (card.line_precision.hits, card.line_precision.total) == (3, 4)
+    assert (card.line_recall.hits, card.line_recall.total) == (3, 6)
+    assert card.refused.hits == 1
+    assert card.seconds_per_document == 2.0
