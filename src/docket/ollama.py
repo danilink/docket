@@ -187,3 +187,13 @@ class OllamaLetterJudge:
         if not isinstance(reply, str):
             return reply
         return parse_verdict(reply)
+
+
+async def reachable(client: httpx2.AsyncClient) -> bool:
+    """Whether a server answers at the client's base URL, whatever it answers (lesson 5.6
+    exercise): a model that cannot be reached is not a change that broke every case."""
+    try:
+        await client.get("/")
+    except httpx2.TransportError:
+        return False
+    return True
