@@ -20,7 +20,13 @@ import httpx2
 from docket.batch import read_delivery_note
 from docket.distortion import VARIANTS
 from docket.evaluation import Correct, Grade, Invalid, Wrong, grade, parse_cases, tally
-from docket.images import fit_width, render_text, system_font
+from docket.images import (
+    fit_width,
+    handwriting_font,
+    render_handwritten,
+    render_text,
+    system_font,
+)
 from docket.llm import (
     DELIVERY_NOTE_TOOL,
     LlmToolExtractor,
@@ -49,6 +55,9 @@ def describe(item: Grade) -> str:
 async def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--variant", choices=sorted(VARIANTS), default="clean")
+    parser.add_argument(
+        "--render", choices=["clean", "hand"], default="clean", help="typed or handwritten"
+    )
     parser.add_argument("--runs", type=int, default=1)
     parser.add_argument("--max-width", type=int, help="scale every image down to this width")
     parser.add_argument(
@@ -76,7 +85,10 @@ async def main() -> None:
     if unknown:
         parser.error(f"unknown fixes {unknown}; known: {sorted(PREPROCESSORS)}")
     font = system_font()
-    out = Path("images") / "-".join([args.variant, *prep])
+    hand = handwriting_font() if args.render == "hand" else font
+    out = Path("images") / "-".join(
+        [*(["hand"] if args.render == "hand" else []), args.variant, *prep]
+    )
     out.mkdir(parents=True, exist_ok=True)
 
     grades: list[Grade | None] = []
@@ -84,7 +96,12 @@ async def main() -> None:
     cases = parse_cases(BENCH.read_text(encoding="utf-8"))
     for run in range(1, args.runs + 1):
         for position, case in enumerate(cases, start=1):
-            image = distort(render_text(case.document, font), position)
+            page = (
+                render_handwritten(case.document, hand, position)
+                if args.render == "hand"
+                else render_text(case.document, font)
+            )
+            image = distort(page, position)
             image = apply(image, prep)
             if args.max_width is not None:
                 image = fit_width(image, args.max_width)
@@ -110,7 +127,11 @@ async def main() -> None:
             print(f"run {run} {case.name:>20}: {describe(item)}", flush=True)
 
     result = tally(grades)
-    label = f"{args.variant} [{args.mode}]" + (f" at {args.max_width} px" if args.max_width else "")
+    label = (
+        ("hand " if args.render == "hand" else "")
+        + f"{args.variant} [{args.mode}]"
+        + (f" at {args.max_width} px" if args.max_width else "")
+    )
     if prep:
         label += " + " + ", ".join(prep)
     print(
