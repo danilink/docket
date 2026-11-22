@@ -20,6 +20,7 @@ import time
 from datetime import UTC, datetime
 from pathlib import Path
 
+import httpx2
 from scorecard import report
 
 import docket.llm as llm
@@ -27,6 +28,7 @@ from docket.evals import run_case
 from docket.golden import GoldenCase, digest, parse_golden
 from docket.llm import LlmToolExtractor, create_client
 from docket.metrics import CaseResult, score
+from docket.ollama import reachable
 from docket.regressions import (
     NoiseRecord,
     gate,
@@ -188,8 +190,19 @@ def check_gate(baseline_path: Path, candidate_path: Path) -> None:
         sys.exit(1)
 
 
+async def model_answers(url: str) -> bool:
+    async with httpx2.AsyncClient(base_url=url, timeout=5) as client:
+        return await reachable(client)
+
+
 def check() -> None:
     """The git hook: the quick subset of the baseline's kinds, then the gate against it."""
+    url = Settings().model_url
+    if not asyncio.run(model_answers(url)):
+        raise SystemExit(
+            f"cannot reach the model at {url}: start it, or skip the evals once with "
+            "SKIP=evals git commit ..."
+        )
     baseline = load_run(BASELINE)
     started = time.monotonic()
     path = asyncio.run(
