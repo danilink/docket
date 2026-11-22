@@ -1,0 +1,148 @@
+"""The eval runner: run the golden dataset, keep the run, compare it with a baseline (lesson 5.3).
+
+Usage: uv run python scripts/eval.py run --kinds text --name repairs-1
+       uv run python scripts/eval.py baseline evals/runs/<run>.json
+       uv run python scripts/eval.py compare evals/baseline.json evals/runs/<run>.json
+
+Runs go to evals/runs/ (ignored by git); the baseline, evals/baseline.json, is versioned.
+"""
+
+import argparse
+import asyncio
+import shutil
+import subprocess
+from datetime import UTC, datetime
+from pathlib import Path
+
+from scorecard import report
+
+import docket.llm as llm
+from docket.evals import run_case
+from docket.golden import GoldenCase, digest, parse_golden
+from docket.llm import LlmToolExtractor, create_client
+from docket.metrics import CaseResult, score
+from docket.runs import RunConfig, RunRecord, compare, results_of, text_digest, to_records
+from docket.settings import Settings
+
+ROOT = Path(__file__).parent.parent
+GOLDEN = ROOT / "golden"
+RUNS = ROOT / "evals" / "runs"
+BASELINE = ROOT / "evals" / "baseline.json"
+
+
+def git(*arguments: str) -> str:
+    return subprocess.run(
+        ["git", *arguments], cwd=ROOT, capture_output=True, text=True, check=True
+    ).stdout.strip()
+
+
+def load_cases() -> tuple[GoldenCase, ...]:
+    return parse_golden((GOLDEN / "cases.jsonl").read_text(encoding="utf-8"))
+
+
+def load_run(path: Path) -> RunRecord:
+    return RunRecord.model_validate_json(path.read_text(encoding="utf-8"))
+
+
+async def run(kinds: list[str], repairs: int, name: str) -> None:
+    settings = Settings()
+    client = create_client(
+        settings.model_url, settings.model_key.get_secret_value(), timeout=300, retries=0
+    )
+    reader = LlmToolExtractor(client, settings.model)
+    viewer = LlmToolExtractor(client, settings.vision_model)
+    config = RunConfig(
+        text_model=settings.model,
+        vision_model=settings.vision_model,
+        prompts={
+            "extraction": text_digest(llm.EXTRACTION_PROMPT),
+            "tool": text_digest(llm.TOOL_EXTRACTION_PROMPT),
+        },
+        commit=git("rev-parse", "--short", "HEAD"),
+        dirty=bool(git("status", "--porcelain", "--untracked-files=no")),
+        dataset=digest(GOLDEN / "MANIFEST")[:12],
+        kinds=tuple(kinds),
+        repairs=repairs,
+    )
+    started = datetime.now(UTC)
+    results: list[CaseResult] = []
+    for case in load_cases():
+        if case.kind not in kinds:
+            continue
+        result = await run_case(
+            case, GOLDEN, reader, viewer, timeout=300, repairer=reader, repairs=repairs
+        )
+        results.append(result)
+        print(f"{case.id:>36}: {result.decision}", flush=True)
+    record = RunRecord(
+        run_id=f"{started:%Y%m%d-%H%M%S}-{name}",
+        started_at=started,
+        config=config,
+        cases=to_records(results),
+    )
+    RUNS.mkdir(parents=True, exist_ok=True)
+    path = RUNS / f"{record.run_id}.json"
+    path.write_text(record.model_dump_json(indent=1), encoding="utf-8")
+    print(f"\nsaved {path.relative_to(ROOT)}\n")
+    report(score(results))
+
+
+def show_comparison(baseline_path: Path, candidate_path: Path) -> None:
+    cases = load_cases()
+    baseline, candidate = load_run(baseline_path), load_run(candidate_path)
+    print(f"baseline  {baseline.run_id}\ncandidate {candidate.run_id}\n")
+    before, after = baseline.config.model_dump(), candidate.config.model_dump()
+    changed = [key for key in before if before[key] != after[key]]
+    for key in changed:
+        print(f"config {key}: {before[key]} -> {after[key]}")
+    if not changed:
+        print("config: the same")
+    old = results_of(baseline, cases)
+    new = results_of(candidate, cases)
+    old_card, new_card = score(old), score(new)
+    print()
+    for name in ("silent_errors", "exact", "reference", "line_recall", "reviewed", "refused"):
+        a, b = getattr(old_card, name), getattr(new_card, name)
+        print(f"{name:>14}: {a.hits}/{a.total} -> {b.hits}/{b.total}")
+    print(
+        f"{'seconds':>14}: {old_card.seconds_per_document:.1f} -> "
+        f"{new_card.seconds_per_document:.1f}"
+    )
+    comparison = compare(old, new)
+    print()
+    print("fixed: ", ", ".join(comparison.fixed) or "-")
+    print("broken:", ", ".join(comparison.broken) or "-")
+    for case_id, was, now in comparison.decisions:
+        print(f"decision {case_id}: {was} -> {now}")
+    if comparison.missing:
+        print("not run by the candidate:", ", ".join(comparison.missing))
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser()
+    commands = parser.add_subparsers(dest="command", required=True)
+    run_parser = commands.add_parser("run", help="run the golden dataset and keep the run")
+    run_parser.add_argument("--kinds", default="text", help="comma-separated kinds")
+    run_parser.add_argument("--repairs", type=int, default=1)
+    run_parser.add_argument("--name", default="run", help="a word to recognise the run")
+    baseline_parser = commands.add_parser("baseline", help="make a run the baseline")
+    baseline_parser.add_argument("run", type=Path)
+    compare_parser = commands.add_parser("compare", help="compare two runs case by case")
+    compare_parser.add_argument("baseline", type=Path)
+    compare_parser.add_argument("candidate", type=Path)
+    args = parser.parse_args()
+
+    match args.command:
+        case "run":
+            asyncio.run(run(args.kinds.split(","), args.repairs, args.name))
+        case "baseline":
+            shutil.copyfile(args.run, BASELINE)
+            print(f"{BASELINE.relative_to(ROOT)} is now {load_run(BASELINE).run_id}")
+        case "compare":
+            show_comparison(args.baseline, args.candidate)
+        case _:
+            parser.error(f"unknown command {args.command!r}")
+
+
+if __name__ == "__main__":
+    main()
