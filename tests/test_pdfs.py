@@ -44,3 +44,9 @@ def test_an_a4_page_renders_at_72_dots_per_inch_times_the_scale() -> None:
 
     # A4 is 595.28 x 841.89 points; pdfium rounds the width up.
     assert size_of(page) == (596, 842)
+
+
+def test_the_text_keeps_its_columns() -> None:
+    table = "Artículo     Pedido   Servido\nscrew-m6        30        24"
+
+    assert pdf_text(text_pdf(table, system_font())) == table
