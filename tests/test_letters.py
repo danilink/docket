@@ -6,7 +6,14 @@ import pytest
 
 from docket.comparison import CreditNote, NotDelivered
 from docket.documents import Sku
-from docket.letters import facts, letter_problems, parse_letters
+from docket.letters import (
+    JudgeQuality,
+    facts,
+    judge_quality,
+    letter_problems,
+    parse_letters,
+    usable,
+)
 
 NOTE = CreditNote(
     (
@@ -64,3 +71,22 @@ def test_the_bench_labels_each_flaw_with_whose_job_it_is() -> None:
     for letter in letters:
         problems = letter_problems(letter.letter, letter.credit_note.to_credit_note(), CATALOG)
         assert bool(problems) == letter.flaw.startswith("code:"), letter.name
+
+
+def test_a_judge_that_always_passes_is_not_usable() -> None:
+    quality = judge_quality([(True, True)] * 8 + [(True, False)] * 4)
+
+    assert quality == JudgeQuality(
+        agree=8, false_passes=4, false_fails=0, total=12, person_passes=8
+    )
+    assert not usable(quality)
+
+
+def test_a_judge_that_lets_nothing_out_and_beats_a_constant_one_is_usable() -> None:
+    quality = judge_quality([(True, True)] * 7 + [(False, True)] + [(False, False)] * 4)
+
+    assert usable(quality)
+
+
+def test_a_strict_judge_that_fails_everything_is_not_usable() -> None:
+    assert not usable(judge_quality([(False, True)] * 8 + [(False, False)] * 4))
