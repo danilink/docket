@@ -51,6 +51,18 @@ def _ink_profile_spread(picture: PillowImage.Image) -> float:
     return sum((value - mean) ** 2 for value in rows) / height
 
 
+CENTRE_MARGIN = 0.2
+"""The share of each side left out when measuring the text lines (lesson 4.4 exercise)."""
+
+
+def _centre(picture: PillowImage.Image) -> PillowImage.Image:
+    """The middle of the picture, where the text is. A photo's dark edges, the table or the
+    shadow around the paper, count as ink and pull the angle towards them."""
+    width, height = picture.size
+    left, top = round(width * CENTRE_MARGIN), round(height * CENTRE_MARGIN)
+    return picture.crop((left, top, width - left, height - top))
+
+
 def best_angle(image: Image, angles: Sequence[float]) -> float:
     """The rotation, among `angles`, that leaves the text lines most horizontal."""
     picture = _open(image)
@@ -59,7 +71,7 @@ def best_angle(image: Image, angles: Sequence[float]) -> float:
     best, best_spread = 0.0, -1.0
     for angle in angles:
         turned = small.rotate(angle, resample=PillowImage.Resampling.BICUBIC, fillcolor=255)
-        spread = _ink_profile_spread(turned)
+        spread = _ink_profile_spread(_centre(turned))
         if spread > best_spread:
             best, best_spread = angle, spread
     return best
