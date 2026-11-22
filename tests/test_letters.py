@@ -15,6 +15,7 @@ NOTE = CreditNote(
     ),
     Decimal("3.50"),
 )
+CATALOG = frozenset({Sku("screw-m6"), Sku("bracket-l"), Sku("nut-m6"), Sku("washer-8")})
 GOOD = "4 units of screw-m6 (1.40 €) and 1 unit of bracket-l (2.10 €), credit note for 3.50 €."
 
 
@@ -29,7 +30,7 @@ def test_facts_give_the_amounts_as_text() -> None:
 
 
 def test_a_faithful_letter_has_no_problems() -> None:
-    assert letter_problems(GOOD, NOTE) == ()
+    assert letter_problems(GOOD, NOTE, CATALOG) == ()
 
 
 @pytest.mark.parametrize(
@@ -42,15 +43,17 @@ def test_a_faithful_letter_has_no_problems() -> None:
     ids=["invented-amount", "missing-sku", "extra-sku"],
 )
 def test_what_code_can_check_is_caught(letter: str, problem: str) -> None:
-    assert problem in letter_problems(letter, NOTE)
+    assert problem in letter_problems(letter, NOTE, CATALOG)
 
 
 def test_a_comma_decimal_amount_counts_as_the_same_amount() -> None:
-    assert letter_problems(GOOD.replace("3.50", "3,50"), NOTE) == ()
+    assert letter_problems(GOOD.replace("3.50", "3,50"), NOTE, CATALOG) == ()
 
 
-def test_document_references_are_not_skus() -> None:
-    assert letter_problems(GOOD + " See invoice FAC-2291.", NOTE) == ()
+def test_words_shaped_like_skus_are_not_skus() -> None:
+    letter = GOOD + " See invoice FAC-2291 about the non-delivery."
+
+    assert letter_problems(letter, NOTE, CATALOG) == ()
 
 
 def test_the_bench_labels_each_flaw_with_whose_job_it_is() -> None:
@@ -59,5 +62,5 @@ def test_the_bench_labels_each_flaw_with_whose_job_it_is() -> None:
 
     assert len(letters) == 12
     for letter in letters:
-        problems = letter_problems(letter.letter, letter.credit_note.to_credit_note())
+        problems = letter_problems(letter.letter, letter.credit_note.to_credit_note(), CATALOG)
         assert bool(problems) == letter.flaw.startswith("code:"), letter.name

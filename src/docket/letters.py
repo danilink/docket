@@ -12,6 +12,7 @@ decision of lesson 2.7. The instructions to the models are data: Spanish.
 
 import json
 import re
+from collections.abc import Set
 from dataclasses import dataclass
 from decimal import Decimal
 
@@ -42,8 +43,6 @@ class CreditNoteFacts(BaseModel, frozen=True, extra="forbid"):
 
 AMOUNT = re.compile(r"\d+[.,]\d{2}\b")
 SKU_LIKE = re.compile(r"\b[a-z0-9]+(?:-[a-z0-9]+)+\b")
-REFERENCE = re.compile(r"^(?:alb|fac|ped)-\d+$")
-"""Document references look like SKUs ("fac-2291"): a letter may name the invoice."""
 
 
 def facts(note: CreditNote) -> str:
@@ -63,8 +62,12 @@ def _amount(text: str) -> Decimal:
     return Decimal(text.replace(",", "."))
 
 
-def letter_problems(letter: str, note: CreditNote) -> tuple[str, ...]:
-    """What a letter gets wrong that code can tell: invented amounts, SKUs missing or extra."""
+def letter_problems(letter: str, note: CreditNote, catalog: Set[Sku]) -> tuple[str, ...]:
+    """What a letter gets wrong that code can tell: invented amounts, SKUs missing or extra.
+
+    An extra SKU is one of the catalog that the credit note does not have. Matching the shape of
+    a SKU is not enough: "fac-2291" or "non-delivery" have it too.
+    """
     known = {line.amount for line in note.lines} | {note.total}
     skus = {line.sku for line in note.lines}
     found: list[str] = []
@@ -75,7 +78,7 @@ def letter_problems(letter: str, note: CreditNote) -> tuple[str, ...]:
     found.extend(
         f"unexpected {sku}"
         for sku in sorted(set(SKU_LIKE.findall(letter.lower())))
-        if sku not in skus and not REFERENCE.match(sku)
+        if sku in catalog and sku not in skus
     )
     return tuple(found)
 
