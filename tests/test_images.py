@@ -8,7 +8,9 @@ from docket.images import (
     Image,
     MediaType,
     fit_width,
+    handwriting_font,
     load_image,
+    render_handwritten,
     render_text,
     size_of,
     system_font,
@@ -87,3 +89,10 @@ def test_a_blank_page_is_not_trimmed() -> None:
     blank = png(600, 800)
 
     assert trim_margins(blank) is blank
+
+
+def test_the_same_seed_gives_the_same_handwriting() -> None:
+    first = render_handwritten("ALBARÁN ALB-7731\n20 screw-m6", handwriting_font(), 3)
+
+    assert first == render_handwritten("ALBARÁN ALB-7731\n20 screw-m6", handwriting_font(), 3)
+    assert first != render_handwritten("ALBARÁN ALB-7731\n20 screw-m6", handwriting_font(), 4)

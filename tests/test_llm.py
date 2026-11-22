@@ -13,6 +13,7 @@ from docket.evaluation import parse_cases
 from docket.images import Image
 from docket.llm import (
     DELIVERY_NOTE_TOOL,
+    DOUBT_QUESTION,
     EXTRACTION_EXAMPLES,
     IMAGE_REQUEST,
     REPAIR_CALL_ID,
@@ -542,4 +543,35 @@ async def test_read_image_sends_the_image_and_the_request() -> None:
     assert body["model"] == "vision-model"
     assert body["messages"] == [
         {"role": "user", "content": [image_block(image), {"type": "text", "text": IMAGE_REQUEST}]}
+    ]
+
+
+@pytest.mark.parametrize(
+    ("answer", "doubt"),
+    [("NO", False), ("No.", False), ("SÍ", True), ("Quizá", True)],
+    ids=["no", "no-dot", "yes", "maybe"],
+)
+async def test_ask_doubt_reads_anything_but_no_as_a_doubt(answer: str, doubt: bool) -> None:
+    sent: list[dict[str, object]] = []
+
+    def reply(request: httpx2.Request) -> httpx2.Response:
+        sent.append(json.loads(request.content))
+        return httpx2.Response(200, json=model_reply(answer))
+
+    client = AsyncAnthropic(
+        base_url="http://model",
+        api_key="test",
+        max_retries=0,
+        http_client=httpx2.AsyncClient(transport=httpx2.MockTransport(reply)),
+    )
+    image = Image(b"\x89PNG", "image/png")
+
+    result = await LlmToolExtractor(client, "vision").ask_doubt(image, '{"reference": "ALB-9"}')
+
+    assert result is doubt
+    (body,) = sent
+    assert body["messages"] == [
+        {"role": "user", "content": [image_block(image), {"type": "text", "text": IMAGE_REQUEST}]},
+        {"role": "assistant", "content": '{"reference": "ALB-9"}'},
+        {"role": "user", "content": DOUBT_QUESTION},
     ]
