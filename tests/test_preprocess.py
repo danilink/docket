@@ -12,9 +12,9 @@ NOTE = render_text(
 )
 
 
-def turned(image: Image, angle: float) -> Image:
+def turned(image: Image, angle: float, edge: int = 255) -> Image:
     with PillowImage.open(io.BytesIO(image.data)) as picture:
-        rotated = picture.convert("L").rotate(angle, expand=True, fillcolor=255)
+        rotated = picture.convert("L").rotate(angle, expand=True, fillcolor=edge)
         buffer = io.BytesIO()
         rotated.save(buffer, format="PNG")
     return Image(buffer.getvalue(), "image/png")
@@ -50,3 +50,20 @@ def test_apply_chains_the_fixes_in_order() -> None:
 def test_every_fix_returns_an_image() -> None:
     for fix in PREPROCESSORS.values():
         assert isinstance(fix(NOTE), Image)
+
+
+def on_a_table(image: Image) -> Image:
+    """The page on a dark table twice its size, as in a photo taken from too far."""
+    with PillowImage.open(io.BytesIO(image.data)) as page:
+        grey = page.convert("L")
+        table = PillowImage.new("L", (grey.width * 2, grey.height * 2), 90)
+        table.paste(grey, (grey.width // 2, grey.height // 2))
+        buffer = io.BytesIO()
+        table.save(buffer, format="PNG")
+    return Image(buffer.getvalue(), "image/png")
+
+
+def test_a_dark_table_around_the_page_does_not_pull_the_angle() -> None:
+    photo = turned(on_a_table(NOTE), 4.0, edge=90)
+
+    assert best_angle(photo, DESKEW_ANGLES) == -4.0
