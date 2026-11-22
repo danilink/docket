@@ -1,7 +1,7 @@
 import pytest
 
 from docket.documents import DeliveryNote, Line, Sku
-from docket.metrics import CaseResult, Decision, score, wilson
+from docket.metrics import CaseResult, Decision, score, score_by_tag, wilson
 
 
 @pytest.mark.parametrize(
@@ -71,3 +71,16 @@ def test_fields_are_scored_one_by_one() -> None:
     assert (card.line_recall.hits, card.line_recall.total) == (3, 6)
     assert card.refused.hits == 1
     assert card.seconds_per_document == 2.0
+
+
+def test_each_tag_gets_its_own_scorecard() -> None:
+    results = [
+        CaseResult("a", EXPECTED, False, "accepted", EXPECTED, 1.0, ("layout",)),
+        CaseResult("b", EXPECTED, False, "refused", None, 1.0, ("layout", "returns")),
+    ]
+
+    cards = score_by_tag(results)
+
+    assert list(cards) == ["layout", "returns"]
+    assert (cards["layout"].exact.hits, cards["layout"].exact.total) == (1, 2)
+    assert (cards["returns"].exact.hits, cards["returns"].exact.total) == (0, 1)

@@ -32,6 +32,7 @@ class CaseResult:
     decision: Decision
     reading: DeliveryNote | None
     seconds: float
+    tags: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -115,3 +116,13 @@ def score(results: Sequence[CaseResult]) -> Scorecard:
         refused=wilson(refused, total),
         seconds_per_document=seconds,
     )
+
+
+def score_by_tag(results: Sequence[CaseResult]) -> dict[str, Scorecard]:
+    """A scorecard for each tag of the dataset (lesson 5.2 exercise): a change that helps one
+    kind of case and hurts another can leave the total where it was."""
+    groups: dict[str, list[CaseResult]] = {}
+    for result in results:
+        for tag in result.tags:
+            groups.setdefault(tag, []).append(result)
+    return {tag: score(group) for tag, group in sorted(groups.items())}
