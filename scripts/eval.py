@@ -5,6 +5,7 @@ Usage: uv run python scripts/eval.py run --kinds text --name repairs-1
        uv run python scripts/eval.py compare evals/baseline.json evals/runs/<run>.json
        uv run python scripts/eval.py noise evals/runs/<run>.json evals/runs/<run>.json ...
        uv run python scripts/eval.py gate evals/baseline.json evals/runs/<run>.json
+       uv run python scripts/eval.py check     # the quick subset and the gate: the git hook
 
 Runs go to evals/runs/ (ignored by git); the baseline, evals/baseline.json, and the noise
 measured for it, evals/noise.json, are versioned. `gate` exits with 1 if the change must stop.
@@ -15,6 +16,7 @@ import asyncio
 import shutil
 import subprocess
 import sys
+import time
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -25,7 +27,14 @@ from docket.evals import run_case
 from docket.golden import GoldenCase, digest, parse_golden
 from docket.llm import LlmToolExtractor, create_client
 from docket.metrics import CaseResult, score
-from docket.regressions import NoiseRecord, gate, noise_problems, unstable_cases
+from docket.regressions import (
+    NoiseRecord,
+    gate,
+    noise_problems,
+    quick_subset,
+    restrict,
+    unstable_cases,
+)
 from docket.runs import (
     RunConfig,
     RunRecord,
@@ -59,7 +68,7 @@ def load_run(path: Path) -> RunRecord:
     return RunRecord.model_validate_json(path.read_text(encoding="utf-8"))
 
 
-async def run(kinds: list[str], repairs: int, name: str) -> None:
+async def run(kinds: list[str], repairs: int, name: str, quick: bool = False) -> Path:
     settings = Settings()
     client = create_client(
         settings.model_url, settings.model_key.get_secret_value(), timeout=300, retries=0
@@ -78,12 +87,12 @@ async def run(kinds: list[str], repairs: int, name: str) -> None:
         dataset=digest(GOLDEN / "MANIFEST")[:12],
         kinds=tuple(kinds),
         repairs=repairs,
+        subset="quick" if quick else "all",
     )
     started = datetime.now(UTC)
     results: list[CaseResult] = []
-    for case in load_cases():
-        if case.kind not in kinds:
-            continue
+    cases = [case for case in load_cases() if case.kind in kinds]
+    for case in quick_subset(cases) if quick else cases:
         result = await run_case(
             case, GOLDEN, reader, viewer, timeout=300, repairer=reader, repairs=repairs
         )
@@ -100,6 +109,7 @@ async def run(kinds: list[str], repairs: int, name: str) -> None:
     path.write_text(record.model_dump_json(indent=1), encoding="utf-8")
     print(f"\nsaved {path.relative_to(ROOT)}\n")
     report(score(results))
+    return path
 
 
 def show_comparison(baseline_path: Path, candidate_path: Path) -> None:
@@ -165,7 +175,10 @@ def check_gate(baseline_path: Path, candidate_path: Path) -> None:
     problems = noise_problems(noise, baseline.config.dataset)
     if problems:
         raise SystemExit("cannot decide: " + "; ".join(problems))
-    verdict = gate(results_of(baseline, cases), results_of(candidate, cases), set(noise.unstable))
+    before = results_of(baseline, cases)
+    if candidate.config.subset == "quick":
+        before = restrict(before, {record.case_id for record in candidate.cases})
+    verdict = gate(before, results_of(candidate, cases), set(noise.unstable))
     for stop in verdict.stops:
         print(f"stop: {stop}")
     for note in verdict.notes:
@@ -175,6 +188,17 @@ def check_gate(baseline_path: Path, candidate_path: Path) -> None:
         sys.exit(1)
 
 
+def check() -> None:
+    """The git hook: the quick subset of the baseline's kinds, then the gate against it."""
+    baseline = load_run(BASELINE)
+    started = time.monotonic()
+    path = asyncio.run(
+        run(list(baseline.config.kinds), baseline.config.repairs, "check", quick=True)
+    )
+    print(f"{time.monotonic() - started:.0f} s\n")
+    check_gate(BASELINE, path)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     commands = parser.add_subparsers(dest="command", required=True)
@@ -182,6 +206,7 @@ def main() -> None:
     run_parser.add_argument("--kinds", default="text", help="comma-separated kinds")
     run_parser.add_argument("--repairs", type=int, default=1)
     run_parser.add_argument("--name", default="run", help="a word to recognise the run")
+    run_parser.add_argument("--quick", action="store_true", help="only the quick subset")
     baseline_parser = commands.add_parser("baseline", help="make a run the baseline")
     baseline_parser.add_argument("run", type=Path)
     compare_parser = commands.add_parser("compare", help="compare two runs case by case")
@@ -192,11 +217,12 @@ def main() -> None:
     gate_parser = commands.add_parser("gate", help="whether a candidate may replace the baseline")
     gate_parser.add_argument("baseline", type=Path)
     gate_parser.add_argument("candidate", type=Path)
+    commands.add_parser("check", help="the quick subset and the gate, for a git hook")
     args = parser.parse_args()
 
     match args.command:
         case "run":
-            asyncio.run(run(args.kinds.split(","), args.repairs, args.name))
+            asyncio.run(run(args.kinds.split(","), args.repairs, args.name, args.quick))
         case "baseline":
             shutil.copyfile(args.run, BASELINE)
             print(f"{BASELINE.relative_to(ROOT)} is now {load_run(BASELINE).run_id}")
@@ -206,6 +232,8 @@ def main() -> None:
             measure_noise(args.runs)
         case "gate":
             check_gate(args.baseline, args.candidate)
+        case "check":
+            check()
         case _:
             parser.error(f"unknown command {args.command!r}")
 

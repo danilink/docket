@@ -11,6 +11,7 @@ import hashlib
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel
 
@@ -40,6 +41,8 @@ class RunConfig(BaseModel, frozen=True, extra="forbid"):
     """The digest of the golden dataset's manifest."""
     kinds: tuple[str, ...]
     repairs: int
+    subset: Literal["all", "quick"] = "all"
+    """Which cases of those kinds ran: all, or the quick subset of a git hook (lesson 5.6)."""
 
 
 class CaseRecord(BaseModel, frozen=True, extra="forbid"):

@@ -1,6 +1,15 @@
-from docket.documents import DeliveryNote, Line, Sku
+from docket.documents import DeliveryNote, Line, PurchaseOrder, Sku
+from docket.golden import GoldenCase
 from docket.metrics import CaseResult, Decision
-from docket.regressions import NoiseRecord, Thresholds, gate, noise_problems, unstable_cases
+from docket.regressions import (
+    NoiseRecord,
+    Thresholds,
+    gate,
+    noise_problems,
+    quick_subset,
+    restrict,
+    unstable_cases,
+)
 
 RIGHT = DeliveryNote(reference="ALB-1", lines=(Line(sku=Sku("nut-m6"), quantity=20),))
 WRONG = DeliveryNote(reference="ALB-1", lines=(Line(sku=Sku("nut-m6"), quantity=2),))
@@ -74,3 +83,32 @@ def test_noise_measured_with_too_few_runs_is_refused() -> None:
     assert noise_problems(noise(runs=2), "0123456789ab") == (
         "the noise was measured with 2 runs; it takes at least 3",
     )
+
+
+def case(case_id: str, *tags: str) -> GoldenCase:
+    order = PurchaseOrder(reference="PED-1", lines=RIGHT.lines)
+    return GoldenCase(
+        id=case_id, kind="text", file=f"{case_id}.txt", order=order, expected=RIGHT, tags=tags
+    )
+
+
+def test_the_quick_subset_covers_every_tag_with_few_cases() -> None:
+    cases = [
+        case("a", "basic"),
+        case("b", "business-rule"),
+        case("c", "business-rule", "layout"),
+        case("d", "layout"),
+        case("e", "basic"),
+    ]
+
+    assert [chosen.id for chosen in quick_subset(cases)] == ["c", "a"]
+
+
+def test_the_quick_subset_keeps_a_case_without_tags() -> None:
+    assert [chosen.id for chosen in quick_subset([case("a"), case("b", "x")])] == ["b", "a"]
+
+
+def test_restricting_a_run_keeps_only_the_cases_asked_for() -> None:
+    run = [result("a", RIGHT), result("b", RIGHT), result("c", WRONG)]
+
+    assert [kept.case_id for kept in restrict(run, {"a", "c"})] == ["a", "c"]
