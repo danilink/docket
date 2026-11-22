@@ -17,6 +17,7 @@ from dataclasses import dataclass
 
 from pydantic import BaseModel
 
+from docket.golden import GoldenCase
 from docket.metrics import CaseResult, is_silent
 from docket.runs import compare, is_right
 
@@ -51,6 +52,27 @@ def noise_problems(noise: NoiseRecord, dataset: str, min_runs: int = 3) -> tuple
             f"the noise was measured with {len(noise.runs)} runs; it takes at least {min_runs}"
         )
     return tuple(found)
+
+
+def quick_subset(cases: Sequence[GoldenCase]) -> tuple[GoldenCase, ...]:
+    """Few cases that cover every tag (lesson 5.6): what a git hook can afford to run.
+
+    It picks, each time, the case that covers most tags not covered yet, the first one on a tie;
+    a case without tags says nothing about what it tests, so it always goes in.
+    """
+    uncovered = {tag for case in cases for tag in case.tags}
+    chosen: list[GoldenCase] = []
+    while uncovered:
+        best = max(cases, key=lambda case: len(uncovered.intersection(case.tags)))
+        chosen.append(best)
+        uncovered -= set(best.tags)
+    chosen.extend(case for case in cases if not case.tags)
+    return tuple(chosen)
+
+
+def restrict(results: Sequence[CaseResult], case_ids: Set[str]) -> list[CaseResult]:
+    """The results of the cases asked for: a baseline cut to what a quick run ran."""
+    return [result for result in results if result.case_id in case_ids]
 
 
 @dataclass(frozen=True, slots=True)
