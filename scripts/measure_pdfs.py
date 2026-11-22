@@ -17,7 +17,7 @@ from pathlib import Path
 from docket.batch import read_delivery_note
 from docket.bench_pdfs import scanned_pdf, text_pdf
 from docket.evaluation import Correct, Grade, Invalid, Wrong, grade, parse_cases, tally
-from docket.images import system_font
+from docket.images import system_font, trim_margins
 from docket.llm import LlmToolExtractor, Rejected, Unavailable, create_client
 from docket.pdfs import PdfImages, PdfText, read_pdf, render_pages
 from docket.settings import Settings
@@ -38,6 +38,7 @@ def describe(item: Grade) -> str:
 async def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--route", choices=["text", "render", "scanned"], default="text")
+    parser.add_argument("--trim", action="store_true", help="crop the white margins of a render")
     args = parser.parse_args()
 
     settings = Settings()
@@ -57,7 +58,8 @@ async def main() -> None:
             data = text_pdf(case.document, font)
         content = read_pdf(data)
         if args.route == "render":
-            content = PdfImages(render_pages(data))
+            pages = render_pages(data)
+            content = PdfImages(tuple(trim_margins(page) for page in pages) if args.trim else pages)
         start = time.perf_counter()
         match content:
             case PdfText(text=text):
@@ -77,8 +79,9 @@ async def main() -> None:
 
     result = tally(grades)
     average = sum(seconds) / len(seconds)
+    label = args.route + (" trimmed" if args.trim else "")
     print(
-        f"\n{args.route}: {result.correct}/{result.total} correct, {result.wrong} wrong, "
+        f"\n{label}: {result.correct}/{result.total} correct, {result.wrong} wrong, "
         f"{result.invalid} invalid, {result.failed} failed; {average:.1f} s per document",
         file=sys.stderr,
     )

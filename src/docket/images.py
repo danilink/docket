@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Literal
 
 from PIL import Image as PillowImage
-from PIL import ImageDraw, ImageFont
+from PIL import ImageChops, ImageDraw, ImageFont
 
 type MediaType = Literal["image/png", "image/jpeg"]
 
@@ -99,3 +99,28 @@ def to_jpeg(image: Image, quality: int) -> Image:
         buffer = io.BytesIO()
         picture.convert("RGB").save(buffer, format="JPEG", quality=quality)
     return Image(buffer.getvalue(), "image/jpeg")
+
+
+def trim_margins(image: Image, padding: int = 20) -> Image:
+    """The image cropped to its content, plus `padding` pixels: a rendered page is mostly white
+    margin, and every pixel of it costs tokens (lesson 4.3 exercise). It looks for anything that
+    is not pure white, which suits a rendered page, not a scan on grey paper. A blank image is
+    returned as it is."""
+    with PillowImage.open(io.BytesIO(image.data)) as picture:
+        grey = picture.convert("L")
+        white = PillowImage.new("L", grey.size, 255)
+        box = ImageChops.difference(grey, white).getbbox()
+        if box is None:
+            return image
+        left, top, right, bottom = box
+        cropped = picture.crop(
+            (
+                max(left - padding, 0),
+                max(top - padding, 0),
+                min(right + padding, picture.width),
+                min(bottom + padding, picture.height),
+            )
+        )
+        buffer = io.BytesIO()
+        cropped.save(buffer, format="PNG")
+    return Image(buffer.getvalue(), "image/png")

@@ -13,6 +13,7 @@ from docket.images import (
     size_of,
     system_font,
     to_jpeg,
+    trim_margins,
 )
 
 
@@ -66,3 +67,23 @@ def test_to_jpeg_keeps_the_pixels_and_changes_the_format() -> None:
 
     assert jpeg.media_type == "image/jpeg"
     assert size_of(jpeg) == (900, 460)
+
+
+def page_with_ink(box: tuple[int, int, int, int]) -> Image:
+    picture = PillowImage.new("RGB", (600, 800), "white")
+    picture.paste((0, 0, 0), box)
+    buffer = io.BytesIO()
+    picture.save(buffer, format="PNG")
+    return Image(buffer.getvalue(), "image/png")
+
+
+def test_trim_margins_keeps_the_content_and_the_padding() -> None:
+    trimmed = trim_margins(page_with_ink((100, 200, 300, 260)), padding=10)
+
+    assert size_of(trimmed) == (220, 80)
+
+
+def test_a_blank_page_is_not_trimmed() -> None:
+    blank = png(600, 800)
+
+    assert trim_margins(blank) is blank
