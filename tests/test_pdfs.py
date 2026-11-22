@@ -50,3 +50,7 @@ def test_the_text_keeps_its_columns() -> None:
     table = "Artículo     Pedido   Servido\nscrew-m6        30        24"
 
     assert pdf_text(text_pdf(table, system_font())) == table
+
+
+def test_a_pdf_carries_a_fixed_creation_date_so_it_can_be_rebuilt() -> None:
+    assert b"/CreationDate (D:20260101000000Z" in text_pdf(NOTE, system_font())
