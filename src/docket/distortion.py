@@ -98,21 +98,21 @@ def photo(image: Image, seed: int) -> Image:
 
 
 def dock(image: Image, seed: int) -> Image:
-    """A bad photo on the dock: half the pixels, dim light, a stronger tilt and more blur. The
+    """A bad photo on the dock: fewer pixels, dim light, a stronger tilt and more blur. The
     photo of lesson 4.2 left a single reading error to measure; this one leaves more (4.4)."""
     rng = random.Random(seed)
     picture = _open(image)
     width, height = picture.size
     shade = _shade(width, height, horizontal=rng.random() < 0.5, reverse=rng.random() < 0.5)
-    dim = PillowImage.new("L", picture.size, 170)
+    dim = PillowImage.new("L", picture.size, 190)
     picture = ImageChops.multiply(ImageChops.multiply(picture, shade), dim)
     picture = picture.rotate(
-        rng.uniform(-6.0, 6.0), resample=PillowImage.Resampling.BICUBIC, expand=True, fillcolor=110
+        rng.uniform(-5.0, 5.0), resample=PillowImage.Resampling.BICUBIC, expand=True, fillcolor=110
     )
     smaller = picture.copy()
-    smaller.thumbnail((round(picture.width * 0.45), picture.height), PillowImage.Resampling.LANCZOS)
-    smaller = _noise(smaller, 30, rng).filter(ImageFilter.GaussianBlur(1.2))
-    return _jpeg(smaller, 40)
+    smaller.thumbnail((round(picture.width * 0.52), picture.height), PillowImage.Resampling.LANCZOS)
+    smaller = _noise(smaller, 27, rng).filter(ImageFilter.GaussianBlur(1.05))
+    return _jpeg(smaller, 42)
 
 
 def clean(image: Image, _seed: int) -> Image:
