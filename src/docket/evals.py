@@ -9,6 +9,7 @@ import time
 from collections.abc import Callable
 from pathlib import Path
 
+from docket.documents import DeliveryNote
 from docket.extraction import Extractor, Repairer
 from docket.golden import GoldenCase
 from docket.intake import (
@@ -21,7 +22,7 @@ from docket.intake import (
     check_delivery_note,
     check_document,
 )
-from docket.metrics import CaseResult
+from docket.metrics import CaseResult, Decision
 
 MEDIA_TYPES: dict[str, DocumentType] = {
     ".pdf": "application/pdf",
@@ -34,13 +35,18 @@ type Clock = Callable[[], float]
 
 def to_result(case: GoldenCase, outcome: Outcome, seconds: float) -> CaseResult:
     """What the metrics need from an outcome: the decision and the delivery note read."""
+    decision: Decision
+    reading: DeliveryNote | None
     match outcome:
         case Accepted(delivery_note=note):
-            return CaseResult(case.id, case.expected, case.must_review, "accepted", note, seconds)
+            decision, reading = "accepted", note
         case ToReview(delivery_note=note):
-            return CaseResult(case.id, case.expected, case.must_review, "to_review", note, seconds)
+            decision, reading = "to_review", note
         case Refused():
-            return CaseResult(case.id, case.expected, case.must_review, "refused", None, seconds)
+            decision, reading = "refused", None
+    return CaseResult(
+        case.id, case.expected, case.must_review, decision, reading, seconds, case.tags
+    )
 
 
 async def run_case(

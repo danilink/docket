@@ -1,6 +1,7 @@
 """Runs Docket on the golden dataset and prints its scorecard, with 95 % intervals (lesson 5.2).
 
 Usage: uv run python scripts/scorecard.py --kinds text
+       uv run python scripts/scorecard.py --kinds text --by-tag
        uv run python scripts/scorecard.py --kinds photo,hand-photo --repairs 0
 """
 
@@ -11,7 +12,7 @@ from pathlib import Path
 from docket.evals import run_case
 from docket.golden import parse_golden
 from docket.llm import LlmToolExtractor, create_client
-from docket.metrics import CaseResult, Proportion, Scorecard, score
+from docket.metrics import CaseResult, Proportion, Scorecard, score, score_by_tag
 from docket.settings import Settings
 
 GOLDEN = Path(__file__).parent.parent / "golden"
@@ -42,6 +43,7 @@ async def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--kinds", default="text", help="comma-separated kinds of the dataset")
     parser.add_argument("--repairs", type=int, default=1)
+    parser.add_argument("--by-tag", action="store_true", help="exact and silent errors per tag")
     args = parser.parse_args()
     kinds = set(args.kinds.split(","))
 
@@ -64,6 +66,13 @@ async def main() -> None:
         print(f"{case.id:>36}: {result.decision}", flush=True)
     print()
     report(score(results))
+    if args.by_tag:
+        print("by tag (exact, silent errors)")
+        for tag, card in score_by_tag(results).items():
+            print(
+                f"{tag:>22}: exact {card.exact.hits}/{card.exact.total}, "
+                f"silent {card.silent_errors.hits}"
+            )
 
 
 if __name__ == "__main__":
