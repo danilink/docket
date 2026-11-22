@@ -97,10 +97,33 @@ def photo(image: Image, seed: int) -> Image:
     return _jpeg(smaller, 50)
 
 
+def dock(image: Image, seed: int) -> Image:
+    """A bad photo on the dock: half the pixels, dim light, a stronger tilt and more blur. The
+    photo of lesson 4.2 left a single reading error to measure; this one leaves more (4.4)."""
+    rng = random.Random(seed)
+    picture = _open(image)
+    width, height = picture.size
+    shade = _shade(width, height, horizontal=rng.random() < 0.5, reverse=rng.random() < 0.5)
+    dim = PillowImage.new("L", picture.size, 170)
+    picture = ImageChops.multiply(ImageChops.multiply(picture, shade), dim)
+    picture = picture.rotate(
+        rng.uniform(-6.0, 6.0), resample=PillowImage.Resampling.BICUBIC, expand=True, fillcolor=110
+    )
+    smaller = picture.copy()
+    smaller.thumbnail((round(picture.width * 0.45), picture.height), PillowImage.Resampling.LANCZOS)
+    smaller = _noise(smaller, 30, rng).filter(ImageFilter.GaussianBlur(1.2))
+    return _jpeg(smaller, 40)
+
+
 def clean(image: Image, _seed: int) -> Image:
     """The picture as it was rendered: the easy case."""
     return image
 
 
-VARIANTS: dict[str, Callable[[Image, int], Image]] = {"clean": clean, "scan": scan, "photo": photo}
+VARIANTS: dict[str, Callable[[Image, int], Image]] = {
+    "clean": clean,
+    "scan": scan,
+    "photo": photo,
+    "dock": dock,
+}
 """Every way the bench renders a case, from easiest to hardest."""
