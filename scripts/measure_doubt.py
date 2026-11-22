@@ -5,7 +5,8 @@ Usage: uv run python scripts/measure_doubt.py --render hand --variant photo
 
 Each case is read twice (the image as it is, and upscaled) and the model is asked whether it is
 sure of the first reading. Each signal gets a 2 x 2 table against the truth; the cell to watch
-is "sure but wrong": wrong readings the signal would let through.
+is "sure but wrong": wrong readings the signal would let through. "both" is sure only when the
+readings agree and the model says it is sure (lesson 4.5 exercise).
 """
 
 import argparse
@@ -48,6 +49,7 @@ async def main() -> None:
 
     by_agreement: list[tuple[bool, bool]] = []
     by_its_word: list[tuple[bool, bool]] = []
+    by_both: list[tuple[bool, bool]] = []
     for position, case in enumerate(parse_cases(BENCH.read_text(encoding="utf-8")), start=1):
         page = (
             render_handwritten(case.document, hand, position)
@@ -69,6 +71,7 @@ async def main() -> None:
         agreed = agree(reading, read_delivery_note(position, second))
         by_agreement.append((agreed, right))
         by_its_word.append((not doubt, right))
+        by_both.append((agreed and not doubt, right))
         print(
             f"{case.name:>20}: {'right' if right else 'WRONG':<5}  readings "
             f"{'agree' if agreed else 'differ':<6}  model says {'doubt' if doubt else 'sure'}",
@@ -78,6 +81,7 @@ async def main() -> None:
     print()
     show("two readings", calibrate(by_agreement))
     show("the model's word", calibrate(by_its_word))
+    show("both", calibrate(by_both))
 
 
 if __name__ == "__main__":
