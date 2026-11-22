@@ -13,6 +13,7 @@ from collections.abc import AsyncIterable, Callable, Sequence
 from dataclasses import dataclass
 from itertools import pairwise
 
+import httpx2
 from anthropic import APIConnectionError, APIError, APIStatusError, AsyncAnthropic, omit
 from anthropic.lib.streaming import ParsedMessageStreamEvent
 from anthropic.types import (
@@ -28,13 +29,23 @@ from docket.documents import DeliveryNote
 from docket.images import Image
 
 
-def create_client(url: str, key: str, *, timeout: float, retries: int = 2) -> AsyncAnthropic:
+def create_client(
+    url: str,
+    key: str,
+    *,
+    timeout: float,
+    retries: int = 2,
+    http_client: httpx2.AsyncClient | None = None,
+) -> AsyncAnthropic:
     """Builds the client. It is created once, at the edge, and reused.
 
     `retries` are the SDK's own retries. Code that already retries on its own,
     like the extraction, passes 0: two layers of retries multiply each other.
+    `http_client` lets the edge watch the calls, like the meter of lesson 6.1.
     """
-    return AsyncAnthropic(base_url=url, api_key=key, timeout=timeout, max_retries=retries)
+    return AsyncAnthropic(
+        base_url=url, api_key=key, timeout=timeout, max_retries=retries, http_client=http_client
+    )
 
 
 def thinking_config(think: bool) -> ThinkingConfigParam:

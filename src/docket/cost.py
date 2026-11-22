@@ -41,6 +41,20 @@ PRICES: Mapping[str, Pricing] = {
 }
 
 
+@dataclass(frozen=True, slots=True)
+class Spend:
+    """Calls made and tokens spent: what a delivery note costs, whatever the price (lesson 6.1)."""
+
+    calls: int
+    usage: Usage
+
+    def __add__(self, other: "Spend") -> "Spend":
+        return Spend(self.calls + other.calls, self.usage + other.usage)
+
+
+NOTHING = Spend(0, Usage(0, 0))
+
+
 def pricing_for(model: str) -> Pricing | None:
     """The pricing of a model, or None if it is not in the table."""
     return PRICES.get(model)

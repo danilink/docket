@@ -1,5 +1,7 @@
+from dataclasses import replace
 from datetime import UTC, datetime
 
+from docket.cost import Spend, Usage
 from docket.documents import DeliveryNote, Line, PurchaseOrder, Sku
 from docket.golden import GoldenCase
 from docket.metrics import CaseResult, Decision
@@ -102,3 +104,18 @@ def test_uncommitted_changes_and_other_kinds_are_warnings() -> None:
         "the candidate ran with uncommitted changes: its commit is not the code",
         "different kinds: ('text',) and ('text', 'photo')",
     )
+
+
+def test_a_run_keeps_the_spend_of_each_case() -> None:
+    case = GoldenCase(id="a", kind="text", file="a.txt", order=ORDER, expected=RIGHT)
+    spent = replace(result("a", "accepted", RIGHT), spend=Spend(2, Usage(900, 80)))
+    run = RunRecord(
+        run_id="r",
+        started_at=datetime(2026, 11, 23, tzinfo=UTC),
+        config=CONFIG,
+        cases=to_records([spent]),
+    )
+
+    (joined,) = results_of(RunRecord.model_validate_json(run.model_dump_json()), [case])
+
+    assert joined.spend == Spend(2, Usage(900, 80))

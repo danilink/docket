@@ -1,5 +1,8 @@
+from dataclasses import replace
+
 import pytest
 
+from docket.cost import Spend, Usage
 from docket.documents import DeliveryNote, Line, Sku
 from docket.metrics import CaseResult, Decision, score, score_by_tag, wilson
 
@@ -84,3 +87,16 @@ def test_each_tag_gets_its_own_scorecard() -> None:
     assert list(cards) == ["layout", "returns"]
     assert (cards["layout"].exact.hits, cards["layout"].exact.total) == (1, 2)
     assert (cards["returns"].exact.hits, cards["returns"].exact.total) == (0, 1)
+
+
+def test_the_spend_is_averaged_per_document() -> None:
+    cheap = replace(result("accepted", EXPECTED), spend=Spend(1, Usage(300, 40)))
+    repaired = replace(result("to_review", EXPECTED), spend=Spend(2, Usage(700, 100)))
+
+    card = score([cheap, repaired])
+
+    assert (
+        card.calls_per_document,
+        card.input_tokens_per_document,
+        card.output_tokens_per_document,
+    ) == (1.5, 500, 70)

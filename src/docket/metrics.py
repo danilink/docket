@@ -16,6 +16,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Literal
 
+from docket.cost import NOTHING, Spend
 from docket.documents import DeliveryNote, Sku
 from docket.evaluation import differences
 
@@ -33,6 +34,8 @@ class CaseResult:
     reading: DeliveryNote | None
     seconds: float
     tags: tuple[str, ...] = ()
+    spend: Spend = NOTHING
+    """The calls and tokens the case took (lesson 6.1); nothing if they were not counted."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -83,6 +86,9 @@ class Scorecard:
     reviewed: Proportion
     refused: Proportion
     seconds_per_document: float
+    calls_per_document: float = 0.0
+    input_tokens_per_document: float = 0.0
+    output_tokens_per_document: float = 0.0
 
 
 def is_silent(result: CaseResult) -> bool:
@@ -120,6 +126,13 @@ def score(results: Sequence[CaseResult]) -> Scorecard:
         reviewed=wilson(reviewed, total),
         refused=wilson(refused, total),
         seconds_per_document=seconds,
+        calls_per_document=sum(result.spend.calls for result in results) / total if total else 0.0,
+        input_tokens_per_document=(
+            sum(result.spend.usage.input for result in results) / total if total else 0.0
+        ),
+        output_tokens_per_document=(
+            sum(result.spend.usage.output for result in results) / total if total else 0.0
+        ),
     )
 
 

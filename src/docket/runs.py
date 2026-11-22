@@ -15,6 +15,7 @@ from typing import Literal
 
 from pydantic import BaseModel
 
+from docket.cost import Spend, Usage
 from docket.documents import DeliveryNote
 from docket.evaluation import differences
 from docket.golden import GoldenCase
@@ -50,6 +51,9 @@ class CaseRecord(BaseModel, frozen=True, extra="forbid"):
     decision: Decision
     reading: DeliveryNote | None
     seconds: float
+    calls: int = 0
+    input_tokens: int = 0
+    output_tokens: int = 0
 
 
 class RunRecord(BaseModel, frozen=True, extra="forbid"):
@@ -67,6 +71,9 @@ def to_records(results: Sequence[CaseResult]) -> tuple[CaseRecord, ...]:
             decision=result.decision,
             reading=result.reading,
             seconds=result.seconds,
+            calls=result.spend.calls,
+            input_tokens=result.spend.usage.input,
+            output_tokens=result.spend.usage.output,
         )
         for result in results
     )
@@ -87,6 +94,7 @@ def results_of(run: RunRecord, cases: Sequence[GoldenCase]) -> list[CaseResult]:
                 record.reading,
                 record.seconds,
                 case.tags,
+                Spend(record.calls, Usage(record.input_tokens, record.output_tokens)),
             )
         )
     return results

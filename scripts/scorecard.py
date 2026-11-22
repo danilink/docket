@@ -34,6 +34,11 @@ def report(card: Scorecard) -> None:
     show("line precision", card.line_precision)
     show("line recall", card.line_recall)
     print(f"{'seconds per document':>22}: {card.seconds_per_document:.1f}")
+    print(f"{'calls per document':>22}: {card.calls_per_document:.1f}")
+    print(
+        f"{'tokens per document':>22}: {card.input_tokens_per_document:.0f} in, "
+        f"{card.output_tokens_per_document:.0f} out"
+    )
     print("to watch")
     show("sent to review", card.reviewed)
     show("refused", card.refused)
