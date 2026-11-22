@@ -1,18 +1,26 @@
+import base64
 from decimal import Decimal
 
 import pytest
-from httpx import AsyncClient
+from httpx import ASGITransport, AsyncClient
 
 from docket.api.app import build_extractor, create_app
-from docket.api.schemas import MatchedLine, to_matched_line, to_not_delivered_line
+from docket.api.schemas import (
+    MAX_DOCUMENT_BYTES,
+    CheckDocumentRequest,
+    MatchedLine,
+    to_matched_line,
+    to_not_delivered_line,
+)
 from docket.comparison import Match, NotDelivered, NotOrdered, Result, Shortage, Surplus
 from docket.documents import Sku
 from docket.extraction import SimulatedExtractor
+from docket.images import render_text, system_font
 from docket.llm import LlmExtractor, LlmToolExtractor
 from docket.ollama import OllamaStructuredExtractor
 from docket.settings import Settings
 from tests.conftest import MakeClient
-from tests.doubles import UnresponsiveExtractor
+from tests.doubles import InstantExtractor, ScriptedViewer, UnresponsiveExtractor
 
 ORDER = {
     "reference": "ped-1042",
@@ -418,3 +426,53 @@ async def test_check_refuses_a_document_with_no_delivery_note(client: AsyncClien
     assert body["decision"] == "refused"
     assert body["delivery_note"] is None
     assert body["errors"]
+
+
+def document_client(settings: Settings, viewer: ScriptedViewer) -> AsyncClient:
+    app = create_app(settings, InstantExtractor(), viewer=viewer)
+    return AsyncClient(transport=ASGITransport(app=app), base_url="http://docket")
+
+
+PHOTO = base64.b64encode(render_text("ALBARÁN ALB-1", system_font()).data).decode("ascii")
+READING = '{"reference": "ALB-1", "lines": [{"sku": "screw-m6", "quantity": 20}]}'
+
+
+async def test_check_document_reads_a_photo_twice_and_decides(settings: Settings) -> None:
+    viewer = ScriptedViewer([READING, READING])
+    async with document_client(settings, viewer) as client:
+        reply = await client.post(
+            "/delivery-notes/check-document",
+            json={"content": PHOTO, "media_type": "image/png", "order": CHECK_ORDER},
+        )
+
+    assert reply.status_code == 200
+    assert reply.json()["decision"] == "accepted"
+    assert viewer.calls == 2
+
+
+@pytest.mark.parametrize(
+    ("content", "media_type"),
+    [("not base64!", "image/png"), (PHOTO, "image/gif")],
+    ids=["bad-base64", "unknown-type"],
+)
+async def test_check_document_rejects_what_it_cannot_read(
+    settings: Settings, content: str, media_type: str
+) -> None:
+    async with document_client(settings, ScriptedViewer([])) as client:
+        reply = await client.post(
+            "/delivery-notes/check-document",
+            json={"content": content, "media_type": media_type, "order": CHECK_ORDER},
+        )
+
+    assert reply.status_code == 422
+
+
+def test_a_document_over_the_limit_is_refused() -> None:
+    with pytest.raises(ValueError, match="larger than 10 MiB"):
+        CheckDocumentRequest.model_validate(
+            {
+                "content": base64.b64encode(b"x" * (MAX_DOCUMENT_BYTES + 1)).decode("ascii"),
+                "media_type": "image/png",
+                "order": CHECK_ORDER,
+            }
+        )

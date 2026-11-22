@@ -3,8 +3,9 @@
 from fastapi import APIRouter, HTTPException, Request
 
 from docket.amounts import with_vat
-from docket.api.dependencies import ExtractorDep, RepairerDep, SettingsDep
+from docket.api.dependencies import ExtractorDep, RepairerDep, SettingsDep, ViewerDep
 from docket.api.schemas import (
+    CheckDocumentRequest,
     CheckRequest,
     CheckResponse,
     ClaimResponse,
@@ -30,7 +31,7 @@ from docket.batch import ReadError
 from docket.comparison import compare, credit_note, describe_credit_note, reconcile
 from docket.documents import DeliveryNote
 from docket.extraction import extract_batch
-from docket.intake import check_delivery_note
+from docket.intake import check_delivery_note, check_document
 from docket.screening import flag_documents
 
 router = APIRouter()
@@ -150,6 +151,31 @@ async def check_delivery_note_against_order(
     outcome = await check_delivery_note(
         extractor,
         body.document,
+        body.order,
+        timeout=settings.timeout,
+        attempts=settings.attempts,
+        backoff=settings.backoff,
+        repairer=repairer,
+        repairs=settings.check_repairs,
+    )
+    return to_check_response(outcome)
+
+
+@router.post("/delivery-notes/check-document")
+async def check_document_against_order(
+    body: CheckDocumentRequest,
+    settings: SettingsDep,
+    extractor: ExtractorDep,
+    viewer: ViewerDep,
+    repairer: RepairerDep,
+) -> CheckResponse:
+    """Reads a delivery note from a file (a PDF, or a photo), compares it with its order, and
+    decides what to do."""
+    outcome = await check_document(
+        extractor,
+        viewer,
+        body.content,
+        body.media_type,
         body.order,
         timeout=settings.timeout,
         attempts=settings.attempts,

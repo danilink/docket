@@ -5,6 +5,7 @@ from typing import Annotated
 from fastapi import Depends, Request
 
 from docket.extraction import Extractor, Repairer
+from docket.intake import ImageReader
 from docket.settings import Settings
 
 
@@ -28,3 +29,11 @@ def get_repairer(request: Request) -> Repairer | None:
 
 
 RepairerDep = Annotated[Repairer | None, Depends(get_repairer)]
+
+
+def get_viewer(request: Request) -> ImageReader:
+    viewer: ImageReader = request.app.state.viewer
+    return viewer
+
+
+ViewerDep = Annotated[ImageReader, Depends(get_viewer)]

@@ -3,12 +3,12 @@
 from decimal import Decimal
 from typing import Annotated, Literal
 
-from pydantic import AfterValidator, BaseModel, Field
+from pydantic import AfterValidator, Base64Bytes, BaseModel, Field
 
 from docket.amounts import CENT
 from docket.comparison import Match, NotDelivered, NotOrdered, Result, Shortage, Surplus
 from docket.documents import Amount, DeliveryNote, Invoice, PurchaseOrder, Sku
-from docket.intake import Accepted, Outcome, Refused, ToReview
+from docket.intake import Accepted, DocumentType, Outcome, Refused, ToReview
 
 
 def _to_cents(amount: Decimal) -> Decimal:
@@ -143,6 +143,23 @@ class ReconciliationResponse(BaseModel, frozen=True):
 class CheckRequest(BaseModel, frozen=True, extra="forbid"):
     document: str = Field(min_length=1)
     """The text of the delivery note, as it arrived."""
+    order: PurchaseOrder
+
+
+MAX_DOCUMENT_BYTES = 10 * 1024 * 1024
+"""The largest file accepted, once decoded: a delivery note photo or PDF fits well within it."""
+
+
+def _within_limit(content: bytes) -> bytes:
+    if len(content) > MAX_DOCUMENT_BYTES:
+        raise ValueError(f"the document is larger than {MAX_DOCUMENT_BYTES // (1024 * 1024)} MiB")
+    return content
+
+
+class CheckDocumentRequest(BaseModel, frozen=True, extra="forbid"):
+    content: Annotated[Base64Bytes, AfterValidator(_within_limit)]
+    """The file, in base64: a PDF, a PNG or a JPEG."""
+    media_type: DocumentType
     order: PurchaseOrder
 
 
