@@ -13,6 +13,7 @@ vision model has to read it. `read_pdf` tells one from the other by the text it 
 
 import io
 from dataclasses import dataclass
+from itertools import pairwise
 from typing import cast
 
 import pypdfium2 as pdfium
@@ -42,14 +43,54 @@ class PdfImages:
 type PdfContent = PdfText | PdfImages
 
 
+def _layout_page(textpage: pdfium.PdfTextPage) -> str:
+    """The text of a page with its columns: every character at the column its position says.
+
+    Plain extraction joins the gaps between columns into a single space, and "30   24" under
+    "Pedido Servido" becomes "30 24" (lesson 4.3). With a monospaced font, the horizontal centre
+    of each character divided by the width of one character gives its column back.
+    """
+    characters: list[tuple[str, float]] = []
+    for index in range(textpage.count_chars()):
+        character = textpage.get_text_range(index, 1)
+        if character == "\r":
+            continue
+        if character == "\n":
+            characters.append(("\n", 0.0))
+            continue
+        left, _, right, _ = textpage.get_charbox(index)
+        characters.append((character, (left + right) / 2))
+    centres = [centre for character, centre in characters if character != "\n"]
+    if not centres:
+        return ""
+    steps = sorted(
+        after - before
+        for (first, before), (second, after) in pairwise(characters)
+        if "\n" not in (first, second) and after > before
+    )
+    pitch = steps[len(steps) // 2] if steps else 1.0
+    origin = min(centres)
+    lines: list[dict[int, str]] = [{}]
+    for character, centre in characters:
+        if character == "\n":
+            lines.append({})
+        else:
+            lines[-1][round((centre - origin) / pitch)] = character
+    rows = [
+        "".join(line.get(column, " ") for column in range(max(line) + 1)).rstrip() if line else ""
+        for line in lines
+    ]
+    return "\n".join(rows)
+
+
 def pdf_text(data: bytes) -> str:
-    """The text of every page, in order, with plain line breaks (PDF text uses CR LF)."""
+    """The text of every page, in order, with its columns rebuilt (lesson 4.6 exercise)."""
     document = pdfium.PdfDocument(data)
     try:
-        pages = [page.get_textpage().get_text_range() for page in document]
+        pages = [_layout_page(page.get_textpage()) for page in document]
     finally:
         document.close()
-    return "\n".join(pages).replace("\r\n", "\n").strip()
+    return "\n".join(pages).strip()
 
 
 def render_pages(data: bytes, scale: int = 2) -> tuple[Image, ...]:
