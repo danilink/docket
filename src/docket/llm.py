@@ -516,6 +516,11 @@ def wrap_document(text: str) -> str:
 
 
 IMAGE_REQUEST = "El albarán está en la imagen."
+DOUBT_QUESTION = (
+    "¿Hay algún código o cantidad de tu respuesta que no se lea con seguridad en la imagen? "
+    "Responde solo SÍ o NO."
+)
+"""The question for the model's own doubt (lesson 4.5). Data for the model: Spanish."""
 """The text that goes with an image: the instructions are the same as for a text document."""
 
 
@@ -636,6 +641,30 @@ class LlmToolExtractor:
             think=self.think,
             tools=[DELIVERY_NOTE_TOOL],
         )
+
+    async def ask_doubt(self, image: Image, reply: str) -> bool | CallFailure:
+        """Asks the model whether any code or quantity of its own reading is unclear in the image.
+
+        The conversation holds the image, the model's real reply and the question; True means it
+        says it has doubts (lesson 4.5). Anything but a clear "no" counts as a doubt.
+        """
+        answer = await try_converse(
+            self.client,
+            self.model,
+            [
+                {
+                    "role": "user",
+                    "content": [image_block(image), {"type": "text", "text": IMAGE_REQUEST}],
+                },
+                {"role": "assistant", "content": reply},
+                {"role": "user", "content": DOUBT_QUESTION},
+            ],
+            max_tokens=10,
+            think=self.think,
+        )
+        if not isinstance(answer, Message):
+            return answer
+        return not text_of(answer).strip().upper().startswith("NO")
 
     async def read_image(self, image: Image) -> str | CallFailure:
         """Extracts a delivery note from an image, with the same tool and instructions.
