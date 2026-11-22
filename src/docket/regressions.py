@@ -39,6 +39,20 @@ def unstable_cases(runs: Sequence[Sequence[CaseResult]]) -> tuple[str, ...]:
     return tuple(sorted(case_id for case_id, outcomes in seen.items() if len(outcomes) > 1))
 
 
+def noise_problems(noise: NoiseRecord, dataset: str, min_runs: int = 3) -> tuple[str, ...]:
+    """Why a noise record cannot be trusted for a dataset (lesson 5.5 exercise): measured on
+    another one, its ids are other documents; with two runs, a case wrong one time in three
+    looks stable 5 times in 9, and with three runs, 1 time in 3."""
+    found: list[str] = []
+    if noise.dataset != dataset:
+        found.append(f"the noise was measured on another dataset: {noise.dataset}, not {dataset}")
+    if len(noise.runs) < min_runs:
+        found.append(
+            f"the noise was measured with {len(noise.runs)} runs; it takes at least {min_runs}"
+        )
+    return tuple(found)
+
+
 @dataclass(frozen=True, slots=True)
 class Thresholds:
     max_broken: int = 0

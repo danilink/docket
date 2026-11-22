@@ -25,7 +25,7 @@ from docket.evals import run_case
 from docket.golden import GoldenCase, digest, parse_golden
 from docket.llm import LlmToolExtractor, create_client
 from docket.metrics import CaseResult, score
-from docket.regressions import NoiseRecord, gate, unstable_cases
+from docket.regressions import NoiseRecord, gate, noise_problems, unstable_cases
 from docket.runs import (
     RunConfig,
     RunRecord,
@@ -162,6 +162,9 @@ def check_gate(baseline_path: Path, candidate_path: Path) -> None:
     if problems:
         raise SystemExit("cannot compare: " + "; ".join(problems))
     noise = NoiseRecord.model_validate_json(NOISE.read_text(encoding="utf-8"))
+    problems = noise_problems(noise, baseline.config.dataset)
+    if problems:
+        raise SystemExit("cannot decide: " + "; ".join(problems))
     verdict = gate(results_of(baseline, cases), results_of(candidate, cases), set(noise.unstable))
     for stop in verdict.stops:
         print(f"stop: {stop}")
