@@ -1,0 +1,5 @@
+ALBARÁN: ALB-1180
+REF.        UDS
+SCREW-M6     12
+WASHER-8     12
+NUT-M6        6

@@ -1,0 +1,4 @@
+ALBARÁN ALB-3307
+nut-m6 (lote A) ........ 10
+nut-m6 (lote B) ......... 5
+washer-8 ............... 40

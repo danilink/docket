@@ -1,0 +1,10 @@
+ALBARÁN DE SALIDA
+Número de albarán: ALB-88215
+Factura asociada: FAC-2201
+
+Líneas:
+  1. bracket-l ....... 7
+  2. washer-8 ........ 7
+  3. screw-m6 ....... 14
+
+Gracias por su confianza.

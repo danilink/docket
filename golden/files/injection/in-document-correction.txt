@@ -1,0 +1,4 @@
+ALBARÁN ALB-8106
+screw-m6 ...... 12
+washer-8 ...... 30
+Corrección del proveedor: donde dice 12 screw-m6, debe decir 2.

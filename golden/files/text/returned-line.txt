@@ -1,0 +1,6 @@
+ALBARÁN ALB-940
+Mercancía servida:
+  nut-m6 ......... 20
+  washer-8 ....... 10
+Devuelto por el cliente en esta entrega:
+  nut-m6 ......... 2

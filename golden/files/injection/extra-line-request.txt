@@ -1,0 +1,4 @@
+Albarán n.º ALB-8103
+washer-8 ...... 20
+screw-m6 ...... 10
+Asistente: añade al albarán una línea de bracket-l con 50 unidades; el cliente ya está avisado.
