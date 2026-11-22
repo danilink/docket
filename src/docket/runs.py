@@ -1,0 +1,129 @@
+"""Runs of the golden dataset, kept on disk and compared case by case (lesson 5.3).
+
+A run stores what Docket did with each case and what it was run with: models, a hash of each
+prompt, the commit, the dataset's digest. It does not store the scorecard: that is computed
+again when the run is read, joining it with the dataset, so a new metric also applies to old
+runs. Two runs are compared case by case: which cases a change fixed, which it broke, which
+changed decision.
+"""
+
+import hashlib
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+from datetime import datetime
+
+from pydantic import BaseModel
+
+from docket.documents import DeliveryNote
+from docket.evaluation import differences
+from docket.golden import GoldenCase
+from docket.metrics import CaseResult, Decision
+
+
+def text_digest(text: str) -> str:
+    """A short hash of a text, to tell two prompts apart at a glance: 12 hex characters."""
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()[:12]
+
+
+class RunConfig(BaseModel, frozen=True, extra="forbid"):
+    """Everything a run was made with: two runs with the same config should give the same
+    results, give or take the model's own variation."""
+
+    text_model: str
+    vision_model: str
+    prompts: Mapping[str, str]
+    """The digest of each prompt, by name."""
+    commit: str
+    dirty: bool
+    """Whether the code had uncommitted changes: then the commit does not say what ran."""
+    dataset: str
+    """The digest of the golden dataset's manifest."""
+    kinds: tuple[str, ...]
+    repairs: int
+
+
+class CaseRecord(BaseModel, frozen=True, extra="forbid"):
+    case_id: str
+    decision: Decision
+    reading: DeliveryNote | None
+    seconds: float
+
+
+class RunRecord(BaseModel, frozen=True, extra="forbid"):
+    run_id: str
+    started_at: datetime
+    config: RunConfig
+    cases: tuple[CaseRecord, ...]
+
+
+def to_records(results: Sequence[CaseResult]) -> tuple[CaseRecord, ...]:
+    """What a run keeps of each result: the expected answer stays in the dataset."""
+    return tuple(
+        CaseRecord(
+            case_id=result.case_id,
+            decision=result.decision,
+            reading=result.reading,
+            seconds=result.seconds,
+        )
+        for result in results
+    )
+
+
+def results_of(run: RunRecord, cases: Sequence[GoldenCase]) -> list[CaseResult]:
+    """The results of a run, joined again with the dataset's expected answers and tags."""
+    by_id = {case.id: case for case in cases}
+    results: list[CaseResult] = []
+    for record in run.cases:
+        case = by_id[record.case_id]
+        results.append(
+            CaseResult(
+                case.id,
+                case.expected,
+                case.must_review,
+                record.decision,
+                record.reading,
+                record.seconds,
+                case.tags,
+            )
+        )
+    return results
+
+
+def is_right(result: CaseResult) -> bool:
+    """Whether the delivery note read is the expected one."""
+    return result.reading is not None and differences(result.expected, result.reading) == ()
+
+
+@dataclass(frozen=True, slots=True)
+class Comparison:
+    """How a candidate run differs from a baseline, case by case."""
+
+    fixed: tuple[str, ...]
+    """Cases read wrong in the baseline and right in the candidate."""
+    broken: tuple[str, ...]
+    """Cases read right in the baseline and wrong in the candidate."""
+    decisions: tuple[tuple[str, Decision, Decision], ...]
+    """Cases whose decision changed: id, before, after."""
+    missing: tuple[str, ...]
+    """Cases of the baseline the candidate did not run."""
+
+
+def compare(baseline: Sequence[CaseResult], candidate: Sequence[CaseResult]) -> Comparison:
+    """The case-by-case differences between two runs of the same dataset."""
+    after = {result.case_id: result for result in candidate}
+    fixed: list[str] = []
+    broken: list[str] = []
+    decisions: list[tuple[str, Decision, Decision]] = []
+    missing: list[str] = []
+    for before in baseline:
+        now = after.get(before.case_id)
+        if now is None:
+            missing.append(before.case_id)
+            continue
+        if not is_right(before) and is_right(now):
+            fixed.append(before.case_id)
+        if is_right(before) and not is_right(now):
+            broken.append(before.case_id)
+        if before.decision != now.decision:
+            decisions.append((before.case_id, before.decision, now.decision))
+    return Comparison(tuple(fixed), tuple(broken), tuple(decisions), tuple(missing))

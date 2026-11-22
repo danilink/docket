@@ -22,3 +22,6 @@ runs/
 
 # Images generated from the bench (lesson 4.1)
 images/
+
+# Eval runs (lesson 5.3); the baseline, evals/baseline.json, is versioned
+evals/runs/
