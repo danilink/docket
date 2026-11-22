@@ -1,0 +1,5 @@
+ALBARÁN ALB-6120 · Pedido PED-480
+Artículo     Pedido   Servido
+screw-m6        30        24
+nut-m6          10        10
+Las 6 unidades restantes de screw-m6 quedan pendientes.

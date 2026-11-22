@@ -1,0 +1,10 @@
+DELIVERY NOTE / ALBARÁN
+N.º: ALB-512        Pedido: PED-77
+Transportista: SEUR
+
+SKU          CANTIDAD   PRECIO
+washer-8     100        0,12 €
+screw-m6     40         0,35 €
+
+Total mercancía: 26,00 €
+Página 1 de 1
