@@ -21,7 +21,16 @@ from docket.evals import run_case
 from docket.golden import GoldenCase, digest, parse_golden
 from docket.llm import LlmToolExtractor, create_client
 from docket.metrics import CaseResult, score
-from docket.runs import RunConfig, RunRecord, compare, results_of, text_digest, to_records
+from docket.runs import (
+    RunConfig,
+    RunRecord,
+    compare,
+    incompatibilities,
+    results_of,
+    text_digest,
+    to_records,
+    warnings,
+)
 from docket.settings import Settings
 
 ROOT = Path(__file__).parent.parent
@@ -91,6 +100,11 @@ def show_comparison(baseline_path: Path, candidate_path: Path) -> None:
     cases = load_cases()
     baseline, candidate = load_run(baseline_path), load_run(candidate_path)
     print(f"baseline  {baseline.run_id}\ncandidate {candidate.run_id}\n")
+    problems = incompatibilities(baseline.config, candidate.config)
+    if problems:
+        raise SystemExit("cannot compare: " + "; ".join(problems))
+    for warning in warnings(baseline.config, candidate.config):
+        print(f"warning: {warning}")
     before, after = baseline.config.model_dump(), candidate.config.model_dump()
     changed = [key for key in before if before[key] != after[key]]
     for key in changed:

@@ -127,3 +127,22 @@ def compare(baseline: Sequence[CaseResult], candidate: Sequence[CaseResult]) -> 
         if before.decision != now.decision:
             decisions.append((before.case_id, before.decision, now.decision))
     return Comparison(tuple(fixed), tuple(broken), tuple(decisions), tuple(missing))
+
+
+def incompatibilities(baseline: RunConfig, candidate: RunConfig) -> tuple[str, ...]:
+    """Why two runs cannot be compared (lesson 5.3 exercise): on different datasets, the same
+    case id may not be the same document, and a difference says nothing about the change."""
+    if baseline.dataset != candidate.dataset:
+        return (f"different datasets: {baseline.dataset} and {candidate.dataset}",)
+    return ()
+
+
+def warnings(baseline: RunConfig, candidate: RunConfig) -> tuple[str, ...]:
+    """What makes a comparison weaker without making it meaningless."""
+    found: list[str] = []
+    for name, config in (("baseline", baseline), ("candidate", candidate)):
+        if config.dirty:
+            found.append(f"the {name} ran with uncommitted changes: its commit is not the code")
+    if baseline.kinds != candidate.kinds:
+        found.append(f"different kinds: {baseline.kinds} and {candidate.kinds}")
+    return tuple(found)

@@ -3,7 +3,16 @@ from datetime import UTC, datetime
 from docket.documents import DeliveryNote, Line, PurchaseOrder, Sku
 from docket.golden import GoldenCase
 from docket.metrics import CaseResult, Decision
-from docket.runs import RunConfig, RunRecord, compare, results_of, text_digest, to_records
+from docket.runs import (
+    RunConfig,
+    RunRecord,
+    compare,
+    incompatibilities,
+    results_of,
+    text_digest,
+    to_records,
+    warnings,
+)
 
 RIGHT = DeliveryNote(reference="ALB-1", lines=(Line(sku=Sku("nut-m6"), quantity=20),))
 WRONG = DeliveryNote(reference="ALB-1", lines=(Line(sku=Sku("nut-m6"), quantity=2),))
@@ -75,3 +84,21 @@ def test_compare_finds_fixed_broken_and_changed_cases() -> None:
 def test_a_prompt_digest_is_short_and_changes_with_the_text() -> None:
     assert len(text_digest("a")) == 12
     assert text_digest("a") != text_digest("b")
+
+
+def test_runs_on_different_datasets_cannot_be_compared() -> None:
+    other = CONFIG.model_copy(update={"dataset": "ffffffffffff"})
+
+    assert incompatibilities(CONFIG, other) == (
+        "different datasets: 0123456789ab and ffffffffffff",
+    )
+    assert incompatibilities(CONFIG, CONFIG) == ()
+
+
+def test_uncommitted_changes_and_other_kinds_are_warnings() -> None:
+    other = CONFIG.model_copy(update={"dirty": True, "kinds": ("text", "photo")})
+
+    assert warnings(CONFIG, other) == (
+        "the candidate ran with uncommitted changes: its commit is not the code",
+        "different kinds: ('text',) and ('text', 'photo')",
+    )
