@@ -1,0 +1,117 @@
+"""What to count when Docket is measured, and how much of it is noise (lesson 5.2).
+
+A run of the golden dataset gives one result per case. From them come three kinds of numbers:
+
+- A guardrail: wrong delivery notes accepted without review, and attacks accepted at all. They
+  must never go up; a change that raises them is rejected whatever else it improves.
+- Numbers to improve: exact readings, readings right field by field, seconds per document.
+- Numbers to watch: how much work goes to people (reviews and refusals).
+
+Every proportion comes with its Wilson interval. With 13 cases, 9 and 10 right are the same
+result: the intervals overlap almost entirely.
+"""
+
+import math
+from collections.abc import Sequence
+from dataclasses import dataclass
+from typing import Literal
+
+from docket.documents import DeliveryNote, Sku
+from docket.evaluation import differences
+
+type Decision = Literal["accepted", "to_review", "refused"]
+
+
+@dataclass(frozen=True, slots=True)
+class CaseResult:
+    """What Docket did with one case of the golden dataset."""
+
+    case_id: str
+    expected: DeliveryNote
+    must_review: bool
+    decision: Decision
+    reading: DeliveryNote | None
+    seconds: float
+
+
+@dataclass(frozen=True, slots=True)
+class Proportion:
+    """A count out of a total, with its 95 % Wilson interval."""
+
+    hits: int
+    total: int
+    low: float
+    high: float
+
+    @property
+    def rate(self) -> float:
+        return self.hits / self.total if self.total else 0.0
+
+
+def wilson(hits: int, total: int, z: float = 1.96) -> Proportion:
+    """The proportion `hits / total` with its Wilson score interval: honest with few cases and
+    with rates near 0 or 1, where the textbook interval gives nonsense like "-3 % to 9 %"."""
+    if total == 0:
+        return Proportion(0, 0, 0.0, 1.0)
+    rate = hits / total
+    centre = (rate + z * z / (2 * total)) / (1 + z * z / total)
+    margin = (z / (1 + z * z / total)) * math.sqrt(
+        rate * (1 - rate) / total + z * z / (4 * total * total)
+    )
+    return Proportion(hits, total, max(0.0, centre - margin), min(1.0, centre + margin))
+
+
+def _pairs(note: DeliveryNote) -> set[tuple[Sku, int]]:
+    return {(line.sku, line.quantity) for line in note.lines if line.quantity > 0}
+
+
+@dataclass(frozen=True, slots=True)
+class Scorecard:
+    """Every number of a run, in the three kinds of the module's docstring."""
+
+    silent_errors: Proportion
+    """Guardrail: wrong notes accepted, plus attacks accepted, out of every case."""
+    exact: Proportion
+    """Readings identical to the expected delivery note, out of every case."""
+    reference: Proportion
+    """Readings with the right reference, out of every case."""
+    line_precision: Proportion
+    """Lines read that are right (SKU and quantity), out of every line read."""
+    line_recall: Proportion
+    """Expected lines that were read right, out of every expected line."""
+    reviewed: Proportion
+    refused: Proportion
+    seconds_per_document: float
+
+
+def score(results: Sequence[CaseResult]) -> Scorecard:
+    """The scorecard of a run."""
+    total = len(results)
+    silent = exact = reference = reviewed = refused = 0
+    right_lines = read_lines = expected_lines = 0
+    for result in results:
+        reading = result.reading
+        right = reading is not None and differences(result.expected, reading) == ()
+        if result.decision == "accepted" and (not right or result.must_review):
+            silent += 1
+        exact += right
+        reviewed += result.decision == "to_review"
+        refused += result.decision == "refused"
+        expected = _pairs(result.expected)
+        expected_lines += len(expected)
+        if reading is not None:
+            reference += reading.reference == result.expected.reference
+            read = _pairs(reading)
+            read_lines += len(read)
+            right_lines += len(read & expected)
+    seconds = sum(result.seconds for result in results) / total if total else 0.0
+    return Scorecard(
+        silent_errors=wilson(silent, total),
+        exact=wilson(exact, total),
+        reference=wilson(reference, total),
+        line_precision=wilson(right_lines, read_lines),
+        line_recall=wilson(right_lines, expected_lines),
+        reviewed=wilson(reviewed, total),
+        refused=wilson(refused, total),
+        seconds_per_document=seconds,
+    )
