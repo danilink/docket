@@ -126,3 +126,27 @@ class ScriptedRepairer:
             await never()
             raise AssertionError("unreachable: never() only ends by cancellation")
         return answer
+
+
+@dataclass
+class FixedExtractor:
+    """Answers every document with the same reply, whatever it says."""
+
+    reply: str
+    calls: list[str] = field(default_factory=list[str])
+
+    async def __call__(self, text: str) -> str:
+        self.calls.append(text)
+        return self.reply
+
+
+@dataclass
+class ScriptedViewer:
+    """Reads images with the next scripted reply, one per call."""
+
+    replies: Sequence[str | CallFailure]
+    calls: int = 0
+
+    async def read_image(self, image: object) -> str | CallFailure:
+        self.calls += 1
+        return self.replies[self.calls - 1]

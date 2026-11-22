@@ -19,12 +19,18 @@ repairing safe here: a SKU the model invents during a repair is never accepted s
 import asyncio
 from collections.abc import Sequence
 from dataclasses import dataclass
+from typing import Literal, Protocol
 
-from docket.batch import ReadError, Reading
+from docket.batch import ReadError, Reading, read_delivery_note
 from docket.comparison import NotOrdered, Result, Shortage, compare
 from docket.documents import DeliveryNote, PurchaseOrder
 from docket.extraction import Extractor, Repairer, Sleep, extract_and_repair
+from docket.images import Image
+from docket.llm import CallFailure, Rejected, Unavailable
+from docket.pdfs import PdfImages, PdfText, read_pdf
+from docket.preprocess import upscale
 from docket.screening import screen
+from docket.uncertainty import agree
 
 
 @dataclass(frozen=True, slots=True)
@@ -48,9 +54,17 @@ class Refused:
 type Outcome = Accepted | ToReview | Refused
 
 
-def decide(reading: Reading, order: PurchaseOrder, phrases: Sequence[str], repairs: int) -> Outcome:
-    """What Docket does with a reading, given its order, the suspicious phrases of its document
-    and the repairs it took. A pure function: every rule of the decision is here."""
+def decide(
+    reading: Reading,
+    order: PurchaseOrder,
+    phrases: Sequence[str],
+    repairs: int,
+    *,
+    doubtful: bool = False,
+) -> Outcome:
+    """What Docket does with a reading, given its order, the suspicious phrases of its document,
+    the repairs it took and whether two readings of its image disagreed (lesson 4.6). A pure
+    function: every rule of the decision is here."""
     match reading:
         case ReadError(errors=errors):
             return Refused(errors)
@@ -61,6 +75,8 @@ def decide(reading: Reading, order: PurchaseOrder, phrases: Sequence[str], repai
                 reasons.append("suspicious text: " + ", ".join(repr(p) for p in phrases))
             if repairs:
                 reasons.append(f"repaired by the model ({repairs} repairs)")
+            if doubtful:
+                reasons.append("two readings of the image differ")
             reasons.extend(
                 f"not ordered: {result.sku}"
                 for result in comparison
@@ -102,3 +118,71 @@ async def check_delivery_note(
         repairs=repairs,
     )
     return decide(reading, order, phrases, used)
+
+
+type DocumentType = Literal["application/pdf", "image/png", "image/jpeg"]
+
+
+class ImageReader(Protocol):
+    """Something that reads a delivery note from an image: with Ollama, the vision model."""
+
+    async def read_image(self, image: Image) -> str | CallFailure: ...
+
+
+async def _read(viewer: ImageReader, image: Image, timeout: float) -> Reading:
+    """One reading of an image; a failed or late call is a reading error, not an exception."""
+    try:
+        async with asyncio.timeout(timeout):
+            reply = await viewer.read_image(image)
+    except TimeoutError:
+        return ReadError(1, (f"document: no reply in {timeout:g} s",))
+    match reply:
+        case str():
+            return read_delivery_note(1, reply)
+        case Unavailable(reason=reason) | Rejected(reason=reason):
+            return ReadError(1, (f"document: {reason}",))
+
+
+async def read_twice(viewer: ImageReader, image: Image, *, timeout: float) -> tuple[Reading, bool]:
+    """The reading of the upscaled image, which reads small letters better (lesson 4.4), and
+    whether the image as it is gives the same delivery note (lesson 4.5)."""
+    reading = await _read(viewer, upscale(image), timeout)
+    second = await _read(viewer, image, timeout)
+    return reading, agree(reading, second)
+
+
+async def check_document(
+    reader: Extractor,
+    viewer: ImageReader,
+    data: bytes,
+    media_type: DocumentType,
+    order: PurchaseOrder,
+    *,
+    timeout: float,
+    attempts: int = 1,
+    backoff: float = 0.0,
+    repairer: Repairer | None = None,
+    repairs: int = 0,
+) -> Outcome:
+    """The complete extractor for a file: a PDF that carries its text goes the text way, the
+    cheapest and the one with exact letters; a scanned PDF or a photo goes the image way, read
+    twice. Only the first page of a scanned PDF is read."""
+    if media_type == "application/pdf":
+        match read_pdf(data):
+            case PdfText(text=text):
+                return await check_delivery_note(
+                    reader,
+                    text,
+                    order,
+                    timeout=timeout,
+                    attempts=attempts,
+                    backoff=backoff,
+                    repairer=repairer,
+                    repairs=repairs,
+                )
+            case PdfImages(pages=pages):
+                image = pages[0]
+    else:
+        image = Image(data, media_type)
+    reading, agreed = await read_twice(viewer, image, timeout=timeout)
+    return decide(reading, order, (), 0, doubtful=not agreed)
