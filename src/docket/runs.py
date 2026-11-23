@@ -48,6 +48,8 @@ class RunConfig(BaseModel, frozen=True, extra="forbid"):
     second_reading: bool = True
     max_width: int | None = None
     escalate: bool = False
+    max_calls: int | None = None
+    """The budget of model calls per document (lesson 6.6); None, no budget."""
     """How images went to the model (lesson 6.2); the defaults are the options adopted in 4.5."""
 
 

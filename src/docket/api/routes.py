@@ -28,6 +28,7 @@ from docket.api.schemas import (
     to_not_delivered_line,
 )
 from docket.batch import ReadError
+from docket.budget import within_budget
 from docket.comparison import compare, credit_note, describe_credit_note, reconcile
 from docket.documents import DeliveryNote
 from docket.extraction import extract_batch
@@ -145,17 +146,19 @@ async def check_delivery_note_against_order(
     body: CheckRequest,
     settings: SettingsDep,
     extractor: ExtractorDep,
+    viewer: ViewerDep,
     repairer: RepairerDep,
 ) -> CheckResponse:
     """Reads a delivery note from its text, compares it with its order, and decides what to do."""
+    budgeted = within_budget(settings.max_calls, extractor, viewer, repairer)
     outcome = await check_delivery_note(
-        extractor,
+        budgeted.extractor,
         body.document,
         body.order,
         timeout=settings.timeout,
         attempts=settings.attempts,
         backoff=settings.backoff,
-        repairer=repairer,
+        repairer=budgeted.repairer,
         repairs=settings.check_repairs,
     )
     return to_check_response(outcome)
@@ -171,16 +174,17 @@ async def check_document_against_order(
 ) -> CheckResponse:
     """Reads a delivery note from a file (a PDF, or a photo), compares it with its order, and
     decides what to do."""
+    budgeted = within_budget(settings.max_calls, extractor, viewer, repairer)
     outcome = await check_document(
-        extractor,
-        viewer,
+        budgeted.extractor,
+        budgeted.viewer,
         body.content,
         body.media_type,
         body.order,
         timeout=settings.timeout,
         attempts=settings.attempts,
         backoff=settings.backoff,
-        repairer=repairer,
+        repairer=budgeted.repairer,
         repairs=settings.check_repairs,
     )
     return to_check_response(outcome)

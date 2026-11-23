@@ -476,3 +476,15 @@ def test_a_document_over_the_limit_is_refused() -> None:
                 "order": CHECK_ORDER,
             }
         )
+
+
+async def test_check_document_keeps_to_the_budget_of_calls(settings: Settings) -> None:
+    viewer = ScriptedViewer([READING, READING])
+    async with document_client(settings.model_copy(update={"max_calls": 1}), viewer) as client:
+        reply = await client.post(
+            "/delivery-notes/check-document",
+            json={"content": PHOTO, "media_type": "image/png", "order": CHECK_ORDER},
+        )
+
+    assert reply.json()["decision"] == "to_review"
+    assert viewer.calls == 1

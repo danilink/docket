@@ -9,6 +9,7 @@ import time
 from collections.abc import Callable
 from pathlib import Path
 
+from docket.budget import within_budget
 from docket.documents import DeliveryNote
 from docket.extraction import Extractor, Repairer
 from docket.golden import GoldenCase
@@ -61,10 +62,15 @@ async def run_case(
     repairer: Repairer | None = None,
     repairs: int = 1,
     images: ImageOptions = AS_ADOPTED,
+    max_calls: int | None = None,
     clock: Clock = time.perf_counter,
 ) -> CaseResult:
-    """One case of the golden dataset through the complete extractor, timed."""
+    """One case of the golden dataset through the complete extractor, timed; with `max_calls`,
+    within that budget of model calls (lesson 6.6)."""
     path = folder / case.file
+    if max_calls is not None:
+        budgeted = within_budget(max_calls, reader, viewer, repairer)
+        reader, viewer, repairer = budgeted.extractor, budgeted.viewer, budgeted.repairer
     start = clock()
     if case.kind == "text":
         outcome = await check_delivery_note(

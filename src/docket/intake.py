@@ -182,7 +182,8 @@ async def escalate_image(
 ) -> Outcome:
     """The cheap reading first; the expensive one only to confirm a reading that would be
     accepted. Two readings that agree are the same delivery note, so they decide the same: the
-    documents accepted are those that reading twice would accept."""
+    documents accepted are those that reading twice would accept. A confirmation that could not
+    be read (a failed call, a spent budget) leaves the cheap reading, doubtful, for a person."""
 
     first = await _read(viewer, _sized(options, image), timeout)
     cheap = decide(first, order, (), 0)
@@ -191,6 +192,8 @@ async def escalate_image(
     second = await _read(
         viewer, _sized(options, upscale(image) if options.enlarge else image), timeout
     )
+    if isinstance(second, ReadError):
+        return decide(first, order, (), 0, doubtful=True)
     return decide(second, order, (), 0, doubtful=not agree(first, second))
 
 

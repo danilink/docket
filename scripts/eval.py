@@ -110,6 +110,7 @@ async def run(
         second_reading=images.second_reading,
         max_width=images.max_width,
         escalate=images.escalate,
+        max_calls=settings.max_calls,
     )
     started = datetime.now(UTC)
     results: list[CaseResult] = []
@@ -125,6 +126,7 @@ async def run(
             repairer=reader,
             repairs=repairs,
             images=images,
+            max_calls=settings.max_calls,
         )
         result = replace(result, spend=meter.take())
         results.append(result)

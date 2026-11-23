@@ -43,3 +43,13 @@ async def test_a_photo_goes_through_the_image_reader(tmp_path: Path) -> None:
 
     assert result.decision == "accepted"
     assert viewer.calls == 2
+
+
+async def test_a_case_keeps_to_its_budget_of_calls(tmp_path: Path) -> None:
+    case = golden(tmp_path, "photo", "a.png", render_text("ALBARÁN ALB-1", system_font()).data)
+    viewer = ScriptedViewer([NOTE.model_dump_json(), NOTE.model_dump_json()])
+
+    result = await run_case(case, tmp_path, FixedExtractor("{}"), viewer, timeout=1.0, max_calls=1)
+
+    assert result.decision == "to_review"
+    assert viewer.calls == 1
