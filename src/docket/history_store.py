@@ -1,0 +1,122 @@
+"""The purchase history in Docket's Postgres (lesson 8.1).
+
+One table for each kind of record, with the lines of orders and delivery notes in their own
+tables, so that a question about units is a SQL sum. Loading empties the tables and fills them
+again in one transaction: the frozen file is the truth, and loading it twice gives the same.
+"""
+
+import psycopg
+from psycopg.rows import TupleRow
+
+from docket.history import History
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS suppliers (
+    id text PRIMARY KEY,
+    name text NOT NULL
+);
+CREATE TABLE IF NOT EXISTS orders (
+    id text PRIMARY KEY,
+    supplier text NOT NULL REFERENCES suppliers (id),
+    day date NOT NULL
+);
+CREATE TABLE IF NOT EXISTS order_lines (
+    order_id text NOT NULL REFERENCES orders (id),
+    sku text NOT NULL,
+    quantity integer NOT NULL CHECK (quantity > 0),
+    PRIMARY KEY (order_id, sku)
+);
+CREATE TABLE IF NOT EXISTS deliveries (
+    id text PRIMARY KEY,
+    order_id text NOT NULL REFERENCES orders (id),
+    day date NOT NULL
+);
+CREATE TABLE IF NOT EXISTS delivery_lines (
+    delivery_id text NOT NULL REFERENCES deliveries (id),
+    sku text NOT NULL,
+    quantity integer NOT NULL CHECK (quantity > 0),
+    PRIMARY KEY (delivery_id, sku)
+);
+CREATE TABLE IF NOT EXISTS incidents (
+    id text PRIMARY KEY,
+    day date NOT NULL,
+    supplier text NOT NULL REFERENCES suppliers (id),
+    order_id text NOT NULL REFERENCES orders (id),
+    delivery_id text NOT NULL REFERENCES deliveries (id),
+    text text NOT NULL
+);
+"""
+
+
+class HistoryStore:
+    """The purchase history, in one Postgres connection."""
+
+    def __init__(self, connection: psycopg.AsyncConnection[TupleRow]) -> None:
+        self.connection = connection
+
+    async def ensure_schema(self) -> None:
+        await self.connection.execute(SCHEMA)
+
+    async def load(self, history: History) -> None:
+        """Replaces whatever history there was with this one, in one transaction."""
+        async with self.connection.transaction(), self.connection.cursor() as cursor:
+            await cursor.execute(
+                "TRUNCATE incidents, delivery_lines, deliveries, order_lines, orders, suppliers"
+            )
+            await cursor.executemany(
+                "INSERT INTO suppliers (id, name) VALUES (%s, %s)",
+                [(supplier.id, supplier.name) for supplier in history.suppliers],
+            )
+            await cursor.executemany(
+                "INSERT INTO orders (id, supplier, day) VALUES (%s, %s, %s)",
+                [(order.id, order.supplier, order.day) for order in history.orders],
+            )
+            await cursor.executemany(
+                "INSERT INTO order_lines (order_id, sku, quantity) VALUES (%s, %s, %s)",
+                [
+                    (order.id, line.sku, line.quantity)
+                    for order in history.orders
+                    for line in order.lines
+                ],
+            )
+            await cursor.executemany(
+                "INSERT INTO deliveries (id, order_id, day) VALUES (%s, %s, %s)",
+                [(note.id, note.order, note.day) for note in history.deliveries],
+            )
+            await cursor.executemany(
+                "INSERT INTO delivery_lines (delivery_id, sku, quantity) VALUES (%s, %s, %s)",
+                [
+                    (note.id, line.sku, line.quantity)
+                    for note in history.deliveries
+                    for line in note.lines
+                ],
+            )
+            await cursor.executemany(
+                """
+                INSERT INTO incidents (id, day, supplier, order_id, delivery_id, text)
+                VALUES (%s, %s, %s, %s, %s, %s)
+                """,
+                [
+                    (item.id, item.day, item.supplier, item.order, item.delivery, item.text)
+                    for item in history.incidents
+                ],
+            )
+
+    async def counts(self) -> dict[str, int]:
+        """How many suppliers, orders, delivery notes and incidents there are."""
+        cursor = await self.connection.execute(
+            """
+            SELECT (SELECT count(*) FROM suppliers), (SELECT count(*) FROM orders),
+                   (SELECT count(*) FROM deliveries), (SELECT count(*) FROM incidents)
+            """
+        )
+        row = await cursor.fetchone()
+        if row is None:
+            return {}
+        suppliers, orders, deliveries, incidents = row
+        return {
+            "suppliers": int(suppliers),
+            "orders": int(orders),
+            "deliveries": int(deliveries),
+            "incidents": int(incidents),
+        }
