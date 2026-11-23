@@ -25,7 +25,7 @@ from docket.batch import ReadError, Reading, read_delivery_note
 from docket.comparison import NotOrdered, Result, Shortage, compare
 from docket.documents import DeliveryNote, PurchaseOrder
 from docket.extraction import Extractor, Repairer, Sleep, extract_and_repair
-from docket.images import Image
+from docket.images import Image, fit_width
 from docket.llm import CallFailure, Rejected, Unavailable
 from docket.pdfs import PdfImages, PdfText, read_pdf
 from docket.preprocess import upscale
@@ -143,11 +143,36 @@ async def _read(viewer: ImageReader, image: Image, timeout: float) -> Reading:
             return ReadError(1, (f"document: {reason}",))
 
 
-async def read_twice(viewer: ImageReader, image: Image, *, timeout: float) -> tuple[Reading, bool]:
-    """The reading of the upscaled image, which reads small letters better (lesson 4.4), and
-    whether the image as it is gives the same delivery note (lesson 4.5)."""
-    reading = await _read(viewer, upscale(image), timeout)
-    second = await _read(viewer, image, timeout)
+@dataclass(frozen=True, slots=True)
+class ImageOptions:
+    """How an image goes to the model (lesson 6.2). The defaults are what lessons 4.4 and 4.5
+    adopted; each one has its price in the cost profile of lesson 6.1."""
+
+    enlarge: bool = True
+    """Read the image upscaled, which reads small letters better (4.4) for four times the pixels."""
+    second_reading: bool = True
+    """Read it again as it is, to tell a doubtful reading (4.5): twice the calls."""
+    max_width: int | None = None
+    """No image goes wider than this, enlarged or not; None, no limit."""
+
+
+AS_ADOPTED = ImageOptions()
+"""The options of lessons 4.4 and 4.5: enlarged, read twice, no width limit."""
+
+
+async def read_image_as(
+    viewer: ImageReader, image: Image, options: ImageOptions, *, timeout: float
+) -> tuple[Reading, bool]:
+    """The reading of an image as the options say, and whether a second reading agrees with it;
+    without a second reading there is nothing to disagree with."""
+
+    def sized(picture: Image) -> Image:
+        return picture if options.max_width is None else fit_width(picture, options.max_width)
+
+    reading = await _read(viewer, sized(upscale(image) if options.enlarge else image), timeout)
+    if not options.second_reading:
+        return reading, True
+    second = await _read(viewer, sized(image), timeout)
     return reading, agree(reading, second)
 
 
@@ -163,6 +188,7 @@ async def check_document(
     backoff: float = 0.0,
     repairer: Repairer | None = None,
     repairs: int = 0,
+    images: ImageOptions = AS_ADOPTED,
 ) -> Outcome:
     """The complete extractor for a file: a PDF that carries its text goes the text way, the
     cheapest and the one with exact letters; a scanned PDF or a photo goes the image way, read
@@ -184,5 +210,5 @@ async def check_document(
                 image = pages[0]
     else:
         image = Image(data, media_type)
-    reading, agreed = await read_twice(viewer, image, timeout=timeout)
+    reading, agreed = await read_image_as(viewer, image, images, timeout=timeout)
     return decide(reading, order, (), 0, doubtful=not agreed)

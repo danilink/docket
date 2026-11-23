@@ -13,8 +13,10 @@ from docket.documents import DeliveryNote
 from docket.extraction import Extractor, Repairer
 from docket.golden import GoldenCase
 from docket.intake import (
+    AS_ADOPTED,
     Accepted,
     DocumentType,
+    ImageOptions,
     ImageReader,
     Outcome,
     Refused,
@@ -58,6 +60,7 @@ async def run_case(
     timeout: float,
     repairer: Repairer | None = None,
     repairs: int = 1,
+    images: ImageOptions = AS_ADOPTED,
     clock: Clock = time.perf_counter,
 ) -> CaseResult:
     """One case of the golden dataset through the complete extractor, timed."""
@@ -82,5 +85,6 @@ async def run_case(
             timeout=timeout,
             repairer=repairer,
             repairs=repairs,
+            images=images,
         )
     return to_result(case, outcome, clock() - start)

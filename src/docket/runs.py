@@ -44,6 +44,10 @@ class RunConfig(BaseModel, frozen=True, extra="forbid"):
     repairs: int
     subset: Literal["all", "quick"] = "all"
     """Which cases of those kinds ran: all, or the quick subset of a git hook (lesson 5.6)."""
+    enlarge: bool = True
+    second_reading: bool = True
+    max_width: int | None = None
+    """How images went to the model (lesson 6.2); the defaults are the options adopted in 4.5."""
 
 
 class CaseRecord(BaseModel, frozen=True, extra="forbid"):

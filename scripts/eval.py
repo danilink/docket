@@ -29,6 +29,7 @@ import docket.llm as llm
 from docket.cost import PRICES, cost
 from docket.evals import run_case
 from docket.golden import GoldenCase, digest, parse_golden
+from docket.intake import AS_ADOPTED, ImageOptions
 from docket.llm import LlmToolExtractor, create_client
 from docket.metering import Meter
 from docket.metrics import CaseResult, score, spend_by_decision, spend_of
@@ -74,7 +75,13 @@ def load_run(path: Path) -> RunRecord:
     return RunRecord.model_validate_json(path.read_text(encoding="utf-8"))
 
 
-async def run(kinds: list[str], repairs: int, name: str, quick: bool = False) -> Path:
+async def run(
+    kinds: list[str],
+    repairs: int,
+    name: str,
+    quick: bool = False,
+    images: ImageOptions = AS_ADOPTED,
+) -> Path:
     settings = Settings()
     meter = Meter()
     client = create_client(
@@ -99,6 +106,9 @@ async def run(kinds: list[str], repairs: int, name: str, quick: bool = False) ->
         kinds=tuple(kinds),
         repairs=repairs,
         subset="quick" if quick else "all",
+        enlarge=images.enlarge,
+        second_reading=images.second_reading,
+        max_width=images.max_width,
     )
     started = datetime.now(UTC)
     results: list[CaseResult] = []
@@ -106,7 +116,14 @@ async def run(kinds: list[str], repairs: int, name: str, quick: bool = False) ->
     for case in quick_subset(cases) if quick else cases:
         meter.take()
         result = await run_case(
-            case, GOLDEN, reader, viewer, timeout=300, repairer=reader, repairs=repairs
+            case,
+            GOLDEN,
+            reader,
+            viewer,
+            timeout=300,
+            repairer=reader,
+            repairs=repairs,
+            images=images,
         )
         result = replace(result, spend=meter.take())
         results.append(result)
@@ -189,7 +206,9 @@ def check_gate(baseline_path: Path, candidate_path: Path) -> None:
     if problems:
         raise SystemExit("cannot decide: " + "; ".join(problems))
     before = results_of(baseline, cases)
-    if candidate.config.subset == "quick":
+    if candidate.config.subset == "quick" or set(candidate.config.kinds) < set(
+        baseline.config.kinds
+    ):
         before = restrict(before, {record.case_id for record in candidate.cases})
     verdict = gate(before, results_of(candidate, cases), set(noise.unstable))
     for stop in verdict.stops:
@@ -263,8 +282,12 @@ def main() -> None:
     run_parser.add_argument("--repairs", type=int, default=1)
     run_parser.add_argument("--name", default="run", help="a word to recognise the run")
     run_parser.add_argument("--quick", action="store_true", help="only the quick subset")
+    run_parser.add_argument("--no-enlarge", action="store_true", help="images as they are")
+    run_parser.add_argument("--single-reading", action="store_true", help="read images once")
+    run_parser.add_argument("--max-width", type=int, help="no image wider than this")
     baseline_parser = commands.add_parser("baseline", help="make a run the baseline")
     baseline_parser.add_argument("run", type=Path)
+    baseline_parser.add_argument("target", type=Path, nargs="?", default=BASELINE)
     compare_parser = commands.add_parser("compare", help="compare two runs case by case")
     compare_parser.add_argument("baseline", type=Path)
     compare_parser.add_argument("candidate", type=Path)
@@ -280,10 +303,15 @@ def main() -> None:
 
     match args.command:
         case "run":
-            asyncio.run(run(args.kinds.split(","), args.repairs, args.name, args.quick))
+            images = ImageOptions(
+                enlarge=not args.no_enlarge,
+                second_reading=not args.single_reading,
+                max_width=args.max_width,
+            )
+            asyncio.run(run(args.kinds.split(","), args.repairs, args.name, args.quick, images))
         case "baseline":
-            shutil.copyfile(args.run, BASELINE)
-            print(f"{BASELINE.relative_to(ROOT)} is now {load_run(BASELINE).run_id}")
+            shutil.copyfile(args.run, args.target)
+            print(f"{args.target} is now {load_run(args.target).run_id}")
         case "compare":
             show_comparison(args.baseline, args.candidate)
         case "noise":

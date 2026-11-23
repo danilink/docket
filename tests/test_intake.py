@@ -2,10 +2,12 @@ from docket.batch import ReadError
 from docket.bench_pdfs import scanned_pdf, text_pdf
 from docket.comparison import Match, NotOrdered, Shortage
 from docket.documents import DeliveryNote, Line, PurchaseOrder, Sku
-from docket.images import render_text, system_font
+from docket.images import Image, render_text, size_of, system_font
 from docket.intake import (
+    AS_ADOPTED,
     Accepted,
     DocumentType,
+    ImageOptions,
     Refused,
     ToReview,
     check_delivery_note,
@@ -122,9 +124,14 @@ def png() -> bytes:
     return render_text("ALBARÁN ALB-9", system_font()).data
 
 
-async def check(viewer: ScriptedViewer, data: bytes, media_type: DocumentType) -> object:
+async def check(
+    viewer: ScriptedViewer,
+    data: bytes,
+    media_type: DocumentType,
+    options: ImageOptions = AS_ADOPTED,
+) -> object:
     return await check_document(
-        FixedExtractor(NOTE_JSON), viewer, data, media_type, ORDER, timeout=1.0
+        FixedExtractor(NOTE_JSON), viewer, data, media_type, ORDER, timeout=1.0, images=options
     )
 
 
@@ -182,3 +189,39 @@ def test_doubt_is_a_reason_for_review() -> None:
 
     assert isinstance(outcome, ToReview)
     assert outcome.reasons == ("two readings of the image differ",)
+
+
+async def test_by_default_the_first_reading_is_of_the_image_enlarged() -> None:
+    viewer = ScriptedViewer([NOTE_JSON, NOTE_JSON])
+    image = Image(png(), "image/png")
+
+    await check(viewer, image.data, "image/png")
+
+    (width, _), (enlarged, _) = size_of(image), size_of(viewer.images[0])
+    assert enlarged == 2 * width
+
+
+async def test_a_single_reading_cannot_tell_a_doubtful_photo() -> None:
+    viewer = ScriptedViewer([NOTE_JSON])
+
+    outcome = await check(viewer, png(), "image/png", ImageOptions(second_reading=False))
+
+    assert isinstance(outcome, Accepted)
+    assert viewer.calls == 1
+
+
+async def test_without_enlarging_the_image_goes_as_it_is() -> None:
+    viewer = ScriptedViewer([NOTE_JSON, NOTE_JSON])
+    image = Image(png(), "image/png")
+
+    await check(viewer, image.data, "image/png", ImageOptions(enlarge=False))
+
+    assert [size_of(seen) for seen in viewer.images] == [size_of(image), size_of(image)]
+
+
+async def test_no_image_goes_wider_than_the_maximum_even_enlarged() -> None:
+    viewer = ScriptedViewer([NOTE_JSON, NOTE_JSON])
+
+    await check(viewer, png(), "image/png", ImageOptions(max_width=200))
+
+    assert [size_of(seen)[0] for seen in viewer.images] == [200, 200]
