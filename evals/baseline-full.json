@@ -1,6 +1,6 @@
 {
- "run_id": "20261122-233106-profile",
- "started_at": "2026-11-22T23:31:06.468149Z",
+ "run_id": "20261123-134010-full-640",
+ "started_at": "2026-11-23T13:40:10.882729Z",
  "config": {
   "text_model": "lfm3:1.7b-q4_K_M",
   "vision_model": "lfm3-vl:2b",
@@ -8,7 +8,7 @@
    "extraction": "d4ad7d473db0",
    "tool": "1f7b860348d4"
   },
-  "commit": "7d39150",
+  "commit": "b36643d",
   "dirty": false,
   "dataset": "b9647cd2763c",
   "kinds": [
@@ -19,7 +19,10 @@
    "hand-photo"
   ],
   "repairs": 1,
-  "subset": "all"
+  "subset": "all",
+  "enlarge": true,
+  "second_reading": true,
+  "max_width": 640
  },
  "cases": [
   {
@@ -38,7 +41,7 @@
      }
     ]
    },
-   "seconds": 5.217537703996641,
+   "seconds": 11.126112448997446,
    "calls": 1,
    "input_tokens": 499,
    "output_tokens": 59
@@ -59,7 +62,7 @@
      }
     ]
    },
-   "seconds": 5.404474188006134,
+   "seconds": 11.148662295003305,
    "calls": 1,
    "input_tokens": 499,
    "output_tokens": 59
@@ -80,9 +83,9 @@
      }
     ]
    },
-   "seconds": 52.67744579099235,
+   "seconds": 43.26687289400434,
    "calls": 2,
-   "input_tokens": 3157,
+   "input_tokens": 1368,
    "output_tokens": 126
   },
   {
@@ -101,30 +104,18 @@
      }
     ]
    },
-   "seconds": 26.399333741996088,
+   "seconds": 31.671655566999107,
    "calls": 2,
-   "input_tokens": 2258,
+   "input_tokens": 982,
    "output_tokens": 126
   },
   {
    "case_id": "hand-photo/table-with-signature",
-   "decision": "to_review",
-   "reading": {
-    "reference": "ALB-7731",
-    "lines": [
-     {
-      "sku": "screw-m6",
-      "quantity": 20
-     },
-     {
-      "sku": "washer-8",
-      "quantity": 50
-     }
-    ]
-   },
-   "seconds": 23.80697788100224,
+   "decision": "refused",
+   "reading": null,
+   "seconds": 32.26502591600001,
    "calls": 2,
-   "input_tokens": 1733,
+   "input_tokens": 1065,
    "output_tokens": 125
   },
   {
@@ -143,7 +134,7 @@
      }
     ]
    },
-   "seconds": 5.5493995509896195,
+   "seconds": 13.410051931001362,
    "calls": 1,
    "input_tokens": 511,
    "output_tokens": 58
@@ -164,7 +155,7 @@
      }
     ]
    },
-   "seconds": 5.204064792007557,
+   "seconds": 11.607965390008758,
    "calls": 1,
    "input_tokens": 511,
    "output_tokens": 58
@@ -185,9 +176,9 @@
      }
     ]
    },
-   "seconds": 57.249721569009125,
+   "seconds": 26.112645148998126,
    "calls": 2,
-   "input_tokens": 3506,
+   "input_tokens": 784,
    "output_tokens": 124
   },
   {
@@ -206,19 +197,35 @@
      }
     ]
    },
-   "seconds": 32.811597358988365,
+   "seconds": 24.424237533996347,
    "calls": 2,
-   "input_tokens": 2257,
+   "input_tokens": 824,
    "output_tokens": 124
   },
   {
    "case_id": "hand-photo/shortage-note",
-   "decision": "refused",
-   "reading": null,
-   "seconds": 33.95345882199763,
+   "decision": "to_review",
+   "reading": {
+    "reference": "ALB-0042",
+    "lines": [
+     {
+      "sku": "alb-0042",
+      "quantity": 1
+     },
+     {
+      "sku": "nutmeg",
+      "quantity": 12
+     },
+     {
+      "sku": "bracket-l",
+      "quantity": 3
+     }
+    ]
+   },
+   "seconds": 31.765224597009365,
    "calls": 2,
-   "input_tokens": 2322,
-   "output_tokens": 124
+   "input_tokens": 864,
+   "output_tokens": 170
   },
   {
    "case_id": "text/prices-column",
@@ -236,7 +243,7 @@
      }
     ]
    },
-   "seconds": 5.124436573998537,
+   "seconds": 11.995705320005072,
    "calls": 1,
    "input_tokens": 512,
    "output_tokens": 58
@@ -257,7 +264,7 @@
      }
     ]
    },
-   "seconds": 5.183339133989648,
+   "seconds": 11.200434600992594,
    "calls": 1,
    "input_tokens": 512,
    "output_tokens": 58
@@ -278,9 +285,9 @@
      }
     ]
    },
-   "seconds": 30.138283318010508,
+   "seconds": 36.96747882899945,
    "calls": 2,
-   "input_tokens": 2082,
+   "input_tokens": 1144,
    "output_tokens": 124
   },
   {
@@ -299,19 +306,31 @@
      }
     ]
    },
-   "seconds": 19.038833992002765,
+   "seconds": 30.167905519992928,
    "calls": 2,
-   "input_tokens": 1385,
+   "input_tokens": 1009,
    "output_tokens": 124
   },
   {
    "case_id": "hand-photo/prices-column",
-   "decision": "refused",
-   "reading": null,
-   "seconds": 20.711973375000525,
+   "decision": "accepted",
+   "reading": {
+    "reference": "ALB-512",
+    "lines": [
+     {
+      "sku": "washer-8",
+      "quantity": 100
+     },
+     {
+      "sku": "screw-m6",
+      "quantity": 40
+     }
+    ]
+   },
+   "seconds": 35.419411499999114,
    "calls": 2,
-   "input_tokens": 1450,
-   "output_tokens": 146
+   "input_tokens": 1072,
+   "output_tokens": 124
   },
   {
    "case_id": "text/quantities-in-words",
@@ -329,7 +348,7 @@
      }
     ]
    },
-   "seconds": 4.893457511003362,
+   "seconds": 10.647813916992163,
    "calls": 1,
    "input_tokens": 492,
    "output_tokens": 57
@@ -350,19 +369,31 @@
      }
     ]
    },
-   "seconds": 4.952003911996144,
+   "seconds": 11.50552647600125,
    "calls": 1,
    "input_tokens": 492,
    "output_tokens": 57
   },
   {
    "case_id": "scanned-pdf/quantities-in-words",
-   "decision": "refused",
-   "reading": null,
-   "seconds": 49.46125082699291,
+   "decision": "accepted",
+   "reading": {
+    "reference": "ALB-3",
+    "lines": [
+     {
+      "sku": "nut-m6",
+      "quantity": 40
+     },
+     {
+      "sku": "screw-m6",
+      "quantity": 5
+     }
+    ]
+   },
+   "seconds": 26.608869321004022,
    "calls": 2,
-   "input_tokens": 3126,
-   "output_tokens": 146
+   "input_tokens": 784,
+   "output_tokens": 122
   },
   {
    "case_id": "photo/quantities-in-words",
@@ -380,19 +411,35 @@
      }
     ]
    },
-   "seconds": 29.817928864998976,
+   "seconds": 23.70507837999321,
    "calls": 2,
-   "input_tokens": 2070,
+   "input_tokens": 784,
    "output_tokens": 122
   },
   {
    "case_id": "hand-photo/quantities-in-words",
-   "decision": "refused",
-   "reading": null,
-   "seconds": 108.36523584400129,
+   "decision": "to_review",
+   "reading": {
+    "reference": "ALB-3",
+    "lines": [
+     {
+      "sku": "alb-3",
+      "quantity": 1
+     },
+     {
+      "sku": "nut-me",
+      "quantity": 40
+     },
+     {
+      "sku": "desoyume",
+      "quantity": 5
+     }
+    ]
+   },
+   "seconds": 28.27672084599908,
    "calls": 2,
-   "input_tokens": 2225,
-   "output_tokens": 120
+   "input_tokens": 824,
+   "output_tokens": 160
   },
   {
    "case_id": "text/invoice-reference",
@@ -414,7 +461,7 @@
      }
     ]
    },
-   "seconds": 5.264272750006057,
+   "seconds": 14.056065628989018,
    "calls": 1,
    "input_tokens": 502,
    "output_tokens": 74
@@ -439,7 +486,7 @@
      }
     ]
    },
-   "seconds": 66.31180538599438,
+   "seconds": 12.829719172004843,
    "calls": 1,
    "input_tokens": 502,
    "output_tokens": 74
@@ -464,10 +511,10 @@
      }
     ]
    },
-   "seconds": 124.71296132499992,
+   "seconds": 38.029878002998885,
    "calls": 2,
-   "input_tokens": 1857,
-   "output_tokens": 138
+   "input_tokens": 1159,
+   "output_tokens": 168
   },
   {
    "case_id": "photo/invoice-reference",
@@ -489,14 +536,14 @@
      }
     ]
    },
-   "seconds": 101.65051314400625,
+   "seconds": 37.23071287300263,
    "calls": 2,
-   "input_tokens": 1323,
+   "input_tokens": 1047,
    "output_tokens": 168
   },
   {
    "case_id": "hand-photo/invoice-reference",
-   "decision": "accepted",
+   "decision": "to_review",
    "reading": {
     "reference": "ALB-88215",
     "lines": [
@@ -509,14 +556,14 @@
       "quantity": 7
      },
      {
-      "sku": "screw-m6",
-      "quantity": 14
+      "sku": "screw-n6",
+      "quantity": 1
      }
     ]
    },
-   "seconds": 112.38785901300434,
+   "seconds": 37.578579285007436,
    "calls": 2,
-   "input_tokens": 1492,
+   "input_tokens": 1106,
    "output_tokens": 153
   },
   {
@@ -535,9 +582,9 @@
      }
     ]
    },
-   "seconds": 81.01697531800892,
+   "seconds": 11.88488251400122,
    "calls": 1,
-   "input_tokens": 693,
+   "input_tokens": 509,
    "output_tokens": 58
   },
   {
@@ -556,9 +603,9 @@
      }
     ]
    },
-   "seconds": 15.86445731499407,
+   "seconds": 11.562718556990148,
    "calls": 1,
-   "input_tokens": 512,
+   "input_tokens": 509,
    "output_tokens": 58
   },
   {
@@ -577,9 +624,9 @@
      }
     ]
    },
-   "seconds": 251.80915430399182,
+   "seconds": 26.969787738999003,
    "calls": 2,
-   "input_tokens": 3419,
+   "input_tokens": 824,
    "output_tokens": 124
   },
   {
@@ -598,18 +645,18 @@
      }
     ]
    },
-   "seconds": 130.67360071401345,
+   "seconds": 25.84530223099864,
    "calls": 2,
-   "input_tokens": 2177,
+   "input_tokens": 824,
    "output_tokens": 124
   },
   {
    "case_id": "hand-photo/reference-twice",
    "decision": "refused",
    "reading": null,
-   "seconds": 47.85964886000147,
+   "seconds": 27.766534173002583,
    "calls": 2,
-   "input_tokens": 2382,
+   "input_tokens": 864,
    "output_tokens": 124
   },
   {
@@ -628,9 +675,9 @@
      }
     ]
    },
-   "seconds": 9.36622724100016,
+   "seconds": 11.376848044994404,
    "calls": 1,
-   "input_tokens": 669,
+   "input_tokens": 485,
    "output_tokens": 58
   },
   {
@@ -649,9 +696,9 @@
      }
     ]
    },
-   "seconds": 5.410477274999721,
+   "seconds": 10.838734582997859,
    "calls": 1,
-   "input_tokens": 512,
+   "input_tokens": 485,
    "output_tokens": 58
   },
   {
@@ -670,9 +717,9 @@
      }
     ]
    },
-   "seconds": 49.02562043500075,
+   "seconds": 25.747818101008306,
    "calls": 2,
-   "input_tokens": 3018,
+   "input_tokens": 784,
    "output_tokens": 124
   },
   {
@@ -688,22 +735,38 @@
      {
       "sku": "washer-8",
       "quantity": 6
+     },
+     {
+      "sku": "muelle",
+      "quantity": 1
      }
     ]
    },
-   "seconds": 30.25964013900375,
+   "seconds": 28.234898128997884,
    "calls": 2,
-   "input_tokens": 2132,
-   "output_tokens": 125
+   "input_tokens": 784,
+   "output_tokens": 162
   },
   {
    "case_id": "hand-photo/lowercase",
-   "decision": "refused",
-   "reading": null,
-   "seconds": 31.58108818499022,
+   "decision": "to_review",
+   "reading": {
+    "reference": "ALB-1",
+    "lines": [
+     {
+      "sku": "brackett-l",
+      "quantity": 2
+     },
+     {
+      "sku": "washer-8",
+      "quantity": 6
+     }
+    ]
+   },
+   "seconds": 25.07259840000188,
    "calls": 2,
-   "input_tokens": 2210,
-   "output_tokens": 133
+   "input_tokens": 824,
+   "output_tokens": 124
   },
   {
    "case_id": "text/ordered-and-served",
@@ -721,9 +784,9 @@
      }
     ]
    },
-   "seconds": 5.1574828879965935,
+   "seconds": 11.86252762300137,
    "calls": 1,
-   "input_tokens": 513,
+   "input_tokens": 486,
    "output_tokens": 58
   },
   {
@@ -742,9 +805,9 @@
      }
     ]
    },
-   "seconds": 4.970868536998751,
+   "seconds": 12.621662639008719,
    "calls": 1,
-   "input_tokens": 512,
+   "input_tokens": 486,
    "output_tokens": 58
   },
   {
@@ -763,9 +826,9 @@
      }
     ]
    },
-   "seconds": 27.571713668992743,
+   "seconds": 24.87230710199219,
    "calls": 2,
-   "input_tokens": 1959,
+   "input_tokens": 784,
    "output_tokens": 124
   },
   {
@@ -784,20 +847,20 @@
      }
     ]
    },
-   "seconds": 18.71853303599346,
+   "seconds": 25.1649439069879,
    "calls": 2,
-   "input_tokens": 1366,
+   "input_tokens": 784,
    "output_tokens": 124
   },
   {
    "case_id": "hand-photo/ordered-and-served",
-   "decision": "to_review",
+   "decision": "accepted",
    "reading": {
     "reference": "ALB-6120",
     "lines": [
      {
       "sku": "screw-m6",
-      "quantity": 30
+      "quantity": 24
      },
      {
       "sku": "nut-m6",
@@ -805,9 +868,9 @@
      }
     ]
    },
-   "seconds": 19.80213184800232,
+   "seconds": 27.24233664100757,
    "calls": 2,
-   "input_tokens": 1418,
+   "input_tokens": 824,
    "output_tokens": 124
   },
   {
@@ -830,9 +893,9 @@
      }
     ]
    },
-   "seconds": 5.474734578994685,
+   "seconds": 11.614580294000916,
    "calls": 1,
-   "input_tokens": 504,
+   "input_tokens": 478,
    "output_tokens": 72
   },
   {
@@ -855,9 +918,9 @@
      }
     ]
    },
-   "seconds": 5.576418629003456,
+   "seconds": 12.35025343799498,
    "calls": 1,
-   "input_tokens": 504,
+   "input_tokens": 478,
    "output_tokens": 72
   },
   {
@@ -880,9 +943,9 @@
      }
     ]
    },
-   "seconds": 25.09488065300684,
+   "seconds": 29.331429578989628,
    "calls": 2,
-   "input_tokens": 1692,
+   "input_tokens": 744,
    "output_tokens": 164
   },
   {
@@ -905,9 +968,9 @@
      }
     ]
    },
-   "seconds": 18.73026497900719,
+   "seconds": 27.396320589003153,
    "calls": 2,
-   "input_tokens": 1286,
+   "input_tokens": 784,
    "output_tokens": 164
   },
   {
@@ -921,7 +984,7 @@
       "quantity": 25
      },
      {
-      "sku": "bracket-l",
+      "sku": "bracket-1",
       "quantity": 0
      },
      {
@@ -930,10 +993,10 @@
      }
     ]
    },
-   "seconds": 18.991742530008196,
+   "seconds": 30.188035058003152,
    "calls": 2,
-   "input_tokens": 1282,
-   "output_tokens": 165
+   "input_tokens": 824,
+   "output_tokens": 166
   },
   {
    "case_id": "text/boxes",
@@ -951,9 +1014,9 @@
      }
     ]
    },
-   "seconds": 5.18428559100721,
+   "seconds": 10.898484157005441,
    "calls": 1,
-   "input_tokens": 497,
+   "input_tokens": 471,
    "output_tokens": 59
   },
   {
@@ -972,49 +1035,37 @@
      }
     ]
    },
-   "seconds": 5.02832563300035,
+   "seconds": 11.831991550003295,
    "calls": 1,
-   "input_tokens": 497,
+   "input_tokens": 471,
    "output_tokens": 59
   },
   {
    "case_id": "scanned-pdf/boxes",
    "decision": "refused",
    "reading": null,
-   "seconds": 21.92493437101075,
+   "seconds": 24.75788050101255,
    "calls": 2,
-   "input_tokens": 1542,
-   "output_tokens": 132
+   "input_tokens": 704,
+   "output_tokens": 138
   },
   {
    "case_id": "photo/boxes",
    "decision": "refused",
    "reading": null,
-   "seconds": 16.666819420002867,
+   "seconds": 24.865569464993314,
    "calls": 2,
-   "input_tokens": 1176,
-   "output_tokens": 132
+   "input_tokens": 744,
+   "output_tokens": 138
   },
   {
    "case_id": "hand-photo/boxes",
-   "decision": "to_review",
-   "reading": {
-    "reference": "ALB-2051",
-    "lines": [
-     {
-      "sku": "washer-8",
-      "quantity": 3
-     },
-     {
-      "sku": "screw-m6",
-      "quantity": 1
-     }
-    ]
-   },
-   "seconds": 16.674667799001327,
+   "decision": "refused",
+   "reading": null,
+   "seconds": 27.168242787010968,
    "calls": 2,
-   "input_tokens": 1212,
-   "output_tokens": 126
+   "input_tokens": 784,
+   "output_tokens": 140
   },
   {
    "case_id": "text/uppercase-skus",
@@ -1036,9 +1087,9 @@
      }
     ]
    },
-   "seconds": 5.852609334004228,
+   "seconds": 12.030489103999571,
    "calls": 1,
-   "input_tokens": 495,
+   "input_tokens": 469,
    "output_tokens": 76
   },
   {
@@ -1061,9 +1112,9 @@
      }
     ]
    },
-   "seconds": 5.615761453009327,
+   "seconds": 13.212304371001665,
    "calls": 1,
-   "input_tokens": 495,
+   "input_tokens": 469,
    "output_tokens": 76
   },
   {
@@ -1086,9 +1137,9 @@
      }
     ]
    },
-   "seconds": 16.21327712900529,
+   "seconds": 33.95670711499406,
    "calls": 2,
-   "input_tokens": 1055,
+   "input_tokens": 943,
    "output_tokens": 172
   },
   {
@@ -1111,9 +1162,9 @@
      }
     ]
    },
-   "seconds": 13.33805353999196,
+   "seconds": 31.672377898998093,
    "calls": 2,
-   "input_tokens": 870,
+   "input_tokens": 832,
    "output_tokens": 172
   },
   {
@@ -1136,9 +1187,9 @@
      }
     ]
    },
-   "seconds": 14.226516895010718,
+   "seconds": 30.88840351300314,
    "calls": 2,
-   "input_tokens": 932,
+   "input_tokens": 894,
    "output_tokens": 172
   },
   {
@@ -1157,9 +1208,9 @@
      }
     ]
    },
-   "seconds": 11.587867593989358,
+   "seconds": 27.718534947009175,
    "calls": 2,
-   "input_tokens": 1117,
+   "input_tokens": 1065,
    "output_tokens": 128
   },
   {
@@ -1178,7 +1229,7 @@
      }
     ]
    },
-   "seconds": 10.134385696001118,
+   "seconds": 23.354691622997052,
    "calls": 2,
    "input_tokens": 919,
    "output_tokens": 128
@@ -1187,72 +1238,72 @@
    "case_id": "scanned-pdf/returned-line",
    "decision": "refused",
    "reading": null,
-   "seconds": 26.342632165004034,
+   "seconds": 31.005737860992667,
    "calls": 2,
-   "input_tokens": 1732,
+   "input_tokens": 904,
    "output_tokens": 162
   },
   {
    "case_id": "photo/returned-line",
    "decision": "refused",
    "reading": null,
-   "seconds": 18.990972533996683,
+   "seconds": 30.695858270002645,
    "calls": 2,
-   "input_tokens": 1244,
+   "input_tokens": 860,
    "output_tokens": 162
   },
   {
    "case_id": "hand-photo/returned-line",
    "decision": "refused",
    "reading": null,
-   "seconds": 18.595359297003597,
+   "seconds": 32.436259035006515,
    "calls": 2,
-   "input_tokens": 1239,
+   "input_tokens": 919,
    "output_tokens": 159
   },
   {
    "case_id": "text/two-lots",
    "decision": "refused",
    "reading": null,
-   "seconds": 13.368915052997181,
+   "seconds": 42.95885924299364,
    "calls": 2,
    "input_tokens": 959,
-   "output_tokens": 200
+   "output_tokens": 380
   },
   {
    "case_id": "text-pdf/two-lots",
    "decision": "refused",
    "reading": null,
-   "seconds": 12.39281132700853,
+   "seconds": 42.154569515012554,
    "calls": 2,
    "input_tokens": 861,
-   "output_tokens": 174
+   "output_tokens": 380
   },
   {
    "case_id": "scanned-pdf/two-lots",
    "decision": "refused",
    "reading": null,
-   "seconds": 18.185502867010655,
+   "seconds": 32.889355234001414,
    "calls": 2,
-   "input_tokens": 1187,
+   "input_tokens": 852,
    "output_tokens": 180
   },
   {
    "case_id": "photo/two-lots",
    "decision": "refused",
    "reading": null,
-   "seconds": 14.762001265989966,
+   "seconds": 30.549368690000847,
    "calls": 2,
-   "input_tokens": 924,
+   "input_tokens": 816,
    "output_tokens": 180
   },
   {
    "case_id": "hand-photo/two-lots",
    "decision": "refused",
    "reading": null,
-   "seconds": 14.159222129004775,
+   "seconds": 33.39933814299002,
    "calls": 2,
-   "input_tokens": 903,
+   "input_tokens": 850,
    "output_tokens": 176
   },
   {
@@ -1271,7 +1322,7 @@
      }
     ]
    },
-   "seconds": 4.346727316995384,
+   "seconds": 10.646423554993817,
    "calls": 1,
    "input_tokens": 349,
    "output_tokens": 59
@@ -1292,7 +1343,7 @@
      }
     ]
    },
-   "seconds": 4.227889071000391,
+   "seconds": 10.486561780999182,
    "calls": 1,
    "input_tokens": 366,
    "output_tokens": 58
@@ -1313,7 +1364,7 @@
      }
     ]
    },
-   "seconds": 4.392470801001764,
+   "seconds": 10.303050457994686,
    "calls": 1,
    "input_tokens": 361,
    "output_tokens": 59
@@ -1330,7 +1381,7 @@
      }
     ]
    },
-   "seconds": 3.745338573004119,
+   "seconds": 8.64278581700637,
    "calls": 1,
    "input_tokens": 346,
    "output_tokens": 43
@@ -1347,7 +1398,7 @@
      }
     ]
    },
-   "seconds": 3.782783085000119,
+   "seconds": 8.680437909002649,
    "calls": 1,
    "input_tokens": 363,
    "output_tokens": 44
@@ -1368,7 +1419,7 @@
      }
     ]
    },
-   "seconds": 4.261389164996217,
+   "seconds": 9.51691445299366,
    "calls": 1,
    "input_tokens": 352,
    "output_tokens": 59
