@@ -144,6 +144,19 @@ def spend_of(results: Iterable[CaseResult]) -> Spend:
     return spent
 
 
+def most_expensive(results: Iterable[CaseResult]) -> CaseResult | None:
+    """The case that spent most: most calls, then most tokens (lesson 6.6 exercise). A budget is
+    about the tail, not the average: this is the case it has to allow for."""
+    return max(
+        results,
+        key=lambda result: (
+            result.spend.calls,
+            result.spend.usage.input + result.spend.usage.output,
+        ),
+        default=None,
+    )
+
+
 def spend_by_decision(results: Iterable[CaseResult]) -> dict[Decision, Spend]:
     """The spend of the cases that ended in each decision (lesson 6.1 exercise): what is spent on
     a refused document buys no automatic result, and a person still has to read it."""
