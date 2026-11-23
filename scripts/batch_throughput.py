@@ -1,6 +1,7 @@
 """The 19 text cases through `extract_batch`, as the API reads a batch (lesson 6.5).
 
 Usage: uv run python scripts/batch_throughput.py --concurrency 20 --timeout 10 --attempts 3
+       uv run python scripts/batch_throughput.py --sweep 1,2,4 --timeout 10 --attempts 3
 
 It prints the seconds, the notes per hour, the calls the model got and how many notes could not
 be read. Against a server that answers one request at a time, the concurrency only moves the
@@ -18,13 +19,32 @@ from docket.golden import parse_golden
 from docket.llm import LlmToolExtractor, create_client
 from docket.metering import Meter
 from docket.settings import Settings
+from docket.throughput import Measurement, capacity
 
 GOLDEN = Path(__file__).parent.parent / "golden"
+
+
+async def measure(
+    reader: LlmToolExtractor,
+    texts: list[str],
+    *,
+    concurrency: int,
+    timeout: float,
+    attempts: int,
+) -> Measurement:
+    started = time.perf_counter()
+    failed = 0
+    async for reading in extract_batch(
+        reader, texts, concurrency=concurrency, timeout=timeout, attempts=attempts, backoff=0.5
+    ):
+        failed += isinstance(reading, ReadError)
+    return Measurement(concurrency, len(texts) / (time.perf_counter() - started) * 3600, failed)
 
 
 async def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--concurrency", type=int, default=1)
+    parser.add_argument("--sweep", help="comma-separated concurrencies to measure, e.g. 1,2,4")
     parser.add_argument("--timeout", type=float, default=300)
     parser.add_argument("--attempts", type=int, default=1)
     args = parser.parse_args()
@@ -43,25 +63,22 @@ async def main() -> None:
     texts = [
         (GOLDEN / case.file).read_text(encoding="utf-8") for case in cases if case.kind == "text"
     ]
+    levels = [int(level) for level in args.sweep.split(",")] if args.sweep else [args.concurrency]
 
-    started = time.perf_counter()
-    failed = 0
-    async for reading in extract_batch(
-        reader,
-        texts,
-        concurrency=args.concurrency,
-        timeout=args.timeout,
-        attempts=args.attempts,
-        backoff=0.5,
-    ):
-        failed += isinstance(reading, ReadError)
-    seconds = time.perf_counter() - started
-    spent = meter.take()
-    print(
-        f"concurrency {args.concurrency}, timeout {args.timeout:g} s, attempts {args.attempts}: "
-        f"{seconds:.0f} s, {len(texts) / seconds * 3600:.0f} notes/h, "
-        f"{spent.calls} calls answered, {failed} of {len(texts)} not read"
-    )
+    measured: list[Measurement] = []
+    for level in levels:
+        measurement = await measure(
+            reader, texts, concurrency=level, timeout=args.timeout, attempts=args.attempts
+        )
+        measured.append(measurement)
+        print(
+            f"concurrency {level}, timeout {args.timeout:g} s, attempts {args.attempts}: "
+            f"{measurement.notes_per_hour:.0f} notes/h, {meter.take().calls} calls answered, "
+            f"{measurement.failed} of {len(texts)} not read",
+            flush=True,
+        )
+    if args.sweep:
+        print(f"capacity: {capacity(measured)}")
 
 
 if __name__ == "__main__":
