@@ -1,6 +1,6 @@
 from docket.documents import DeliveryNote, Line, PurchaseOrder, Sku
 from docket.images import render_text, system_font
-from docket.intake import Accepted, ImageOptions, ToReview, check_delivery_note, check_document
+from docket.intake import ImageOptions, ToReview, check_delivery_note, check_document
 from docket.llm import Unavailable
 from docket.matching import Matched, Unsure, resolve_skus
 from tests.doubles import FixedExtractor, ScriptedViewer, TableMatcher
@@ -31,10 +31,11 @@ async def test_a_sku_of_the_catalog_is_left_as_it_is() -> None:
     assert matcher.asked == []
 
 
-async def test_a_sku_matched_with_confidence_is_corrected() -> None:
-    resolved, unmatched = await resolve_skus(note(("washer-b", 10)), MATCHER)
+async def test_a_sku_matched_with_confidence_is_corrected_and_says_so() -> None:
+    resolved, reasons = await resolve_skus(note(("washer-b", 10)), MATCHER)
 
-    assert (resolved, unmatched) == (note(("washer-8", 10)), ())
+    assert resolved == note(("washer-8", 10))
+    assert reasons == ("SKU corrected: washer-b -> washer-8 (lexical)",)
 
 
 async def test_two_lines_that_become_the_same_sku_add_up() -> None:
@@ -64,13 +65,15 @@ async def test_a_line_with_no_units_is_not_matched() -> None:
     assert matcher.asked == []
 
 
-async def test_a_corrected_note_that_matches_its_order_is_accepted() -> None:
+async def test_a_corrected_note_goes_to_a_person_with_its_correction() -> None:
     order = PurchaseOrder(reference="PED-1", lines=(Line(sku=Sku("washer-8"), quantity=10),))
     reader = FixedExtractor(note(("washer-b", 10)).model_dump_json())
 
     outcome = await check_delivery_note(reader, "ALB-1", order, timeout=1.0, matcher=MATCHER)
 
-    assert isinstance(outcome, Accepted)
+    assert isinstance(outcome, ToReview)
+    assert outcome.delivery_note == note(("washer-8", 10))
+    assert outcome.reasons == ("SKU corrected: washer-b -> washer-8 (lexical)",)
 
 
 async def test_an_unsure_sku_sends_the_note_to_a_person() -> None:
@@ -93,7 +96,7 @@ async def test_a_photo_with_a_misread_sku_is_corrected_in_both_readings() -> Non
         FixedExtractor("{}"), viewer, photo, "image/png", order, timeout=1.0, matcher=MATCHER
     )
 
-    assert isinstance(outcome, Accepted)
+    assert isinstance(outcome, ToReview)
     assert outcome.delivery_note == note(("washer-8", 10))
 
 
@@ -113,4 +116,4 @@ async def test_reading_twice_resolves_the_skus_too() -> None:
         matcher=MATCHER,
     )
 
-    assert isinstance(outcome, Accepted)
+    assert isinstance(outcome, ToReview)

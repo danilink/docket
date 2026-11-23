@@ -62,7 +62,7 @@ def decide(
     repairs: int,
     *,
     doubtful: bool = False,
-    unmatched: Sequence[str] = (),
+    catalog_reasons: Sequence[str] = (),
 ) -> Outcome:
     """What Docket does with a reading, given its order, the suspicious phrases of its document,
     the repairs it took and whether two readings of its image disagreed (lesson 4.6). A pure
@@ -79,7 +79,7 @@ def decide(
                 reasons.append(f"repaired by the model ({repairs} repairs)")
             if doubtful:
                 reasons.append("two readings of the image differ")
-            reasons.extend(unmatched)
+            reasons.extend(catalog_reasons)
             reasons.extend(
                 f"not ordered: {result.sku}"
                 for result in comparison
@@ -122,8 +122,8 @@ async def check_delivery_note(
         repairer=repairer,
         repairs=repairs,
     )
-    reading, unmatched = await resolve_skus(reading, matcher)
-    return decide(reading, order, phrases, used, unmatched=unmatched)
+    reading, catalog_reasons = await resolve_skus(reading, matcher)
+    return decide(reading, order, phrases, used, catalog_reasons=catalog_reasons)
 
 
 type DocumentType = Literal["application/pdf", "image/png", "image/jpeg"]
@@ -192,10 +192,10 @@ async def escalate_image(
     documents accepted are those that reading twice would accept. A confirmation that could not
     be read (a failed call, a spent budget) leaves the cheap reading, doubtful, for a person."""
 
-    first, unmatched = await resolve_skus(
+    first, catalog_reasons = await resolve_skus(
         await _read(viewer, _sized(options, image), timeout), matcher
     )
-    cheap = decide(first, order, (), 0, unmatched=unmatched)
+    cheap = decide(first, order, (), 0, catalog_reasons=catalog_reasons)
     if not isinstance(cheap, Accepted):
         return cheap
     second = await _read(
@@ -203,8 +203,10 @@ async def escalate_image(
     )
     if isinstance(second, ReadError):
         return decide(first, order, (), 0, doubtful=True)
-    second, unmatched = await resolve_skus(second, matcher)
-    return decide(second, order, (), 0, doubtful=not agree(first, second), unmatched=unmatched)
+    second, catalog_reasons = await resolve_skus(second, matcher)
+    return decide(
+        second, order, (), 0, doubtful=not agree(first, second), catalog_reasons=catalog_reasons
+    )
 
 
 async def read_image_as(
@@ -261,5 +263,5 @@ async def check_document(
     if images.escalate and images.second_reading:
         return await escalate_image(viewer, image, order, images, timeout=timeout, matcher=matcher)
     reading, agreed = await read_image_as(viewer, image, images, timeout=timeout)
-    reading, unmatched = await resolve_skus(reading, matcher)
-    return decide(reading, order, (), 0, doubtful=not agreed, unmatched=unmatched)
+    reading, catalog_reasons = await resolve_skus(reading, matcher)
+    return decide(reading, order, (), 0, doubtful=not agreed, catalog_reasons=catalog_reasons)
