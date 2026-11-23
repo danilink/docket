@@ -152,12 +152,13 @@ class ImageOptions:
     """Read the image upscaled, which reads small letters better (4.4) for four times the pixels."""
     second_reading: bool = True
     """Read it again as it is, to tell a doubtful reading (4.5): twice the calls."""
-    max_width: int | None = None
-    """No image goes wider than this, enlarged or not; None, no limit."""
+    max_width: int | None = 640
+    """No image goes wider than this, enlarged or not; None, no limit. 640 since lesson 6.2: half
+    the tokens and a third of the time of the images, with three cases lost and four won."""
 
 
 AS_ADOPTED = ImageOptions()
-"""The options of lessons 4.4 and 4.5: enlarged, read twice, no width limit."""
+"""The options adopted: enlarged and read twice (4.4, 4.5), at most 640 pixels wide (6.2)."""
 
 
 async def read_image_as(
