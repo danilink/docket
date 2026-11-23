@@ -189,6 +189,11 @@ class MemoryStore:
         for item, vector, digest in zip(items, vectors, digests, strict=True):
             self.rows[(item.sku, model)] = (vector, digest)
 
+    async def digests(self, *, model: str) -> dict[Sku, str]:
+        return {
+            Sku(sku): row[1] for (sku, row_model), row in self.rows.items() if row_model == model
+        }
+
     async def nearest(
         self, vector: tuple[float, ...], *, model: str, k: int
     ) -> list[tuple[Sku, float]]:

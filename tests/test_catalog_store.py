@@ -66,3 +66,14 @@ async def test_vectors_of_another_model_are_not_compared(store: CatalogStore) ->
 
 def test_the_schema_declares_the_vectors_with_the_model_length() -> None:
     assert f"vector({DIMENSIONS})" in SCHEMA
+
+
+async def test_the_store_says_the_digest_each_article_was_embedded_from(
+    store: CatalogStore,
+) -> None:
+    await store.save(
+        [item("nut-m6"), item("screw-m6")], [unit(0.0), unit(1.0)], model="m", digests=["a", "b"]
+    )
+    await store.save([item("nut-m6")], [unit(0.0)], model="other", digests=["c"])
+
+    assert await store.digests(model="m") == {"nut-m6": "a", "screw-m6": "b"}

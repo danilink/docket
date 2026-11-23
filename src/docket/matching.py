@@ -29,6 +29,8 @@ class VectorStore(Protocol):
 
     async def nearest(self, vector: Vector, *, model: str, k: int) -> list[tuple[Sku, float]]: ...
 
+    async def digests(self, *, model: str) -> dict[Sku, str]: ...
+
 
 def text_digest(text: str) -> str:
     """A digest of the text an article's vector was made from: when it changes, so must the
@@ -38,15 +40,24 @@ def text_digest(text: str) -> str:
 
 async def index_catalog(
     items: Sequence[CatalogItem], embedder: Embedder, store: VectorStore, *, model: str
-) -> CallFailure | None:
-    """Embeds the text of every article in one call and keeps the vectors; the failure of the
-    call, if any, and nothing is kept."""
-    texts = [embedding_text(item) for item in items]
-    vectors = await embedder.embed(texts)
+) -> int | CallFailure:
+    """Embeds, in one call, the articles whose vector no longer holds, keeps them, and says how
+    many there were; the failure of the call, if any, and nothing is kept.
+
+    A vector stops holding when the text it was made from changes, or when it was made by
+    another model (lesson 7.2 exercise): the store keeps the digest of each text, by model.
+    """
+    kept = await store.digests(model=model)
+    texts = {item.sku: embedding_text(item) for item in items}
+    stale = [item for item in items if kept.get(item.sku) != text_digest(texts[item.sku])]
+    if not stale:
+        return 0
+    vectors = await embedder.embed([texts[item.sku] for item in stale])
     if not isinstance(vectors, tuple):
         return vectors
-    await store.save(items, vectors, model=model, digests=[text_digest(text) for text in texts])
-    return None
+    digests = [text_digest(texts[item.sku]) for item in stale]
+    await store.save(stale, vectors, model=model, digests=digests)
+    return len(stale)
 
 
 async def match_text(
