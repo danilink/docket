@@ -32,7 +32,7 @@ from docket.golden import GoldenCase, digest, parse_golden
 from docket.intake import AS_ADOPTED, ImageOptions
 from docket.llm import LlmToolExtractor, create_client
 from docket.metering import Meter
-from docket.metrics import CaseResult, score, spend_by_decision, spend_of
+from docket.metrics import CaseResult, most_expensive, score, spend_by_decision, spend_of
 from docket.ollama import reachable
 from docket.regressions import (
     NoiseRecord,
@@ -255,6 +255,15 @@ def show_costs(path: Path) -> None:
             + "  ".join(f"{amount:>10.2f}" for amount in dollars)
         )
     print("\nper document; the last columns, dollars per 1000 documents at the table's prices\n")
+    for kind, group in groups.items():
+        heaviest = most_expensive(group)
+        if heaviest is not None:
+            spent = heaviest.spend
+            print(
+                f"{kind:>12}: most expensive {heaviest.case_id}, {spent.calls} calls, "
+                f"{spent.usage.input + spent.usage.output} tokens"
+            )
+    print()
     whole = spend_of(results)
     tokens = whole.usage.input + whole.usage.output
     for decision, spent in spend_by_decision(results).items():

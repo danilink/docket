@@ -7,6 +7,7 @@ from docket.documents import DeliveryNote, Line, Sku
 from docket.metrics import (
     CaseResult,
     Decision,
+    most_expensive,
     score,
     score_by_tag,
     spend_by_decision,
@@ -126,3 +127,12 @@ def test_the_spend_is_split_by_decision() -> None:
         "accepted": Spend(1, Usage(300, 40)),
         "refused": Spend(4, Usage(1700, 150)),
     }
+
+
+def test_the_most_expensive_case_is_the_one_with_most_calls_then_tokens() -> None:
+    cheap = replace(result("accepted", EXPECTED), case_id="cheap", spend=Spend(1, Usage(900, 50)))
+    heavy = replace(result("refused", None), case_id="heavy", spend=Spend(2, Usage(700, 90)))
+    heavier = replace(result("refused", None), case_id="heavier", spend=Spend(2, Usage(800, 90)))
+
+    assert most_expensive([cheap, heavy, heavier]) == heavier
+    assert most_expensive([]) is None
