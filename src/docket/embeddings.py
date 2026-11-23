@@ -41,3 +41,11 @@ def nearest(query: Vector, candidates: Mapping[str, Vector], k: int = 3) -> list
         reverse=True,
     )
     return ranked[:k]
+
+
+def margin(ranked: Sequence[tuple[str, float]]) -> float | None:
+    """How far ahead of the second the first candidate is (lesson 7.1 exercise): a first place
+    by a hair says little. None with fewer than two candidates."""
+    if len(ranked) < 2:
+        return None
+    return ranked[0][1] - ranked[1][1]
