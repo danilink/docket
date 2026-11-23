@@ -21,6 +21,7 @@ from docket.lexical import (
     normalize,
 )
 from docket.llm import CallFailure
+from docket.metrics import Proportion, wilson
 
 
 class VectorStore(Protocol):
@@ -154,6 +155,21 @@ def match_quality(decided: Sequence[tuple[Matched | Unsure, Sku | None]]) -> Mat
             case Unsure():
                 unsure += 1
     return MatchQuality(right, wrong, unsure)
+
+
+@dataclass(frozen=True, slots=True)
+class MatchEvaluation:
+    """What the matcher did with labelled queries, and how little the wrong matches can say:
+    none in a few queries is an upper bound, not a zero (lesson 5.2)."""
+
+    quality: MatchQuality
+    wrong: Proportion
+
+
+def evaluate_matching(decided: Sequence[tuple[Matched | Unsure, Sku | None]]) -> MatchEvaluation:
+    """The decisions counted against the answers, with the Wilson interval of the wrong ones."""
+    quality = match_quality(decided)
+    return MatchEvaluation(quality, wilson(quality.wrong, len(decided)))
 
 
 def best_rule(measured: Sequence[tuple[MatchRule, MatchQuality]]) -> MatchRule | None:
