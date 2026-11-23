@@ -177,3 +177,11 @@ def test_a_sku_with_no_clear_neighbour_is_left_to_the_embedding() -> None:
     decision = decide_hybrid("washer-9", ranked, CATALOG_SKUS, MatchRule(min_margin=0.04))
 
     assert isinstance(decision, Unsure)
+
+
+def test_a_sku_written_another_way_is_matched_by_its_letters() -> None:
+    ranked = [(Sku("washer-8"), 0.70), (Sku("washer-6"), 0.69)]
+
+    decision = decide_hybrid("WASHER 8", ranked, CATALOG_SKUS, MatchRule(min_margin=0.04))
+
+    assert decision == Matched(Sku("washer-8"), 1.0, method="lexical")

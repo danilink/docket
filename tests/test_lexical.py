@@ -7,6 +7,7 @@ from docket.lexical import (
     distance,
     lexical_ranking,
     looks_like_sku,
+    normalize,
 )
 
 SKUS = [Sku(sku) for sku in ("washer-6", "washer-8", "washer-10", "bracket-l", "bracket-t")]
@@ -56,3 +57,18 @@ def test_two_skus_equally_close_are_not_a_match() -> None:
 
 def test_a_sku_too_far_from_everything_is_not_a_match() -> None:
     assert decide_lexical(lexical_ranking("hinge-60", SKUS)) is None
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("WASHER-8", "washer-8"),
+        ("washer 8", "washer-8"),
+        ("NUT_M6", "nut-m6"),
+        ("  screw.m6 ", "screw-m6"),
+        ("bracket -- l", "bracket-l"),
+    ],
+    ids=["upper", "space", "underscore", "dot-and-blanks", "repeated"],
+)
+def test_a_sku_written_another_way_is_normalized(text: str, expected: str) -> None:
+    assert normalize(text) == expected
