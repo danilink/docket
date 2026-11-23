@@ -13,6 +13,7 @@ dependencies = [
     "httpx>=0.28.1",
     "httpx2>=2.16.2",
     "pillow>=13.0.0",
+    "psycopg[binary]>=3.3.9",
     "pydantic>=2.14.3",
     "pydantic-settings>=2.16.3",
     "pypdfium2>=5.15.2",
@@ -58,6 +59,7 @@ addopts = "-ra --strict-markers -m 'not slow and not llm'"
 markers = [
     "slow: takes more than a second; run with -m slow",
     "llm: calls a real language model; run with -m llm",
+    "integration: needs Docket's Postgres (infra/docker-compose.yml) up",
 ]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"

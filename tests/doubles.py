@@ -7,6 +7,9 @@ from dataclasses import dataclass, field
 import httpx2
 from anthropic import AsyncAnthropic
 
+from docket.catalog import CatalogItem
+from docket.documents import Sku
+from docket.embeddings import nearest
 from docket.images import Image
 from docket.llm import CallFailure
 
@@ -153,3 +156,43 @@ class ScriptedViewer:
         self.calls += 1
         self.images.append(image)
         return self.replies[self.calls - 1]
+
+
+@dataclass
+class TableEmbedder:
+    """Embeds each text with the vector its table gives it; a text not in it, with zeros."""
+
+    table: Mapping[str, tuple[float, ...]]
+    calls: list[tuple[str, ...]] = field(default_factory=list[tuple[str, ...]])
+
+    async def embed(self, texts: Sequence[str]) -> tuple[tuple[float, ...], ...]:
+        self.calls.append(tuple(texts))
+        return tuple(self.table.get(text, (0.0, 0.0)) for text in texts)
+
+
+@dataclass
+class MemoryStore:
+    """A vector store in a dict, ranked with the same cosine as the real one."""
+
+    rows: dict[tuple[str, str], tuple[tuple[float, ...], str]] = field(
+        default_factory=dict[tuple[str, str], tuple[tuple[float, ...], str]]
+    )
+
+    async def save(
+        self,
+        items: Sequence[CatalogItem],
+        vectors: Sequence[tuple[float, ...]],
+        *,
+        model: str,
+        digests: Sequence[str],
+    ) -> None:
+        for item, vector, digest in zip(items, vectors, digests, strict=True):
+            self.rows[(item.sku, model)] = (vector, digest)
+
+    async def nearest(
+        self, vector: tuple[float, ...], *, model: str, k: int
+    ) -> list[tuple[Sku, float]]:
+        candidates = {
+            sku: row[0] for (sku, row_model), row in self.rows.items() if row_model == model
+        }
+        return [(Sku(sku), similarity) for sku, similarity in nearest(vector, candidates, k)]
