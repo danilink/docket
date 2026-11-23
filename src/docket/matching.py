@@ -7,6 +7,7 @@ model and the database stay at the edge: an `Embedder` and a `VectorStore`.
 
 import hashlib
 from collections.abc import Sequence
+from dataclasses import dataclass
 from typing import Protocol
 
 from docket.catalog import CatalogItem, embedding_text
@@ -68,3 +69,61 @@ async def match_text(
     if not isinstance(vectors, tuple):
         return vectors
     return await store.nearest(vectors[0], model=model, k=k)
+
+
+@dataclass(frozen=True, slots=True)
+class Matched:
+    """A text matched with one article, trusted enough to use without a person."""
+
+    sku: Sku
+    similarity: float
+
+
+@dataclass(frozen=True, slots=True)
+class Unsure:
+    """A text the matcher will not decide on: the candidates go to a person."""
+
+    candidates: tuple[tuple[Sku, float], ...]
+
+
+@dataclass(frozen=True, slots=True)
+class MatchRule:
+    """When a first place is trusted (lesson 7.3): how similar it must be, and how far ahead of
+    the second. The similarity alone does not separate right from wrong; the margin does."""
+
+    min_similarity: float = 0.0
+    min_margin: float = 0.0
+
+
+def decide_match(ranked: Sequence[tuple[Sku, float]], rule: MatchRule) -> Matched | Unsure:
+    """A match if the first candidate is similar enough and far enough ahead of the second;
+    unsure otherwise. A lone candidate has no margin to show, so it is never trusted."""
+    if len(ranked) < 2:
+        return Unsure(tuple(ranked))
+    (sku, similarity), (_, second) = ranked[0], ranked[1]
+    if similarity < rule.min_similarity or similarity - second < rule.min_margin:
+        return Unsure(tuple(ranked))
+    return Matched(sku, similarity)
+
+
+@dataclass(frozen=True, slots=True)
+class MatchQuality:
+    """What a rule did with labelled queries: matches right, matches wrong, sent to a person."""
+
+    right: int
+    wrong: int
+    unsure: int
+
+
+def match_quality(decided: Sequence[tuple[Matched | Unsure, Sku | None]]) -> MatchQuality:
+    """Counts the decisions against the right answers. A match of a text that is not in the
+    catalog is wrong: the right answer was to say it is not known."""
+    right = wrong = unsure = 0
+    for decision, answer in decided:
+        match decision:
+            case Matched(sku=sku):
+                right += sku == answer
+                wrong += sku != answer
+            case Unsure():
+                unsure += 1
+    return MatchQuality(right, wrong, unsure)

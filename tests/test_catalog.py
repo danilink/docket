@@ -17,4 +17,6 @@ def test_the_catalog_and_its_queries_parse() -> None:
     queries = parse_queries((CATALOG / "queries.jsonl").read_text(encoding="utf-8"))
 
     assert len(items) == 24
-    assert {query.sku for query in queries} <= {item.sku for item in items}
+    known = {query.sku for query in queries if query.sku is not None}
+    assert known <= {item.sku for item in items}
+    assert sum(query.sku is None for query in queries) == 5
