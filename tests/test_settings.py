@@ -15,6 +15,7 @@ def test_without_environment_the_defaults_are_used() -> None:
     assert settings.timeout == 10.0
     assert settings.concurrency == 1
     assert settings.attempts == 3
+    assert settings.embedding_model == "granite-embedding:278m"
 
 
 def test_settings_are_read_from_the_environment_with_prefix(

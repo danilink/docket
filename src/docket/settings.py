@@ -24,6 +24,9 @@ class Settings(BaseSettings):
     vision_model: str = "lfm3-vl:2b"
     """Model that reads images of documents (lesson 4.1): same service, a model that sees."""
 
+    embedding_model: str = "granite-embedding:278m"
+    """Model that turns texts into vectors (lesson 7.1): multilingual, Spanish among them."""
+
     model_key: SecretStr = SecretStr("ollama")
     """Access key. Ollama does not check it; a paid provider does."""
 

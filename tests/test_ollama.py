@@ -9,6 +9,7 @@ from docket.letters import Verdict
 from docket.llm import IMAGE_REQUEST, Example, Rejected, Unavailable
 from docket.ollama import (
     VERDICT_SCHEMA,
+    OllamaEmbedder,
     OllamaLetterJudge,
     OllamaStructuredExtractor,
     chat_request,
@@ -172,3 +173,30 @@ async def test_a_server_that_refuses_the_connection_is_not_reachable() -> None:
         raise httpx2.ConnectError("connection refused", request=request)
 
     assert not await reachable(ollama(httpx2.MockTransport(refuse)))
+
+
+async def test_the_embedder_returns_one_vector_per_text() -> None:
+    bodies: list[dict[str, object]] = []
+
+    def answer(request: httpx2.Request) -> httpx2.Response:
+        bodies.append(json.loads(request.content))
+        return httpx2.Response(200, json={"embeddings": [[0.6, 0.8], [1.0, 0.0]]})
+
+    embedder = OllamaEmbedder(ollama(httpx2.MockTransport(answer)), "granite")
+
+    assert await embedder.embed(["washer-8", "nut-m6"]) == ((0.6, 0.8), (1.0, 0.0))
+    assert bodies == [{"model": "granite", "input": ["washer-8", "nut-m6"]}]
+
+
+async def test_an_embedder_that_answers_with_the_wrong_count_is_rejected() -> None:
+    reply = httpx2.Response(200, json={"embeddings": [[1.0, 0.0]]})
+    embedder = OllamaEmbedder(ollama(httpx2.MockTransport(lambda request: reply)), "granite")
+
+    assert await embedder.embed(["a", "b"]) == Rejected("2 texts, 1 embeddings")
+
+
+async def test_an_embedder_that_is_down_is_unavailable() -> None:
+    reply = httpx2.Response(503, text="loading")
+    embedder = OllamaEmbedder(ollama(httpx2.MockTransport(lambda request: reply)), "granite")
+
+    assert await embedder.embed(["a"]) == Unavailable("503: loading")
