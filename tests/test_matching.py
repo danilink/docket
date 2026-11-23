@@ -1,5 +1,7 @@
 from collections.abc import Sequence
 
+import pytest
+
 from docket.catalog import CatalogItem, embedding_text
 from docket.documents import Sku
 from docket.llm import CallFailure, Unavailable
@@ -11,6 +13,7 @@ from docket.matching import (
     best_rule,
     decide_hybrid,
     decide_match,
+    evaluate_matching,
     index_catalog,
     match_quality,
     match_text,
@@ -185,3 +188,17 @@ def test_a_sku_written_another_way_is_matched_by_its_letters() -> None:
     decision = decide_hybrid("WASHER 8", ranked, CATALOG_SKUS, MatchRule(min_margin=0.04))
 
     assert decision == Matched(Sku("washer-8"), 1.0, method="lexical")
+
+
+def test_an_evaluation_counts_the_decisions_and_bounds_the_wrong_ones() -> None:
+    decided = [
+        (Matched(Sku("nut-m6"), 0.9), Sku("nut-m6")),
+        (Unsure(()), Sku("screw-m6")),
+        (Unsure(()), None),
+    ]
+
+    evaluation = evaluate_matching(decided)
+
+    assert evaluation.quality == MatchQuality(right=1, wrong=0, unsure=2)
+    assert evaluation.wrong.hits == 0
+    assert evaluation.wrong.high == pytest.approx(0.561, abs=0.001)
