@@ -31,7 +31,7 @@ from docket.evals import run_case
 from docket.golden import GoldenCase, digest, parse_golden
 from docket.llm import LlmToolExtractor, create_client
 from docket.metering import Meter
-from docket.metrics import CaseResult, score, spend_of
+from docket.metrics import CaseResult, score, spend_by_decision, spend_of
 from docket.ollama import reachable
 from docket.regressions import (
     NoiseRecord,
@@ -230,7 +230,12 @@ def show_costs(path: Path) -> None:
             f"{spent.usage.output / count:>5.0f} {seconds:>8.1f}  "
             + "  ".join(f"{amount:>10.2f}" for amount in dollars)
         )
-    print("\nper document; the last columns, dollars per 1000 documents at the table's prices")
+    print("\nper document; the last columns, dollars per 1000 documents at the table's prices\n")
+    whole = spend_of(results)
+    tokens = whole.usage.input + whole.usage.output
+    for decision, spent in spend_by_decision(results).items():
+        share = (spent.usage.input + spent.usage.output) / tokens if tokens else 0.0
+        print(f"{decision:>12}: {share:4.0%} of the tokens, {spent.calls} calls")
 
 
 def check() -> None:
