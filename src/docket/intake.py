@@ -155,14 +155,17 @@ class ImageOptions:
     max_width: int | None = 640
     """No image goes wider than this, enlarged or not; None, no limit. 640 since lesson 6.2: half
     the tokens of the images, the same exact readings, three cases lost and three won."""
-    escalate: bool = False
+    escalate: bool = True
     """Read the image as it is first, and enlarged only if the first reading would be accepted
     (lesson 6.4): the second reading is there not to accept a doubtful one, so a document that
-    goes to a person anyway does not need it. It accepts exactly what reading twice accepts."""
+    goes to a person anyway does not need it. It accepts exactly what reading twice accepts.
+    Adopted in lesson 6.4: the same documents accepted, 17 % fewer input tokens. It needs
+    `second_reading`: without it there is nothing to escalate to."""
 
 
 AS_ADOPTED = ImageOptions()
-"""The options adopted: enlarged and read twice (4.4, 4.5), at most 640 pixels wide (6.2)."""
+"""The options adopted: enlarged and read twice (4.4, 4.5), at most 640 pixels wide (6.2), the
+enlarged reading only to confirm an acceptance (6.4)."""
 
 
 def _sized(options: ImageOptions, image: Image) -> Image:
@@ -240,7 +243,7 @@ async def check_document(
                 image = pages[0]
     else:
         image = Image(data, media_type)
-    if images.escalate:
+    if images.escalate and images.second_reading:
         return await escalate_image(viewer, image, order, images, timeout=timeout)
     reading, agreed = await read_image_as(viewer, image, images, timeout=timeout)
     return decide(reading, order, (), 0, doubtful=not agreed)
