@@ -17,7 +17,14 @@ import psycopg
 from docket.catalog import parse_queries
 from docket.catalog_store import CatalogStore
 from docket.documents import Sku
-from docket.matching import MatchRule, decide_match, match_quality, match_text
+from docket.matching import (
+    MatchQuality,
+    MatchRule,
+    best_rule,
+    decide_match,
+    match_quality,
+    match_text,
+)
 from docket.ollama import OllamaEmbedder
 from docket.settings import Settings
 
@@ -46,6 +53,7 @@ async def main() -> None:
 
     print(f"{len(queries)} queries, {sum(q.sku is None for q in queries)} not in the catalog")
     print(f"{'similarity':>10} {'margin':>6}  {'right':>5} {'wrong':>5} {'unsure':>6}")
+    measured: list[tuple[MatchRule, MatchQuality]] = []
     for similarity in SIMILARITIES:
         for margin in MARGINS:
             rule = MatchRule(min_similarity=similarity, min_margin=margin)
@@ -55,10 +63,16 @@ async def main() -> None:
                     for ranked, query in zip(rankings, queries, strict=True)
                 ]
             )
+            measured.append((rule, quality))
             print(
                 f"{similarity:>10.2f} {margin:>6.2f}  "
                 f"{quality.right:>5} {quality.wrong:>5} {quality.unsure:>6}"
             )
+    best = best_rule(measured)
+    if best is None:
+        print("no rule lets no wrong match through")
+    else:
+        print(f"best: similarity {best.min_similarity:.2f}, margin {best.min_margin:.2f}")
 
 
 if __name__ == "__main__":

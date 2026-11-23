@@ -8,6 +8,7 @@ from docket.matching import (
     MatchQuality,
     MatchRule,
     Unsure,
+    best_rule,
     decide_match,
     index_catalog,
     match_quality,
@@ -133,3 +134,18 @@ def test_the_quality_of_a_rule_counts_what_it_lets_through() -> None:
     )
 
     assert quality == MatchQuality(right=1, wrong=2, unsure=1)
+
+
+def test_the_best_rule_lets_no_wrong_match_through_and_most_right_ones() -> None:
+    measured = [
+        (MatchRule(min_margin=0.0), MatchQuality(right=10, wrong=9, unsure=0)),
+        (MatchRule(min_margin=0.04), MatchQuality(right=9, wrong=0, unsure=10)),
+        (MatchRule(min_margin=0.05), MatchQuality(right=8, wrong=0, unsure=11)),
+        (MatchRule(min_similarity=0.6, min_margin=0.04), MatchQuality(right=9, wrong=0, unsure=10)),
+    ]
+
+    assert best_rule(measured) == MatchRule(min_margin=0.04)
+
+
+def test_with_no_rule_free_of_wrong_matches_there_is_none() -> None:
+    assert best_rule([(MatchRule(), MatchQuality(right=10, wrong=1, unsure=0))]) is None
