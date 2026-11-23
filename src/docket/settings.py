@@ -33,8 +33,11 @@ class Settings(BaseSettings):
     timeout: float = Field(default=10.0, gt=0)
     """Seconds to wait for the extractor's reply on each attempt."""
 
-    concurrency: int = Field(default=20, ge=1, le=200)
-    """Extractor calls that can be in flight at the same time."""
+    concurrency: int = Field(default=1, ge=1, le=200)
+    """Extractor calls that can be in flight at the same time: what the model's server can work
+    on at once, not more (lesson 6.5). The local Ollama of the course takes one at a time; more
+    only queue up in the server, where the timeout counts the wait and gives up on notes it never
+    started. A provider with many servers takes more, up to its rate limits."""
 
     attempts: int = Field(default=3, ge=1)
     """Times the extractor is called before a document is given up as failed."""
