@@ -43,3 +43,31 @@ async def test_loading_twice_gives_the_same(connection: psycopg.AsyncConnection[
     await store.load(HISTORY)
 
     assert (await store.counts())["orders"] == len(HISTORY.orders)
+
+
+async def test_the_units_served_are_summed_by_supplier(
+    connection: psycopg.AsyncConnection[TupleRow],
+) -> None:
+    store = HistoryStore(connection)
+    await store.ensure_schema()
+    await store.load(HISTORY)
+    names = {supplier.id: supplier.name for supplier in HISTORY.suppliers}
+    orders = {order.id: order for order in HISTORY.orders}
+    expected: dict[str, int] = {}
+    for note in HISTORY.deliveries:
+        for line in note.lines:
+            if line.sku == "washer-8":
+                name = names[orders[note.order].supplier]
+                expected[name] = expected.get(name, 0) + line.quantity
+
+    assert await store.served_units("washer-8", 2026) == expected
+
+
+async def test_an_article_never_served_has_no_units(
+    connection: psycopg.AsyncConnection[TupleRow],
+) -> None:
+    store = HistoryStore(connection)
+    await store.ensure_schema()
+    await store.load(HISTORY)
+
+    assert await store.served_units("hinge-60", 2026) == {}

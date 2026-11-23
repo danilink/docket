@@ -1,34 +1,29 @@
 """Three questions about the purchase history, answered with plain SQL (lesson 8.1).
 
-Usage: uv run python scripts/history_sql.py
+Usage: uv run python scripts/history_sql.py [--sku washer-8]
 
 Two are sums and counts, and SQL answers them exactly. The third asks about what the incidents
 say, and searching their words is not searching their meaning.
 """
 
+import argparse
 import asyncio
 
 import psycopg
 
+from docket.history_store import HistoryStore
 from docket.settings import Settings
 
 
 async def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--sku", default="washer-8")
+    args = parser.parse_args()
     settings = Settings()
     async with await psycopg.AsyncConnection.connect(settings.database_url) as connection:
-        print("Units of washer-8 served by each supplier in 2026:")
-        cursor = await connection.execute(
-            """
-            SELECT s.name, sum(l.quantity)
-            FROM delivery_lines l
-            JOIN deliveries d ON d.id = l.delivery_id
-            JOIN orders o ON o.id = d.order_id
-            JOIN suppliers s ON s.id = o.supplier
-            WHERE l.sku = 'washer-8' AND extract(year FROM d.day) = 2026
-            GROUP BY s.name ORDER BY s.name
-            """
-        )
-        for name, units in await cursor.fetchall():
+        store = HistoryStore(connection)
+        print(f"Units of {args.sku} served by each supplier in 2026:")
+        for name, units in sorted((await store.served_units(args.sku, 2026)).items()):
             print(f"  {name}: {units}")
 
         print("Incidents by supplier:")
