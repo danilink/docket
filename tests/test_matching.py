@@ -3,7 +3,16 @@ from collections.abc import Sequence
 from docket.catalog import CatalogItem, embedding_text
 from docket.documents import Sku
 from docket.llm import CallFailure, Unavailable
-from docket.matching import index_catalog, match_text
+from docket.matching import (
+    Matched,
+    MatchQuality,
+    MatchRule,
+    Unsure,
+    decide_match,
+    index_catalog,
+    match_quality,
+    match_text,
+)
 from tests.doubles import MemoryStore, TableEmbedder
 
 NUT = CatalogItem(sku=Sku("nut-m6"), description="Tuerca hexagonal M6")
@@ -84,3 +93,43 @@ async def test_nothing_changed_nothing_is_embedded() -> None:
     await index_catalog([NUT], embedder, store, model="m")
 
     assert len(embedder.calls) == 1
+
+
+def test_a_first_place_ahead_by_the_margin_is_a_match() -> None:
+    ranked = [(Sku("nut-m6"), 0.79), (Sku("screw-m6"), 0.74)]
+
+    assert decide_match(ranked, MatchRule(min_margin=0.04)) == Matched(Sku("nut-m6"), 0.79)
+
+
+def test_a_first_place_by_a_hair_is_unsure() -> None:
+    ranked = [(Sku("screw-m8"), 0.651), (Sku("nut-m8"), 0.650)]
+
+    assert decide_match(ranked, MatchRule(min_margin=0.04)) == Unsure(tuple(ranked))
+
+
+def test_a_first_place_too_far_from_everything_is_unsure() -> None:
+    ranked = [(Sku("tape-ptfe"), 0.62), (Sku("glue-ca"), 0.50)]
+
+    assert isinstance(decide_match(ranked, MatchRule(min_similarity=0.7)), Unsure)
+
+
+def test_with_nothing_to_compare_nothing_matches() -> None:
+    assert decide_match([], MatchRule()) == Unsure(())
+
+
+def test_a_lone_candidate_has_no_margin_to_trust() -> None:
+    assert isinstance(decide_match([(Sku("nut-m6"), 0.9)], MatchRule(min_margin=0.04)), Unsure)
+
+
+def test_the_quality_of_a_rule_counts_what_it_lets_through() -> None:
+    nut, screw = Sku("nut-m6"), Sku("screw-m6")
+    quality = match_quality(
+        [
+            (Matched(nut, 0.8), nut),
+            (Matched(screw, 0.8), nut),
+            (Matched(screw, 0.7), None),
+            (Unsure(()), nut),
+        ]
+    )
+
+    assert quality == MatchQuality(right=1, wrong=2, unsure=1)

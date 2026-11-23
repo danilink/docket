@@ -18,10 +18,11 @@ class CatalogItem(BaseModel, frozen=True, extra="forbid"):
 
 
 class CatalogQuery(BaseModel, frozen=True, extra="forbid"):
-    """A text a delivery note may carry, and the article it means: a person's answer."""
+    """A text a delivery note may carry, and the article it means: a person's answer. None when
+    the text is not in the catalog, and the right answer is "I don't know" (lesson 7.3)."""
 
     text: str
-    sku: Sku
+    sku: Sku | None
 
 
 def embedding_text(item: CatalogItem) -> str:
