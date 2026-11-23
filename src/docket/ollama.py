@@ -15,6 +15,7 @@ from dataclasses import dataclass
 import httpx2
 
 from docket.documents import DeliveryNote
+from docket.embeddings import Vector
 from docket.images import Image
 from docket.letters import Verdict
 from docket.llm import (
@@ -197,3 +198,33 @@ async def reachable(client: httpx2.AsyncClient) -> bool:
     except httpx2.TransportError:
         return False
     return True
+
+
+@dataclass(frozen=True, slots=True)
+class OllamaEmbedder:
+    """Turns texts into vectors with an Ollama embedding model, through /api/embed (lesson 7.1).
+
+    It meets the `Embedder` protocol. One request for all the texts: the server embeds them
+    together. HTTP failures become values, like every other call to the model.
+    """
+
+    client: httpx2.AsyncClient
+    model: str
+
+    async def embed(self, texts: Sequence[str]) -> tuple[Vector, ...] | CallFailure:
+        try:
+            response = await self.client.post(
+                "/api/embed", json={"model": self.model, "input": list(texts)}
+            )
+        except httpx2.TimeoutException:
+            return Unavailable("timeout")
+        except httpx2.TransportError as error:
+            return Unavailable(f"connection: {error}")
+        if response.status_code in RETRYABLE_STATUS or response.status_code >= 500:
+            return Unavailable(f"{response.status_code}: {response.text[:200]}")
+        if response.status_code >= 400:
+            return Rejected(f"{response.status_code}: {response.text[:200]}")
+        vectors: list[list[float]] = response.json()["embeddings"]
+        if len(vectors) != len(texts):
+            return Rejected(f"{len(texts)} texts, {len(vectors)} embeddings")
+        return tuple(tuple(vector) for vector in vectors)
