@@ -8,7 +8,7 @@ import asyncio
 
 import httpx2
 
-from docket.embeddings import nearest
+from docket.embeddings import margin, nearest
 from docket.ollama import OllamaEmbedder
 from docket.settings import Settings
 
@@ -28,8 +28,12 @@ async def main() -> None:
     query, *rest = vectors
     print(f"{len(query)} dimensions; similarity to {args.query!r}:")
     candidates = dict(zip(args.candidates, rest, strict=True))
-    for name, similarity in nearest(query, candidates, k=len(candidates)):
+    ranked = nearest(query, candidates, k=len(candidates))
+    for name, similarity in ranked:
         print(f"{similarity:6.3f}  {name}")
+    ahead = margin(ranked)
+    if ahead is not None:
+        print(f"margin: {ahead:.3f}")
 
 
 if __name__ == "__main__":
