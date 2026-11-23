@@ -10,8 +10,9 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Literal, Protocol
 
+from docket.batch import Reading
 from docket.catalog import CatalogItem, embedding_text
-from docket.documents import Sku
+from docket.documents import DeliveryNote, Line, Sku
 from docket.embeddings import Embedder, Vector
 from docket.lexical import (
     decide_lexical,
@@ -20,7 +21,7 @@ from docket.lexical import (
     looks_like_sku,
     normalize,
 )
-from docket.llm import CallFailure
+from docket.llm import CallFailure, Rejected, Unavailable
 from docket.metrics import Proportion, wilson
 
 
@@ -202,3 +203,58 @@ def recall_at_k(
         total += 1
         found += answer in [sku for sku, _ in ranked[:k]]
     return wilson(found, total)
+
+
+class SkuMatcher(Protocol):
+    """What resolves the SKUs of a reading against the catalog (lesson 7.6)."""
+
+    def knows(self, sku: Sku) -> bool: ...
+
+    async def match(self, text: str) -> Matched | Unsure | CallFailure: ...
+
+
+@dataclass(frozen=True, slots=True)
+class CatalogMatcher:
+    """The hybrid matcher on the catalog kept in a vector store, with the adopted rule."""
+
+    embedder: Embedder
+    store: VectorStore
+    skus: frozenset[Sku]
+    model: str
+    rule: MatchRule = ADOPTED_RULE
+
+    def knows(self, sku: Sku) -> bool:
+        return sku in self.skus
+
+    async def match(self, text: str) -> Matched | Unsure | CallFailure:
+        ranked = await match_text(text, self.embedder, self.store, model=self.model, k=3)
+        if not isinstance(ranked, list):
+            return ranked
+        return decide_hybrid(text, ranked, sorted(self.skus), self.rule)
+
+
+async def resolve_skus(
+    reading: Reading, matcher: SkuMatcher | None
+) -> tuple[Reading, tuple[str, ...]]:
+    """The reading with each SKU outside the catalog matched to its article when the matcher is
+    sure, and why the others stay unknown (lesson 7.6). Lines that become the same SKU add up,
+    as two lots of one article do; a line with no units does not count, and is not matched."""
+    if matcher is None or not isinstance(reading, DeliveryNote):
+        return reading, ()
+    units: dict[Sku, int] = {}
+    unmatched: list[str] = []
+    for line in reading.lines:
+        sku = line.sku
+        if line.quantity > 0 and not matcher.knows(sku):
+            decision = await matcher.match(sku)
+            match decision:
+                case Matched(sku=matched):
+                    sku = matched
+                case Unsure(candidates=candidates):
+                    names = ", ".join(candidate for candidate, _ in candidates)
+                    unmatched.append(f"unknown SKU {sku}; candidates: {names}")
+                case Unavailable(reason=reason) | Rejected(reason=reason):
+                    unmatched.append(f"unknown SKU {sku}; matcher failed: {reason}")
+        units[sku] = units.get(sku, 0) + line.quantity
+    lines = tuple(Line(sku=sku, quantity=quantity) for sku, quantity in units.items())
+    return reading.model_copy(update={"lines": lines}), tuple(unmatched)

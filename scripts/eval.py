@@ -18,22 +18,27 @@ import shutil
 import subprocess
 import sys
 import time
+from contextlib import AsyncExitStack
 from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 
 import httpx2
+import psycopg
 from scorecard import report
 
 import docket.llm as llm
+from docket.catalog import parse_catalog
+from docket.catalog_store import CatalogStore
 from docket.cost import PRICES, cost
 from docket.evals import run_case
 from docket.golden import GoldenCase, digest, parse_golden
 from docket.intake import AS_ADOPTED, ImageOptions
 from docket.llm import LlmToolExtractor, create_client
+from docket.matching import CatalogMatcher
 from docket.metering import Meter
 from docket.metrics import CaseResult, most_expensive, score, spend_by_decision, spend_of
-from docket.ollama import reachable
+from docket.ollama import OllamaEmbedder, reachable
 from docket.regressions import (
     NoiseRecord,
     gate,
@@ -81,6 +86,40 @@ async def run(
     name: str,
     quick: bool = False,
     images: ImageOptions = AS_ADOPTED,
+    match: bool = False,
+) -> Path:
+    async with AsyncExitStack() as stack:
+        matcher = await open_matcher(stack) if match else None
+        return await run_with(kinds, repairs, name, quick, images, matcher)
+
+
+async def open_matcher(stack: AsyncExitStack) -> CatalogMatcher:
+    """The catalog matcher of lesson 7.6, with its own Ollama client and Postgres connection,
+    both open until the run ends. Its embedding calls are not metered: they are not calls to
+    the Messages API, and the budget of calls does not cover them."""
+    settings = Settings()
+    client = await stack.enter_async_context(
+        httpx2.AsyncClient(base_url=settings.model_url, timeout=300)
+    )
+    connection = await stack.enter_async_context(
+        await psycopg.AsyncConnection.connect(settings.database_url, autocommit=True)
+    )
+    items = parse_catalog((ROOT / "catalog" / "items.jsonl").read_text(encoding="utf-8"))
+    return CatalogMatcher(
+        OllamaEmbedder(client, settings.embedding_model),
+        CatalogStore(connection),
+        frozenset(item.sku for item in items),
+        settings.embedding_model,
+    )
+
+
+async def run_with(
+    kinds: list[str],
+    repairs: int,
+    name: str,
+    quick: bool,
+    images: ImageOptions,
+    matcher: CatalogMatcher | None,
 ) -> Path:
     settings = Settings()
     meter = Meter()
@@ -111,6 +150,7 @@ async def run(
         max_width=images.max_width,
         escalate=images.escalate,
         max_calls=settings.max_calls,
+        match=matcher is not None,
     )
     started = datetime.now(UTC)
     results: list[CaseResult] = []
@@ -127,6 +167,7 @@ async def run(
             repairs=repairs,
             images=images,
             max_calls=settings.max_calls,
+            matcher=matcher,
         )
         result = replace(result, spend=meter.take())
         results.append(result)
@@ -302,6 +343,9 @@ def main() -> None:
         "--no-escalate", action="store_true", help="read every image twice, as before 6.4"
     )
     run_parser.add_argument(
+        "--match", action="store_true", help="resolve the SKUs against the catalog"
+    )
+    run_parser.add_argument(
         "--max-width", type=int, default=AS_ADOPTED.max_width, help="no image wider than this"
     )
     baseline_parser = commands.add_parser("baseline", help="make a run the baseline")
@@ -328,7 +372,9 @@ def main() -> None:
                 max_width=args.max_width,
                 escalate=not args.no_escalate,
             )
-            asyncio.run(run(args.kinds.split(","), args.repairs, args.name, args.quick, images))
+            asyncio.run(
+                run(args.kinds.split(","), args.repairs, args.name, args.quick, images, args.match)
+            )
         case "baseline":
             shutil.copyfile(args.run, args.target)
             print(f"{args.target} is now {load_run(args.target).run_id}")
