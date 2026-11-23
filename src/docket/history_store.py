@@ -120,3 +120,20 @@ class HistoryStore:
             "deliveries": int(deliveries),
             "incidents": int(incidents),
         }
+
+    async def served_units(self, sku: str, year: int) -> dict[str, int]:
+        """The units of an article each supplier served in a year, by the supplier's name
+        (lesson 8.1 exercise). The values go as parameters, never in the SQL."""
+        cursor = await self.connection.execute(
+            """
+            SELECT s.name, sum(l.quantity)
+            FROM delivery_lines l
+            JOIN deliveries d ON d.id = l.delivery_id
+            JOIN orders o ON o.id = d.order_id
+            JOIN suppliers s ON s.id = o.supplier
+            WHERE l.sku = %s AND extract(year FROM d.day) = %s
+            GROUP BY s.name
+            """,
+            (sku, year),
+        )
+        return {str(name): int(units) for name, units in await cursor.fetchall()}
