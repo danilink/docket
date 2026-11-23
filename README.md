@@ -34,6 +34,9 @@ Environment variables with the `DOCKET_` prefix, or a `.env` file. See `src/dock
 | `DOCKET_ATTEMPTS` | 3 | Attempts per document |
 | `DOCKET_BACKOFF` | 1 | Seconds before the second attempt; doubles on each one |
 | `DOCKET_MAX_DOCUMENTS` | 100 | Documents per request |
+| `DOCKET_MAX_CALLS` | 3 | Model calls per document, retries and repairs included |
+| `DOCKET_EMBEDDING_MODEL` | `granite-embedding:278m` | Model that turns texts into vectors |
+| `DOCKET_DATABASE_URL` | `postgresql://docket:docket@localhost:5434/docket` | Postgres with pgvector, for the catalog's vectors |
 
 ## Structure
 
