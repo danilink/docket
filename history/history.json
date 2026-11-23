@@ -1,0 +1,3876 @@
+{
+ "suppliers": [
+  {
+   "id": "SUP-1",
+   "name": "Tornillería Norte"
+  },
+  {
+   "id": "SUP-2",
+   "name": "Ferretería Levante"
+  },
+  {
+   "id": "SUP-3",
+   "name": "Suministros Atlántico"
+  },
+  {
+   "id": "SUP-4",
+   "name": "Fijaciones del Sur"
+  }
+ ],
+ "orders": [
+  {
+   "id": "PED-2026-0001",
+   "supplier": "SUP-1",
+   "day": "2026-01-01",
+   "lines": [
+    {
+     "sku": "rivet-4",
+     "quantity": 140
+    },
+    {
+     "sku": "anchor-8",
+     "quantity": 190
+    }
+   ]
+  },
+  {
+   "id": "PED-2026-0002",
+   "supplier": "SUP-1",
+   "day": "2026-01-05",
+   "lines": [
+    {
+     "sku": "washer-8",
+     "quantity": 40
+    }
+   ]
+  },
+  {
+   "id": "PED-2026-0003",
+   "supplier": "SUP-3",
+   "day": "2026-01-06",
+   "lines": [
+    {
+     "sku": "washer-8-spring",
+     "quantity": 170
+    },
+    {
+     "sku": "bracket-l",
+     "quantity": 30
+    },
+    {
+     "sku": "tape-ptfe",
+     "quantity": 110
+    }
+   ]
+  },
+  {
+   "id": "PED-2026-0004",
+   "supplier": "SUP-3",
+   "day": "2026-01-07",
+   "lines": [
+    {
+     "sku": "glue-ca",
+     "quantity": 120
+    }
+   ]
+  },
+  {
+   "id": "PED-2026-0005",
+   "supplier": "SUP-1",
+   "day": "2026-01-09",
+   "lines": [
+    {
+     "sku": "hinge-80",
+     "quantity": 170
+    },
+    {
+     "sku": "rivet-4",
+     "quantity": 90
+    },
+    {
+     "sku": "hinge-60",
+     "quantity": 140
+    },
+    {
+     "sku": "bracket-l",
+     "quantity": 190
+    }
+   ]
+  },
+  {
+   "id": "PED-2026-0006",
+   "supplier": "SUP-2",
+   "day": "2026-01-20",
+   "lines": [
+    {
+     "sku": "nut-m8-nyloc",
+     "quantity": 150
+    },
+    {
+     "sku": "screw-m10",
+     "quantity": 160
+    },
+    {
+     "sku": "cable-tie-200",
+     "quantity": 180
+    },
+    {
+     "sku": "glue-ca",
+     "quantity": 90
+    }
+   ]
+  },
+  {
+   "id": "PED-2026-0007",
+   "supplier": "SUP-2",
+   "day": "2026-01-26",
+   "lines": [
+    {
+     "sku": "washer-6",
+     "quantity": 50
+    },
+    {
+     "sku": "screw-m6",
+     "quantity": 200
+    },
+    {
+     "sku": "screw-m6-40",
+     "quantity": 150
+    }
+   ]
+  },
+  {
+   "id": "PED-2026-0008",
+   "supplier": "SUP-4",
+   "day": "2026-01-27",
+   "lines": [
+    {
+     "sku": "hinge-80",
+     "quantity": 20
+    },
+    {
+     "sku": "hinge-60",
+     "quantity": 100
+    },
+    {
+     "sku": "bracket-t",
+     "quantity": 110
+    },
+    {
+     "sku": "anchor-8",
+     "quantity": 150
+    }
+   ]
+  },
+  {
+   "id": "PED-2026-0009",
+   "supplier": "SUP-1",
+   "day": "2026-02-02",
+   "lines": [
+    {
+     "sku": "hinge-60",
+     "quantity": 70
+    },
+    {
+     "sku": "washer-8-spring",
+     "quantity": 140
+    },
+    {
+     "sku": "screw-m10",
+     "quantity": 50
+    }
+   ]
+  },
+  {
+   "id": "PED-2026-0010",
+   "supplier": "SUP-1",
+   "day": "2026-02-04",
+   "lines": [
+    {
+     "sku": "anchor-8",
+     "quantity": 90
+    }
+   ]
+  },
+  {
+   "id": "PED-2026-0011",
+   "supplier": "SUP-4",
+   "day": "2026-02-05",
+   "lines": [
+    {
+     "sku": "anchor-8",
+     "quantity": 160
+    },
+    {
+     "sku": "nut-m8-nyloc",
+     "quantity": 190
+    }
+   ]
+  },
+  {
+   "id": "PED-2026-0012",
+   "supplier": "SUP-4",
+   "day": "2026-02-12",
+   "lines": [
+    {
+     "sku": "nut-m6",
+     "quantity": 10
+    },
+    {
+     "sku": "hinge-80",
+     "quantity": 40
+    },
+    {
+     "sku": "nut-m6-nyloc",
+     "quantity": 130
+    },
+    {
+     "sku": "bracket-l",
+     "quantity": 30
+    }
+   ]
+  },
+  {
+   "id": "PED-2026-0013",
+   "supplier": "SUP-4",
+   "day": "2026-02-16",
+   "lines": [
+    {
+     "sku": "cable-tie-300",
+     "quantity": 110
+    },
+    {
+     "sku": "washer-8",
+     "quantity": 40
+    },
+    {
+     "sku": "bracket-flat",
+     "quantity": 160
+    }
+   ]
+  },
+  {
+   "id": "PED-2026-0014",
+   "supplier": "SUP-3",
+   "day": "2026-02-18",
+   "lines": [
+    {
+     "sku": "rivet-4",
+     "quantity": 30
+    },
+    {
+     "sku": "nut-m8-nyloc",
+     "quantity": 180
+    },
+    {
+     "sku": "cable-tie-300",
+     "quantity": 130
+    },
+    {
+     "sku": "glue-ca",
+     "quantity": 20
+    }
+   ]
+  },
+  {
+   "id": "PED-2026-0015",
+   "supplier": "SUP-2",
+   "day": "2026-02-19",
+   "lines": [
+    {
+     "sku": "glue-ca",
+     "quantity": 170
+    },
+    {
+     "sku": "cable-tie-300",
+     "quantity": 70
+    },
+    {
+     "sku": "screw-m6",
+     "quantity": 170
+    },
+    {
+     "sku": "nut-m6",
+     "quantity": 50
+    }
+   ]
+  },
+  {
+   "id": "PED-2026-0016",
+   "supplier": "SUP-4",
+   "day": "2026-02-20",
+   "lines": [
+    {
+     "sku": "bracket-l",
+     "quantity": 100
+    }
+   ]
+  },
+  {
+   "id": "PED-2026-0017",
+   "supplier": "SUP-2",
+   "day": "2026-02-25",
+   "lines": [
+    {
+     "sku": "hinge-80",
+     "quantity": 40
+    },
+    {
+     "sku": "hinge-60",
+     "quantity": 170
+    },
+    {
+     "sku": "bracket-flat",
+     "quantity": 170
+    }
+   ]
+  },
+  {
+   "id": "PED-2026-0018",
+   "supplier": "SUP-2",
+   "day": "2026-03-03",
+   "lines": [
+    {
+     "sku": "washer-8-spring",
+     "quantity": 60
+    }
+   ]
+  },
+  {
+   "id": "PED-2026-0019",
+   "supplier": "SUP-3",
+   "day": "2026-03-09",
+   "lines": [
+    {
+     "sku": "cable-tie-300",
+     "quantity": 40
+    },
+    {
+     "sku": "anchor-8",
+     "quantity": 90
+    },
+    {
+     "sku": "nut-m6",
+     "quantity": 40
+    }
+   ]
+  },
+  {
+   "id": "PED-2026-0020",
+   "supplier": "SUP-1",
+   "day": "2026-03-12",
+   "lines": [
+    {
+     "sku": "washer-6",
+     "quantity": 100
+    },
+    {
+     "sku": "anchor-10",
+     "quantity": 110
+    },
+    {
+     "sku": "screw-m8",
+     "quantity": 60
+    }
+   ]
+  },
+  {
+   "id": "PED-2026-0021",
+   "supplier": "SUP-1",
+   "day": "2026-03-17",
+   "lines": [
+    {
+     "sku": "screw-m10",
+     "quantity": 80
+    }
+   ]
+  },
+  {
+   "id": "PED-2026-0022",
+   "supplier": "SUP-4",
+   "day": "2026-03-20",
+   "lines": [
+    {
+     "sku": "bracket-l",
+     "quantity": 110
+    }
+   ]
+  },
+  {
+   "id": "PED-2026-0023",
+   "supplier": "SUP-3",
+   "day": "2026-03-31",
+   "lines": [
+    {
+     "sku": "tape-ptfe",
+     "quantity": 140
+    }
+   ]
+  },
+  {
+   "id": "PED-2026-0024",
+   "supplier": "SUP-4",
+   "day": "2026-04-03",
+   "lines": [
+    {
+     "sku": "anchor-10",
+     "quantity": 110
+    },
+    {
+     "sku": "screw-m6",
+     "quantity": 70
+    },
+    {
+     "sku": "anchor-8",
+     "quantity": 180
+    }
+   ]
+  },
+  {
+   "id": "PED-2026-0025",
+   "supplier": "SUP-1",
+   "day": "2026-04-06",
+   "lines": [
+    {
+     "sku": "hinge-80",
+     "quantity": 200
+    },
+    {
+     "sku": "washer-8-spring",
+     "quantity": 100
+    }
+   ]
+  },
+  {
+   "id": "PED-2026-0026",
+   "supplier": "SUP-2",
+   "day": "2026-04-07",
+   "lines": [
+    {
+     "sku": "cable-tie-300",
+     "quantity": 180
+    },
+    {
+     "sku": "nut-m8-nyloc",
+     "quantity": 10
+    },
+    {
+     "sku": "nut-m6",
+     "quantity": 180
+    },
+    {
+     "sku": "nut-m8",
+     "quantity": 180
+    }
+   ]
+  },
+  {
+   "id": "PED-2026-0027",
+   "supplier": "SUP-4",
+   "day": "2026-04-08",
+   "lines": [
+    {
+     "sku": "washer-6",
+     "quantity": 190
+    },
+    {
+     "sku": "washer-10",
+     "quantity": 30
+    },
+    {
+     "sku": "nut-m6",
+     "quantity": 60
+    },
+    {
+     "sku": "cable-tie-200",
+     "quantity": 180
+    }
+   ]
+  },
+  {
+   "id": "PED-2026-0028",
+   "supplier": "SUP-1",
+   "day": "2026-04-13",
+   "lines": [
+    {
+     "sku": "hinge-60",
+     "quantity": 80
+    },
+    {
+     "sku": "screw-m6-40",
+     "quantity": 170
+    }
+   ]
+  },
+  {
+   "id": "PED-2026-0029",
+   "supplier": "SUP-2",
+   "day": "2026-04-14",
+   "lines": [
+    {
+     "sku": "washer-10",
+     "quantity": 120
+    },
+    {
+     "sku": "nut-m6-nyloc",
+     "quantity": 150
+    },
+    {
+     "sku": "washer-8-spring",
+     "quantity": 150
+    }
+   ]
+  },
+  {
+   "id": "PED-2026-0030",
+   "supplier": "SUP-4",
+   "day": "2026-04-15",
+   "lines": [
+    {
+     "sku": "hinge-60",
+     "quantity": 120
+    },
+    {
+     "sku": "screw-m6",
+     "quantity": 170
+    }
+   ]
+  },
+  {
+   "id": "PED-2026-0031",
+   "supplier": "SUP-3",
+   "day": "2026-04-16",
+   "lines": [
+    {
+     "sku": "nut-m6",
+     "quantity": 40
+    },
+    {
+     "sku": "glue-ca",
+     "quantity": 10
+    },
+    {
+     "sku": "tape-ptfe",
+     "quantity": 180
+    }
+   ]
+  },
+  {
+   "id": "PED-2026-0032",
+   "supplier": "SUP-2",
+   "day": "2026-04-21",
+   "lines": [
+    {
+     "sku": "screw-m8",
+     "quantity": 50
+    }
+   ]
+  },
+  {
+   "id": "PED-2026-0033",
+   "supplier": "SUP-3",
+   "day": "2026-04-24",
+   "lines": [
+    {
+     "sku": "anchor-8",
+     "quantity": 50
+    },
+    {
+     "sku": "washer-8",
+     "quantity": 130
+    },
+    {
+     "sku": "washer-8-spring",
+     "quantity": 70
+    }
+   ]
+  },
+  {
+   "id": "PED-2026-0034",
+   "supplier": "SUP-2",
+   "day": "2026-04-28",
+   "lines": [
+    {
+     "sku": "nut-m8",
+     "quantity": 110
+    }
+   ]
+  },
+  {
+   "id": "PED-2026-0035",
+   "supplier": "SUP-3",
+   "day": "2026-05-04",
+   "lines": [
+    {
+     "sku": "washer-8-spring",
+     "quantity": 100
+    }
+   ]
+  },
+  {
+   "id": "PED-2026-0036",
+   "supplier": "SUP-1",
+   "day": "2026-05-06",
+   "lines": [
+    {
+     "sku": "washer-6",
+     "quantity": 40
+    },
+    {
+     "sku": "rivet-4",
+     "quantity": 120
+    },
+    {
+     "sku": "washer-8",
+     "quantity": 160
+    },
+    {
+     "sku": "cable-tie-200",
+     "quantity": 160
+    }
+   ]
+  },
+  {
+   "id": "PED-2026-0037",
+   "supplier": "SUP-3",
+   "day": "2026-05-08",
+   "lines": [
+    {
+     "sku": "screw-m8",
+     "quantity": 30
+    }
+   ]
+  },
+  {
+   "id": "PED-2026-0038",
+   "supplier": "SUP-3",
+   "day": "2026-05-11",
+   "lines": [
+    {
+     "sku": "hinge-80",
+     "quantity": 160
+    },
+    {
+     "sku": "anchor-8",
+     "quantity": 130
+    },
+    {
+     "sku": "washer-10",
+     "quantity": 110
+    },
+    {
+     "sku": "tape-ptfe",
+     "quantity": 60
+    }
+   ]
+  },
+  {
+   "id": "PED-2026-0039",
+   "supplier": "SUP-4",
+   "day": "2026-05-14",
+   "lines": [
+    {
+     "sku": "nut-m6",
+     "quantity": 190
+    },
+    {
+     "sku": "bracket-flat",
+     "quantity": 50
+    }
+   ]
+  },
+  {
+   "id": "PED-2026-0040",
+   "supplier": "SUP-2",
+   "day": "2026-05-18",
+   "lines": [
+    {
+     "sku": "nut-m8-nyloc",
+     "quantity": 180
+    },
+    {
+     "sku": "washer-10",
+     "quantity": 40
+    },
+    {
+     "sku": "nut-m6",
+     "quantity": 90
+    }
+   ]
+  },
+  {
+   "id": "PED-2026-0041",
+   "supplier": "SUP-3",
+   "day": "2026-05-19",
+   "lines": [
+    {
+     "sku": "washer-10",
+     "quantity": 180
+    },
+    {
+     "sku": "screw-m10",
+     "quantity": 170
+    },
+    {
+     "sku": "cable-tie-300",
+     "quantity": 70
+    },
+    {
+     "sku": "hinge-60",
+     "quantity": 140
+    }
+   ]
+  },
+  {
+   "id": "PED-2026-0042",
+   "supplier": "SUP-3",
+   "day": "2026-05-21",
+   "lines": [
+    {
+     "sku": "washer-10",
+     "quantity": 200
+    },
+    {
+     "sku": "anchor-10",
+     "quantity": 140
+    }
+   ]
+  },
+  {
+   "id": "PED-2026-0043",
+   "supplier": "SUP-2",
+   "day": "2026-05-22",
+   "lines": [
+    {
+     "sku": "cable-tie-300",
+     "quantity": 90
+    }
+   ]
+  },
+  {
+   "id": "PED-2026-0044",
+   "supplier": "SUP-2",
+   "day": "2026-05-27",
+   "lines": [
+    {
+     "sku": "screw-m10",
+     "quantity": 50
+    }
+   ]
+  },
+  {
+   "id": "PED-2026-0045",
+   "supplier": "SUP-4",
+   "day": "2026-06-01",
+   "lines": [
+    {
+     "sku": "screw-m10",
+     "quantity": 90
+    },
+    {
+     "sku": "screw-m6",
+     "quantity": 140
+    }
+   ]
+  },
+  {
+   "id": "PED-2026-0046",
+   "supplier": "SUP-3",
+   "day": "2026-06-03",
+   "lines": [
+    {
+     "sku": "rivet-4",
+     "quantity": 160
+    },
+    {
+     "sku": "hinge-60",
+     "quantity": 110
+    },
+    {
+     "sku": "washer-6",
+     "quantity": 90
+    }
+   ]
+  },
+  {
+   "id": "PED-2026-0047",
+   "supplier": "SUP-4",
+   "day": "2026-06-04",
+   "lines": [
+    {
+     "sku": "washer-8-spring",
+     "quantity": 170
+    },
+    {
+     "sku": "washer-6",
+     "quantity": 130
+    }
+   ]
+  },
+  {
+   "id": "PED-2026-0048",
+   "supplier": "SUP-3",
+   "day": "2026-06-22",
+   "lines": [
+    {
+     "sku": "nut-m8",
+     "quantity": 60
+    },
+    {
+     "sku": "screw-m8",
+     "quantity": 90
+    },
+    {
+     "sku": "anchor-8",
+     "quantity": 170
+    }
+   ]
+  },
+  {
+   "id": "PED-2026-0049",
+   "supplier": "SUP-4",
+   "day": "2026-06-24",
+   "lines": [
+    {
+     "sku": "nut-m6-nyloc",
+     "quantity": 170
+    },
+    {
+     "sku": "bracket-t",
+     "quantity": 170
+    }
+   ]
+  },
+  {
+   "id": "PED-2026-0050",
+   "supplier": "SUP-3",
+   "day": "2026-06-26",
+   "lines": [
+    {
+     "sku": "cable-tie-200",
+     "quantity": 200
+    },
+    {
+     "sku": "bracket-l",
+     "quantity": 180
+    },
+    {
+     "sku": "anchor-8",
+     "quantity": 70
+    }
+   ]
+  },
+  {
+   "id": "PED-2026-0051",
+   "supplier": "SUP-1",
+   "day": "2026-06-30",
+   "lines": [
+    {
+     "sku": "washer-6",
+     "quantity": 100
+    }
+   ]
+  },
+  {
+   "id": "PED-2026-0052",
+   "supplier": "SUP-2",
+   "day": "2026-07-01",
+   "lines": [
+    {
+     "sku": "nut-m8",
+     "quantity": 50
+    }
+   ]
+  },
+  {
+   "id": "PED-2026-0053",
+   "supplier": "SUP-3",
+   "day": "2026-07-03",
+   "lines": [
+    {
+     "sku": "bracket-flat",
+     "quantity": 140
+    }
+   ]
+  },
+  {
+   "id": "PED-2026-0054",
+   "supplier": "SUP-1",
+   "day": "2026-07-06",
+   "lines": [
+    {
+     "sku": "screw-m10",
+     "quantity": 120
+    }
+   ]
+  },
+  {
+   "id": "PED-2026-0055",
+   "supplier": "SUP-2",
+   "day": "2026-07-07",
+   "lines": [
+    {
+     "sku": "bracket-t",
+     "quantity": 140
+    }
+   ]
+  },
+  {
+   "id": "PED-2026-0056",
+   "supplier": "SUP-3",
+   "day": "2026-07-09",
+   "lines": [
+    {
+     "sku": "anchor-8",
+     "quantity": 140
+    },
+    {
+     "sku": "bracket-t",
+     "quantity": 150
+    }
+   ]
+  },
+  {
+   "id": "PED-2026-0057",
+   "supplier": "SUP-4",
+   "day": "2026-07-10",
+   "lines": [
+    {
+     "sku": "nut-m6-nyloc",
+     "quantity": 70
+    }
+   ]
+  },
+  {
+   "id": "PED-2026-0058",
+   "supplier": "SUP-2",
+   "day": "2026-07-14",
+   "lines": [
+    {
+     "sku": "cable-tie-200",
+     "quantity": 70
+    },
+    {
+     "sku": "bracket-t",
+     "quantity": 140
+    }
+   ]
+  },
+  {
+   "id": "PED-2026-0059",
+   "supplier": "SUP-3",
+   "day": "2026-07-17",
+   "lines": [
+    {
+     "sku": "screw-m6",
+     "quantity": 90
+    },
+    {
+     "sku": "hinge-60",
+     "quantity": 120
+    },
+    {
+     "sku": "hinge-80",
+     "quantity": 160
+    },
+    {
+     "sku": "bracket-flat",
+     "quantity": 50
+    }
+   ]
+  },
+  {
+   "id": "PED-2026-0060",
+   "supplier": "SUP-1",
+   "day": "2026-07-20",
+   "lines": [
+    {
+     "sku": "washer-6",
+     "quantity": 150
+    },
+    {
+     "sku": "cable-tie-300",
+     "quantity": 150
+    },
+    {
+     "sku": "screw-m8",
+     "quantity": 120
+    }
+   ]
+  },
+  {
+   "id": "PED-2026-0061",
+   "supplier": "SUP-1",
+   "day": "2026-07-23",
+   "lines": [
+    {
+     "sku": "screw-m8",
+     "quantity": 170
+    }
+   ]
+  },
+  {
+   "id": "PED-2026-0062",
+   "supplier": "SUP-3",
+   "day": "2026-07-30",
+   "lines": [
+    {
+     "sku": "screw-m6",
+     "quantity": 130
+    },
+    {
+     "sku": "screw-m10",
+     "quantity": 30
+    }
+   ]
+  },
+  {
+   "id": "PED-2026-0063",
+   "supplier": "SUP-1",
+   "day": "2026-08-03",
+   "lines": [
+    {
+     "sku": "glue-ca",
+     "quantity": 160
+    },
+    {
+     "sku": "nut-m6",
+     "quantity": 80
+    },
+    {
+     "sku": "washer-8",
+     "quantity": 110
+    }
+   ]
+  },
+  {
+   "id": "PED-2026-0064",
+   "supplier": "SUP-3",
+   "day": "2026-08-04",
+   "lines": [
+    {
+     "sku": "screw-m6-40",
+     "quantity": 60
+    },
+    {
+     "sku": "hinge-60",
+     "quantity": 150
+    },
+    {
+     "sku": "nut-m8-nyloc",
+     "quantity": 70
+    },
+    {
+     "sku": "rivet-4",
+     "quantity": 40
+    }
+   ]
+  },
+  {
+   "id": "PED-2026-0065",
+   "supplier": "SUP-2",
+   "day": "2026-08-05",
+   "lines": [
+    {
+     "sku": "tape-ptfe",
+     "quantity": 50
+    },
+    {
+     "sku": "screw-m6-40",
+     "quantity": 100
+    },
+    {
+     "sku": "hinge-80",
+     "quantity": 80
+    },
+    {
+     "sku": "bracket-flat",
+     "quantity": 170
+    }
+   ]
+  },
+  {
+   "id": "PED-2026-0066",
+   "supplier": "SUP-2",
+   "day": "2026-08-07",
+   "lines": [
+    {
+     "sku": "anchor-10",
+     "quantity": 120
+    }
+   ]
+  },
+  {
+   "id": "PED-2026-0067",
+   "supplier": "SUP-1",
+   "day": "2026-08-13",
+   "lines": [
+    {
+     "sku": "nut-m6-nyloc",
+     "quantity": 90
+    },
+    {
+     "sku": "screw-m6-40",
+     "quantity": 60
+    }
+   ]
+  },
+  {
+   "id": "PED-2026-0068",
+   "supplier": "SUP-1",
+   "day": "2026-08-14",
+   "lines": [
+    {
+     "sku": "glue-ca",
+     "quantity": 180
+    },
+    {
+     "sku": "cable-tie-200",
+     "quantity": 40
+    }
+   ]
+  },
+  {
+   "id": "PED-2026-0069",
+   "supplier": "SUP-1",
+   "day": "2026-08-19",
+   "lines": [
+    {
+     "sku": "cable-tie-200",
+     "quantity": 20
+    },
+    {
+     "sku": "hinge-60",
+     "quantity": 100
+    }
+   ]
+  },
+  {
+   "id": "PED-2026-0070",
+   "supplier": "SUP-1",
+   "day": "2026-08-20",
+   "lines": [
+    {
+     "sku": "rivet-4",
+     "quantity": 160
+    },
+    {
+     "sku": "cable-tie-200",
+     "quantity": 90
+    },
+    {
+     "sku": "screw-m6-40",
+     "quantity": 30
+    }
+   ]
+  },
+  {
+   "id": "PED-2026-0071",
+   "supplier": "SUP-1",
+   "day": "2026-08-25",
+   "lines": [
+    {
+     "sku": "nut-m8-nyloc",
+     "quantity": 150
+    },
+    {
+     "sku": "anchor-8",
+     "quantity": 30
+    },
+    {
+     "sku": "bracket-l",
+     "quantity": 80
+    }
+   ]
+  },
+  {
+   "id": "PED-2026-0072",
+   "supplier": "SUP-2",
+   "day": "2026-08-26",
+   "lines": [
+    {
+     "sku": "nut-m8-nyloc",
+     "quantity": 180
+    },
+    {
+     "sku": "nut-m8",
+     "quantity": 70
+    }
+   ]
+  },
+  {
+   "id": "PED-2026-0073",
+   "supplier": "SUP-1",
+   "day": "2026-08-28",
+   "lines": [
+    {
+     "sku": "washer-8-spring",
+     "quantity": 30
+    }
+   ]
+  },
+  {
+   "id": "PED-2026-0074",
+   "supplier": "SUP-2",
+   "day": "2026-08-31",
+   "lines": [
+    {
+     "sku": "nut-m8",
+     "quantity": 40
+    },
+    {
+     "sku": "hinge-60",
+     "quantity": 50
+    },
+    {
+     "sku": "anchor-8",
+     "quantity": 10
+    }
+   ]
+  },
+  {
+   "id": "PED-2026-0075",
+   "supplier": "SUP-3",
+   "day": "2026-09-03",
+   "lines": [
+    {
+     "sku": "tape-ptfe",
+     "quantity": 190
+    }
+   ]
+  },
+  {
+   "id": "PED-2026-0076",
+   "supplier": "SUP-1",
+   "day": "2026-09-11",
+   "lines": [
+    {
+     "sku": "washer-10",
+     "quantity": 60
+    }
+   ]
+  },
+  {
+   "id": "PED-2026-0077",
+   "supplier": "SUP-2",
+   "day": "2026-09-14",
+   "lines": [
+    {
+     "sku": "screw-m10",
+     "quantity": 200
+    },
+    {
+     "sku": "screw-m8",
+     "quantity": 170
+    },
+    {
+     "sku": "nut-m6",
+     "quantity": 100
+    },
+    {
+     "sku": "screw-m6",
+     "quantity": 50
+    }
+   ]
+  },
+  {
+   "id": "PED-2026-0078",
+   "supplier": "SUP-2",
+   "day": "2026-09-15",
+   "lines": [
+    {
+     "sku": "cable-tie-200",
+     "quantity": 40
+    },
+    {
+     "sku": "screw-m6",
+     "quantity": 40
+    },
+    {
+     "sku": "bracket-flat",
+     "quantity": 80
+    },
+    {
+     "sku": "anchor-10",
+     "quantity": 110
+    }
+   ]
+  },
+  {
+   "id": "PED-2026-0079",
+   "supplier": "SUP-4",
+   "day": "2026-09-16",
+   "lines": [
+    {
+     "sku": "washer-6",
+     "quantity": 200
+    },
+    {
+     "sku": "bracket-flat",
+     "quantity": 140
+    },
+    {
+     "sku": "tape-ptfe",
+     "quantity": 160
+    }
+   ]
+  },
+  {
+   "id": "PED-2026-0080",
+   "supplier": "SUP-3",
+   "day": "2026-09-18",
+   "lines": [
+    {
+     "sku": "nut-m8-nyloc",
+     "quantity": 60
+    },
+    {
+     "sku": "glue-ca",
+     "quantity": 40
+    },
+    {
+     "sku": "cable-tie-300",
+     "quantity": 80
+    },
+    {
+     "sku": "washer-10",
+     "quantity": 130
+    }
+   ]
+  },
+  {
+   "id": "PED-2026-0081",
+   "supplier": "SUP-3",
+   "day": "2026-09-24",
+   "lines": [
+    {
+     "sku": "bracket-flat",
+     "quantity": 170
+    },
+    {
+     "sku": "nut-m8-nyloc",
+     "quantity": 100
+    },
+    {
+     "sku": "nut-m8",
+     "quantity": 20
+    }
+   ]
+  },
+  {
+   "id": "PED-2026-0082",
+   "supplier": "SUP-4",
+   "day": "2026-09-29",
+   "lines": [
+    {
+     "sku": "cable-tie-300",
+     "quantity": 20
+    },
+    {
+     "sku": "screw-m6-40",
+     "quantity": 200
+    },
+    {
+     "sku": "rivet-4",
+     "quantity": 170
+    },
+    {
+     "sku": "washer-8",
+     "quantity": 110
+    }
+   ]
+  },
+  {
+   "id": "PED-2026-0083",
+   "supplier": "SUP-3",
+   "day": "2026-10-12",
+   "lines": [
+    {
+     "sku": "hinge-80",
+     "quantity": 170
+    },
+    {
+     "sku": "nut-m8-nyloc",
+     "quantity": 140
+    },
+    {
+     "sku": "screw-m6",
+     "quantity": 130
+    },
+    {
+     "sku": "bracket-t",
+     "quantity": 200
+    }
+   ]
+  },
+  {
+   "id": "PED-2026-0084",
+   "supplier": "SUP-1",
+   "day": "2026-10-13",
+   "lines": [
+    {
+     "sku": "nut-m8-nyloc",
+     "quantity": 70
+    }
+   ]
+  },
+  {
+   "id": "PED-2026-0085",
+   "supplier": "SUP-2",
+   "day": "2026-10-15",
+   "lines": [
+    {
+     "sku": "screw-m6",
+     "quantity": 40
+    },
+    {
+     "sku": "anchor-8",
+     "quantity": 40
+    },
+    {
+     "sku": "screw-m8",
+     "quantity": 70
+    }
+   ]
+  },
+  {
+   "id": "PED-2026-0086",
+   "supplier": "SUP-1",
+   "day": "2026-10-16",
+   "lines": [
+    {
+     "sku": "nut-m8-nyloc",
+     "quantity": 40
+    },
+    {
+     "sku": "washer-10",
+     "quantity": 30
+    },
+    {
+     "sku": "washer-8",
+     "quantity": 110
+    },
+    {
+     "sku": "screw-m6",
+     "quantity": 50
+    }
+   ]
+  },
+  {
+   "id": "PED-2026-0087",
+   "supplier": "SUP-4",
+   "day": "2026-10-20",
+   "lines": [
+    {
+     "sku": "rivet-4",
+     "quantity": 30
+    },
+    {
+     "sku": "nut-m8",
+     "quantity": 120
+    },
+    {
+     "sku": "screw-m10",
+     "quantity": 80
+    }
+   ]
+  },
+  {
+   "id": "PED-2026-0088",
+   "supplier": "SUP-1",
+   "day": "2026-10-26",
+   "lines": [
+    {
+     "sku": "bracket-t",
+     "quantity": 20
+    },
+    {
+     "sku": "screw-m8",
+     "quantity": 150
+    },
+    {
+     "sku": "bracket-flat",
+     "quantity": 160
+    },
+    {
+     "sku": "hinge-60",
+     "quantity": 120
+    }
+   ]
+  },
+  {
+   "id": "PED-2026-0089",
+   "supplier": "SUP-1",
+   "day": "2026-10-27",
+   "lines": [
+    {
+     "sku": "glue-ca",
+     "quantity": 80
+    },
+    {
+     "sku": "anchor-8",
+     "quantity": 140
+    },
+    {
+     "sku": "hinge-80",
+     "quantity": 40
+    }
+   ]
+  },
+  {
+   "id": "PED-2026-0090",
+   "supplier": "SUP-4",
+   "day": "2026-10-30",
+   "lines": [
+    {
+     "sku": "glue-ca",
+     "quantity": 80
+    }
+   ]
+  },
+  {
+   "id": "PED-2026-0091",
+   "supplier": "SUP-3",
+   "day": "2026-11-05",
+   "lines": [
+    {
+     "sku": "tape-ptfe",
+     "quantity": 170
+    },
+    {
+     "sku": "rivet-4",
+     "quantity": 60
+    }
+   ]
+  },
+  {
+   "id": "PED-2026-0092",
+   "supplier": "SUP-4",
+   "day": "2026-11-06",
+   "lines": [
+    {
+     "sku": "bracket-t",
+     "quantity": 70
+    },
+    {
+     "sku": "tape-ptfe",
+     "quantity": 190
+    },
+    {
+     "sku": "washer-6",
+     "quantity": 150
+    }
+   ]
+  },
+  {
+   "id": "PED-2026-0093",
+   "supplier": "SUP-1",
+   "day": "2026-11-09",
+   "lines": [
+    {
+     "sku": "screw-m6",
+     "quantity": 200
+    },
+    {
+     "sku": "nut-m6-nyloc",
+     "quantity": 200
+    }
+   ]
+  },
+  {
+   "id": "PED-2026-0094",
+   "supplier": "SUP-4",
+   "day": "2026-11-10",
+   "lines": [
+    {
+     "sku": "rivet-4",
+     "quantity": 120
+    },
+    {
+     "sku": "bracket-l",
+     "quantity": 140
+    },
+    {
+     "sku": "cable-tie-300",
+     "quantity": 150
+    },
+    {
+     "sku": "screw-m10",
+     "quantity": 190
+    }
+   ]
+  },
+  {
+   "id": "PED-2026-0095",
+   "supplier": "SUP-3",
+   "day": "2026-11-11",
+   "lines": [
+    {
+     "sku": "hinge-60",
+     "quantity": 140
+    },
+    {
+     "sku": "screw-m6",
+     "quantity": 150
+    },
+    {
+     "sku": "washer-8-spring",
+     "quantity": 20
+    }
+   ]
+  },
+  {
+   "id": "PED-2026-0096",
+   "supplier": "SUP-3",
+   "day": "2026-11-16",
+   "lines": [
+    {
+     "sku": "washer-6",
+     "quantity": 90
+    },
+    {
+     "sku": "bracket-l",
+     "quantity": 10
+    },
+    {
+     "sku": "washer-8",
+     "quantity": 70
+    },
+    {
+     "sku": "glue-ca",
+     "quantity": 70
+    }
+   ]
+  },
+  {
+   "id": "PED-2026-0097",
+   "supplier": "SUP-1",
+   "day": "2026-11-23",
+   "lines": [
+    {
+     "sku": "nut-m6",
+     "quantity": 80
+    },
+    {
+     "sku": "screw-m10",
+     "quantity": 40
+    },
+    {
+     "sku": "bracket-t",
+     "quantity": 30
+    }
+   ]
+  },
+  {
+   "id": "PED-2026-0098",
+   "supplier": "SUP-4",
+   "day": "2026-11-26",
+   "lines": [
+    {
+     "sku": "washer-8",
+     "quantity": 140
+    }
+   ]
+  },
+  {
+   "id": "PED-2026-0099",
+   "supplier": "SUP-3",
+   "day": "2026-11-27",
+   "lines": [
+    {
+     "sku": "washer-6",
+     "quantity": 180
+    },
+    {
+     "sku": "cable-tie-200",
+     "quantity": 60
+    }
+   ]
+  },
+  {
+   "id": "PED-2026-0100",
+   "supplier": "SUP-4",
+   "day": "2026-12-01",
+   "lines": [
+    {
+     "sku": "cable-tie-200",
+     "quantity": 40
+    },
+    {
+     "sku": "nut-m6",
+     "quantity": 50
+    },
+    {
+     "sku": "screw-m6",
+     "quantity": 140
+    },
+    {
+     "sku": "washer-8",
+     "quantity": 70
+    }
+   ]
+  },
+  {
+   "id": "PED-2026-0101",
+   "supplier": "SUP-3",
+   "day": "2026-12-02",
+   "lines": [
+    {
+     "sku": "glue-ca",
+     "quantity": 10
+    },
+    {
+     "sku": "washer-8",
+     "quantity": 40
+    }
+   ]
+  },
+  {
+   "id": "PED-2026-0102",
+   "supplier": "SUP-1",
+   "day": "2026-12-07",
+   "lines": [
+    {
+     "sku": "anchor-8",
+     "quantity": 110
+    },
+    {
+     "sku": "nut-m8-nyloc",
+     "quantity": 90
+    },
+    {
+     "sku": "nut-m6-nyloc",
+     "quantity": 30
+    }
+   ]
+  },
+  {
+   "id": "PED-2026-0103",
+   "supplier": "SUP-2",
+   "day": "2026-12-08",
+   "lines": [
+    {
+     "sku": "anchor-8",
+     "quantity": 50
+    },
+    {
+     "sku": "washer-8-spring",
+     "quantity": 70
+    },
+    {
+     "sku": "nut-m6",
+     "quantity": 180
+    },
+    {
+     "sku": "nut-m8",
+     "quantity": 90
+    }
+   ]
+  },
+  {
+   "id": "PED-2026-0104",
+   "supplier": "SUP-2",
+   "day": "2026-12-10",
+   "lines": [
+    {
+     "sku": "washer-8-spring",
+     "quantity": 30
+    },
+    {
+     "sku": "hinge-60",
+     "quantity": 200
+    }
+   ]
+  },
+  {
+   "id": "PED-2026-0105",
+   "supplier": "SUP-3",
+   "day": "2026-12-14",
+   "lines": [
+    {
+     "sku": "tape-ptfe",
+     "quantity": 160
+    },
+    {
+     "sku": "washer-6",
+     "quantity": 20
+    }
+   ]
+  },
+  {
+   "id": "PED-2026-0106",
+   "supplier": "SUP-1",
+   "day": "2026-12-15",
+   "lines": [
+    {
+     "sku": "washer-8",
+     "quantity": 90
+    },
+    {
+     "sku": "screw-m10",
+     "quantity": 140
+    }
+   ]
+  },
+  {
+   "id": "PED-2026-0107",
+   "supplier": "SUP-4",
+   "day": "2026-12-22",
+   "lines": [
+    {
+     "sku": "nut-m6-nyloc",
+     "quantity": 70
+    }
+   ]
+  },
+  {
+   "id": "PED-2026-0108",
+   "supplier": "SUP-3",
+   "day": "2026-12-23",
+   "lines": [
+    {
+     "sku": "washer-6",
+     "quantity": 160
+    }
+   ]
+  },
+  {
+   "id": "PED-2026-0109",
+   "supplier": "SUP-4",
+   "day": "2026-12-25",
+   "lines": [
+    {
+     "sku": "glue-ca",
+     "quantity": 110
+    },
+    {
+     "sku": "bracket-t",
+     "quantity": 120
+    },
+    {
+     "sku": "screw-m6-40",
+     "quantity": 70
+    },
+    {
+     "sku": "cable-tie-200",
+     "quantity": 180
+    }
+   ]
+  }
+ ],
+ "deliveries": [
+  {
+   "id": "ALB-2026-0001",
+   "order": "PED-2026-0001",
+   "day": "2026-01-07",
+   "lines": [
+    {
+     "sku": "rivet-4",
+     "quantity": 140
+    },
+    {
+     "sku": "anchor-8",
+     "quantity": 190
+    }
+   ]
+  },
+  {
+   "id": "ALB-2026-0002",
+   "order": "PED-2026-0002",
+   "day": "2026-01-10",
+   "lines": [
+    {
+     "sku": "washer-8",
+     "quantity": 28
+    }
+   ]
+  },
+  {
+   "id": "ALB-2026-0003",
+   "order": "PED-2026-0003",
+   "day": "2026-01-08",
+   "lines": [
+    {
+     "sku": "washer-8-spring",
+     "quantity": 170
+    },
+    {
+     "sku": "bracket-l",
+     "quantity": 30
+    },
+    {
+     "sku": "tape-ptfe",
+     "quantity": 110
+    }
+   ]
+  },
+  {
+   "id": "ALB-2026-0004",
+   "order": "PED-2026-0004",
+   "day": "2026-01-11",
+   "lines": [
+    {
+     "sku": "glue-ca",
+     "quantity": 120
+    }
+   ]
+  },
+  {
+   "id": "ALB-2026-0005",
+   "order": "PED-2026-0005",
+   "day": "2026-01-14",
+   "lines": [
+    {
+     "sku": "hinge-80",
+     "quantity": 170
+    },
+    {
+     "sku": "rivet-4",
+     "quantity": 90
+    },
+    {
+     "sku": "hinge-60",
+     "quantity": 140
+    },
+    {
+     "sku": "bracket-l",
+     "quantity": 190
+    }
+   ]
+  },
+  {
+   "id": "ALB-2026-0006",
+   "order": "PED-2026-0006",
+   "day": "2026-01-26",
+   "lines": [
+    {
+     "sku": "nut-m8-nyloc",
+     "quantity": 150
+    },
+    {
+     "sku": "screw-m10",
+     "quantity": 160
+    },
+    {
+     "sku": "cable-tie-200",
+     "quantity": 180
+    },
+    {
+     "sku": "glue-ca",
+     "quantity": 90
+    }
+   ]
+  },
+  {
+   "id": "ALB-2026-0007",
+   "order": "PED-2026-0007",
+   "day": "2026-02-01",
+   "lines": [
+    {
+     "sku": "washer-6",
+     "quantity": 50
+    },
+    {
+     "sku": "screw-m6",
+     "quantity": 200
+    },
+    {
+     "sku": "screw-m6-40",
+     "quantity": 150
+    }
+   ]
+  },
+  {
+   "id": "ALB-2026-0008",
+   "order": "PED-2026-0008",
+   "day": "2026-01-29",
+   "lines": [
+    {
+     "sku": "hinge-80",
+     "quantity": 20
+    },
+    {
+     "sku": "hinge-60",
+     "quantity": 100
+    },
+    {
+     "sku": "bracket-t",
+     "quantity": 110
+    },
+    {
+     "sku": "anchor-8",
+     "quantity": 150
+    }
+   ]
+  },
+  {
+   "id": "ALB-2026-0009",
+   "order": "PED-2026-0009",
+   "day": "2026-02-07",
+   "lines": [
+    {
+     "sku": "hinge-60",
+     "quantity": 70
+    },
+    {
+     "sku": "washer-8-spring",
+     "quantity": 140
+    },
+    {
+     "sku": "screw-m10",
+     "quantity": 50
+    }
+   ]
+  },
+  {
+   "id": "ALB-2026-0010",
+   "order": "PED-2026-0010",
+   "day": "2026-02-11",
+   "lines": [
+    {
+     "sku": "anchor-8",
+     "quantity": 90
+    }
+   ]
+  },
+  {
+   "id": "ALB-2026-0011",
+   "order": "PED-2026-0011",
+   "day": "2026-02-08",
+   "lines": [
+    {
+     "sku": "anchor-8",
+     "quantity": 160
+    },
+    {
+     "sku": "nut-m8-nyloc",
+     "quantity": 190
+    }
+   ]
+  },
+  {
+   "id": "ALB-2026-0012",
+   "order": "PED-2026-0012",
+   "day": "2026-02-14",
+   "lines": [
+    {
+     "sku": "nut-m6",
+     "quantity": 10
+    },
+    {
+     "sku": "hinge-80",
+     "quantity": 40
+    },
+    {
+     "sku": "nut-m6-nyloc",
+     "quantity": 130
+    },
+    {
+     "sku": "bracket-l",
+     "quantity": 30
+    }
+   ]
+  },
+  {
+   "id": "ALB-2026-0013",
+   "order": "PED-2026-0013",
+   "day": "2026-02-21",
+   "lines": [
+    {
+     "sku": "cable-tie-300",
+     "quantity": 110
+    },
+    {
+     "sku": "washer-8",
+     "quantity": 40
+    },
+    {
+     "sku": "bracket-flat",
+     "quantity": 160
+    }
+   ]
+  },
+  {
+   "id": "ALB-2026-0014",
+   "order": "PED-2026-0014",
+   "day": "2026-02-21",
+   "lines": [
+    {
+     "sku": "rivet-4",
+     "quantity": 30
+    },
+    {
+     "sku": "nut-m8-nyloc",
+     "quantity": 180
+    },
+    {
+     "sku": "cable-tie-300",
+     "quantity": 130
+    },
+    {
+     "sku": "glue-ca",
+     "quantity": 20
+    }
+   ]
+  },
+  {
+   "id": "ALB-2026-0015",
+   "order": "PED-2026-0015",
+   "day": "2026-02-22",
+   "lines": [
+    {
+     "sku": "glue-ca",
+     "quantity": 170
+    },
+    {
+     "sku": "cable-tie-300",
+     "quantity": 70
+    },
+    {
+     "sku": "screw-m6",
+     "quantity": 170
+    },
+    {
+     "sku": "nut-m6",
+     "quantity": 50
+    }
+   ]
+  },
+  {
+   "id": "ALB-2026-0016",
+   "order": "PED-2026-0016",
+   "day": "2026-02-23",
+   "lines": [
+    {
+     "sku": "bracket-l",
+     "quantity": 100
+    }
+   ]
+  },
+  {
+   "id": "ALB-2026-0017",
+   "order": "PED-2026-0017",
+   "day": "2026-03-01",
+   "lines": [
+    {
+     "sku": "hinge-80",
+     "quantity": 40
+    },
+    {
+     "sku": "hinge-60",
+     "quantity": 170
+    },
+    {
+     "sku": "bracket-flat",
+     "quantity": 170
+    }
+   ]
+  },
+  {
+   "id": "ALB-2026-0018",
+   "order": "PED-2026-0018",
+   "day": "2026-03-07",
+   "lines": [
+    {
+     "sku": "washer-8-spring",
+     "quantity": 60
+    }
+   ]
+  },
+  {
+   "id": "ALB-2026-0019",
+   "order": "PED-2026-0019",
+   "day": "2026-03-14",
+   "lines": [
+    {
+     "sku": "cable-tie-300",
+     "quantity": 40
+    },
+    {
+     "sku": "anchor-8",
+     "quantity": 90
+    },
+    {
+     "sku": "screw-m6-40",
+     "quantity": 40
+    }
+   ]
+  },
+  {
+   "id": "ALB-2026-0020",
+   "order": "PED-2026-0020",
+   "day": "2026-03-16",
+   "lines": [
+    {
+     "sku": "washer-6",
+     "quantity": 100
+    },
+    {
+     "sku": "anchor-10",
+     "quantity": 110
+    },
+    {
+     "sku": "screw-m8",
+     "quantity": 60
+    }
+   ]
+  },
+  {
+   "id": "ALB-2026-0021",
+   "order": "PED-2026-0021",
+   "day": "2026-03-19",
+   "lines": [
+    {
+     "sku": "screw-m10",
+     "quantity": 80
+    }
+   ]
+  },
+  {
+   "id": "ALB-2026-0022",
+   "order": "PED-2026-0022",
+   "day": "2026-03-26",
+   "lines": [
+    {
+     "sku": "bracket-l",
+     "quantity": 120
+    }
+   ]
+  },
+  {
+   "id": "ALB-2026-0023",
+   "order": "PED-2026-0023",
+   "day": "2026-04-02",
+   "lines": [
+    {
+     "sku": "tape-ptfe",
+     "quantity": 140
+    }
+   ]
+  },
+  {
+   "id": "ALB-2026-0024",
+   "order": "PED-2026-0024",
+   "day": "2026-04-05",
+   "lines": [
+    {
+     "sku": "anchor-10",
+     "quantity": 110
+    },
+    {
+     "sku": "screw-m6",
+     "quantity": 70
+    },
+    {
+     "sku": "anchor-8",
+     "quantity": 180
+    }
+   ]
+  },
+  {
+   "id": "ALB-2026-0025",
+   "order": "PED-2026-0025",
+   "day": "2026-04-08",
+   "lines": [
+    {
+     "sku": "hinge-80",
+     "quantity": 200
+    },
+    {
+     "sku": "washer-8-spring",
+     "quantity": 100
+    }
+   ]
+  },
+  {
+   "id": "ALB-2026-0026",
+   "order": "PED-2026-0026",
+   "day": "2026-04-12",
+   "lines": [
+    {
+     "sku": "cable-tie-300",
+     "quantity": 180
+    },
+    {
+     "sku": "nut-m8-nyloc",
+     "quantity": 10
+    },
+    {
+     "sku": "nut-m6",
+     "quantity": 180
+    },
+    {
+     "sku": "nut-m8",
+     "quantity": 180
+    }
+   ]
+  },
+  {
+   "id": "ALB-2026-0027",
+   "order": "PED-2026-0027",
+   "day": "2026-04-10",
+   "lines": [
+    {
+     "sku": "washer-6",
+     "quantity": 190
+    },
+    {
+     "sku": "washer-10",
+     "quantity": 30
+    },
+    {
+     "sku": "nut-m6",
+     "quantity": 60
+    },
+    {
+     "sku": "cable-tie-200",
+     "quantity": 180
+    }
+   ]
+  },
+  {
+   "id": "ALB-2026-0028",
+   "order": "PED-2026-0028",
+   "day": "2026-04-16",
+   "lines": [
+    {
+     "sku": "hinge-60",
+     "quantity": 80
+    },
+    {
+     "sku": "screw-m6-40",
+     "quantity": 170
+    }
+   ]
+  },
+  {
+   "id": "ALB-2026-0029",
+   "order": "PED-2026-0029",
+   "day": "2026-04-20",
+   "lines": [
+    {
+     "sku": "washer-10",
+     "quantity": 120
+    },
+    {
+     "sku": "nut-m6-nyloc",
+     "quantity": 150
+    },
+    {
+     "sku": "washer-8-spring",
+     "quantity": 150
+    }
+   ]
+  },
+  {
+   "id": "ALB-2026-0030",
+   "order": "PED-2026-0030",
+   "day": "2026-04-22",
+   "lines": [
+    {
+     "sku": "hinge-60",
+     "quantity": 120
+    },
+    {
+     "sku": "screw-m6",
+     "quantity": 170
+    }
+   ]
+  },
+  {
+   "id": "ALB-2026-0031",
+   "order": "PED-2026-0031",
+   "day": "2026-04-19",
+   "lines": [
+    {
+     "sku": "nut-m6",
+     "quantity": 40
+    },
+    {
+     "sku": "glue-ca",
+     "quantity": 10
+    },
+    {
+     "sku": "tape-ptfe",
+     "quantity": 180
+    }
+   ]
+  },
+  {
+   "id": "ALB-2026-0032",
+   "order": "PED-2026-0032",
+   "day": "2026-04-28",
+   "lines": [
+    {
+     "sku": "screw-m8",
+     "quantity": 50
+    }
+   ]
+  },
+  {
+   "id": "ALB-2026-0033",
+   "order": "PED-2026-0033",
+   "day": "2026-05-01",
+   "lines": [
+    {
+     "sku": "anchor-8",
+     "quantity": 50
+    },
+    {
+     "sku": "washer-8",
+     "quantity": 130
+    },
+    {
+     "sku": "washer-8-spring",
+     "quantity": 70
+    }
+   ]
+  },
+  {
+   "id": "ALB-2026-0034",
+   "order": "PED-2026-0034",
+   "day": "2026-05-04",
+   "lines": [
+    {
+     "sku": "screw-m10",
+     "quantity": 110
+    }
+   ]
+  },
+  {
+   "id": "ALB-2026-0035",
+   "order": "PED-2026-0035",
+   "day": "2026-05-07",
+   "lines": [
+    {
+     "sku": "washer-8-spring",
+     "quantity": 100
+    }
+   ]
+  },
+  {
+   "id": "ALB-2026-0036",
+   "order": "PED-2026-0036",
+   "day": "2026-05-08",
+   "lines": [
+    {
+     "sku": "washer-6",
+     "quantity": 40
+    },
+    {
+     "sku": "rivet-4",
+     "quantity": 120
+    },
+    {
+     "sku": "washer-8",
+     "quantity": 160
+    },
+    {
+     "sku": "cable-tie-200",
+     "quantity": 160
+    }
+   ]
+  },
+  {
+   "id": "ALB-2026-0037",
+   "order": "PED-2026-0037",
+   "day": "2026-05-13",
+   "lines": [
+    {
+     "sku": "screw-m8",
+     "quantity": 30
+    }
+   ]
+  },
+  {
+   "id": "ALB-2026-0038",
+   "order": "PED-2026-0038",
+   "day": "2026-05-14",
+   "lines": [
+    {
+     "sku": "hinge-80",
+     "quantity": 160
+    },
+    {
+     "sku": "anchor-8",
+     "quantity": 130
+    },
+    {
+     "sku": "washer-10",
+     "quantity": 110
+    },
+    {
+     "sku": "tape-ptfe",
+     "quantity": 60
+    }
+   ]
+  },
+  {
+   "id": "ALB-2026-0039",
+   "order": "PED-2026-0039",
+   "day": "2026-05-19",
+   "lines": [
+    {
+     "sku": "nut-m6",
+     "quantity": 190
+    },
+    {
+     "sku": "bracket-flat",
+     "quantity": 50
+    }
+   ]
+  },
+  {
+   "id": "ALB-2026-0040",
+   "order": "PED-2026-0040",
+   "day": "2026-05-22",
+   "lines": [
+    {
+     "sku": "nut-m8-nyloc",
+     "quantity": 180
+    },
+    {
+     "sku": "washer-10",
+     "quantity": 40
+    },
+    {
+     "sku": "nut-m6",
+     "quantity": 90
+    }
+   ]
+  },
+  {
+   "id": "ALB-2026-0041",
+   "order": "PED-2026-0041",
+   "day": "2026-05-23",
+   "lines": [
+    {
+     "sku": "washer-10",
+     "quantity": 180
+    },
+    {
+     "sku": "screw-m10",
+     "quantity": 170
+    },
+    {
+     "sku": "cable-tie-300",
+     "quantity": 70
+    },
+    {
+     "sku": "hinge-60",
+     "quantity": 140
+    }
+   ]
+  },
+  {
+   "id": "ALB-2026-0042",
+   "order": "PED-2026-0042",
+   "day": "2026-05-26",
+   "lines": [
+    {
+     "sku": "washer-10",
+     "quantity": 200
+    },
+    {
+     "sku": "anchor-10",
+     "quantity": 140
+    }
+   ]
+  },
+  {
+   "id": "ALB-2026-0043",
+   "order": "PED-2026-0043",
+   "day": "2026-05-26",
+   "lines": [
+    {
+     "sku": "cable-tie-300",
+     "quantity": 55
+    }
+   ]
+  },
+  {
+   "id": "ALB-2026-0044",
+   "order": "PED-2026-0044",
+   "day": "2026-05-31",
+   "lines": [
+    {
+     "sku": "screw-m10",
+     "quantity": 50
+    }
+   ]
+  },
+  {
+   "id": "ALB-2026-0045",
+   "order": "PED-2026-0045",
+   "day": "2026-06-03",
+   "lines": [
+    {
+     "sku": "anchor-8",
+     "quantity": 90
+    },
+    {
+     "sku": "screw-m6",
+     "quantity": 140
+    }
+   ]
+  },
+  {
+   "id": "ALB-2026-0046",
+   "order": "PED-2026-0046",
+   "day": "2026-06-05",
+   "lines": [
+    {
+     "sku": "rivet-4",
+     "quantity": 160
+    },
+    {
+     "sku": "hinge-60",
+     "quantity": 110
+    },
+    {
+     "sku": "washer-6",
+     "quantity": 90
+    }
+   ]
+  },
+  {
+   "id": "ALB-2026-0047",
+   "order": "PED-2026-0047",
+   "day": "2026-06-08",
+   "lines": [
+    {
+     "sku": "washer-8-spring",
+     "quantity": 180
+    },
+    {
+     "sku": "washer-6",
+     "quantity": 130
+    }
+   ]
+  },
+  {
+   "id": "ALB-2026-0048",
+   "order": "PED-2026-0048",
+   "day": "2026-06-28",
+   "lines": [
+    {
+     "sku": "nut-m8",
+     "quantity": 60
+    },
+    {
+     "sku": "screw-m8",
+     "quantity": 90
+    },
+    {
+     "sku": "anchor-8",
+     "quantity": 170
+    }
+   ]
+  },
+  {
+   "id": "ALB-2026-0049",
+   "order": "PED-2026-0049",
+   "day": "2026-06-27",
+   "lines": [
+    {
+     "sku": "nut-m6-nyloc",
+     "quantity": 170
+    },
+    {
+     "sku": "bracket-t",
+     "quantity": 170
+    }
+   ]
+  },
+  {
+   "id": "ALB-2026-0050",
+   "order": "PED-2026-0050",
+   "day": "2026-06-29",
+   "lines": [
+    {
+     "sku": "cable-tie-200",
+     "quantity": 200
+    },
+    {
+     "sku": "bracket-l",
+     "quantity": 180
+    },
+    {
+     "sku": "anchor-8",
+     "quantity": 70
+    }
+   ]
+  },
+  {
+   "id": "ALB-2026-0051",
+   "order": "PED-2026-0051",
+   "day": "2026-07-03",
+   "lines": [
+    {
+     "sku": "nut-m6",
+     "quantity": 100
+    }
+   ]
+  },
+  {
+   "id": "ALB-2026-0052",
+   "order": "PED-2026-0052",
+   "day": "2026-07-06",
+   "lines": [
+    {
+     "sku": "nut-m8",
+     "quantity": 50
+    }
+   ]
+  },
+  {
+   "id": "ALB-2026-0053",
+   "order": "PED-2026-0053",
+   "day": "2026-07-06",
+   "lines": [
+    {
+     "sku": "bracket-flat",
+     "quantity": 140
+    }
+   ]
+  },
+  {
+   "id": "ALB-2026-0054",
+   "order": "PED-2026-0054",
+   "day": "2026-07-12",
+   "lines": [
+    {
+     "sku": "screw-m10",
+     "quantity": 120
+    }
+   ]
+  },
+  {
+   "id": "ALB-2026-0055",
+   "order": "PED-2026-0055",
+   "day": "2026-07-10",
+   "lines": [
+    {
+     "sku": "bracket-t",
+     "quantity": 140
+    }
+   ]
+  },
+  {
+   "id": "ALB-2026-0056",
+   "order": "PED-2026-0056",
+   "day": "2026-07-13",
+   "lines": [
+    {
+     "sku": "anchor-8",
+     "quantity": 140
+    },
+    {
+     "sku": "bracket-t",
+     "quantity": 150
+    }
+   ]
+  },
+  {
+   "id": "ALB-2026-0057",
+   "order": "PED-2026-0057",
+   "day": "2026-07-12",
+   "lines": [
+    {
+     "sku": "nut-m6-nyloc",
+     "quantity": 70
+    }
+   ]
+  },
+  {
+   "id": "ALB-2026-0058",
+   "order": "PED-2026-0058",
+   "day": "2026-07-16",
+   "lines": [
+    {
+     "sku": "cable-tie-200",
+     "quantity": 70
+    },
+    {
+     "sku": "bracket-t",
+     "quantity": 140
+    }
+   ]
+  },
+  {
+   "id": "ALB-2026-0059",
+   "order": "PED-2026-0059",
+   "day": "2026-07-19",
+   "lines": [
+    {
+     "sku": "screw-m6",
+     "quantity": 90
+    },
+    {
+     "sku": "hinge-60",
+     "quantity": 120
+    },
+    {
+     "sku": "hinge-80",
+     "quantity": 160
+    },
+    {
+     "sku": "bracket-flat",
+     "quantity": 50
+    }
+   ]
+  },
+  {
+   "id": "ALB-2026-0060",
+   "order": "PED-2026-0060",
+   "day": "2026-07-26",
+   "lines": [
+    {
+     "sku": "washer-6",
+     "quantity": 150
+    },
+    {
+     "sku": "cable-tie-300",
+     "quantity": 150
+    },
+    {
+     "sku": "screw-m8",
+     "quantity": 120
+    }
+   ]
+  },
+  {
+   "id": "ALB-2026-0061",
+   "order": "PED-2026-0061",
+   "day": "2026-07-28",
+   "lines": [
+    {
+     "sku": "screw-m8",
+     "quantity": 170
+    }
+   ]
+  },
+  {
+   "id": "ALB-2026-0062",
+   "order": "PED-2026-0062",
+   "day": "2026-08-02",
+   "lines": [
+    {
+     "sku": "screw-m6",
+     "quantity": 130
+    },
+    {
+     "sku": "screw-m10",
+     "quantity": 30
+    }
+   ]
+  },
+  {
+   "id": "ALB-2026-0063",
+   "order": "PED-2026-0063",
+   "day": "2026-08-10",
+   "lines": [
+    {
+     "sku": "glue-ca",
+     "quantity": 160
+    },
+    {
+     "sku": "nut-m6",
+     "quantity": 80
+    },
+    {
+     "sku": "washer-8",
+     "quantity": 110
+    }
+   ]
+  },
+  {
+   "id": "ALB-2026-0064",
+   "order": "PED-2026-0064",
+   "day": "2026-08-10",
+   "lines": [
+    {
+     "sku": "screw-m6-40",
+     "quantity": 60
+    },
+    {
+     "sku": "hinge-60",
+     "quantity": 150
+    },
+    {
+     "sku": "nut-m8-nyloc",
+     "quantity": 70
+    },
+    {
+     "sku": "rivet-4",
+     "quantity": 40
+    }
+   ]
+  },
+  {
+   "id": "ALB-2026-0065",
+   "order": "PED-2026-0065",
+   "day": "2026-08-09",
+   "lines": [
+    {
+     "sku": "tape-ptfe",
+     "quantity": 50
+    },
+    {
+     "sku": "screw-m6-40",
+     "quantity": 100
+    },
+    {
+     "sku": "hinge-80",
+     "quantity": 80
+    },
+    {
+     "sku": "bracket-flat",
+     "quantity": 170
+    }
+   ]
+  },
+  {
+   "id": "ALB-2026-0066",
+   "order": "PED-2026-0066",
+   "day": "2026-08-10",
+   "lines": [
+    {
+     "sku": "anchor-10",
+     "quantity": 120
+    }
+   ]
+  },
+  {
+   "id": "ALB-2026-0067",
+   "order": "PED-2026-0067",
+   "day": "2026-08-19",
+   "lines": [
+    {
+     "sku": "nut-m6-nyloc",
+     "quantity": 90
+    },
+    {
+     "sku": "screw-m6-40",
+     "quantity": 60
+    }
+   ]
+  },
+  {
+   "id": "ALB-2026-0068",
+   "order": "PED-2026-0068",
+   "day": "2026-08-19",
+   "lines": [
+    {
+     "sku": "glue-ca",
+     "quantity": 180
+    },
+    {
+     "sku": "cable-tie-200",
+     "quantity": 40
+    }
+   ]
+  },
+  {
+   "id": "ALB-2026-0069",
+   "order": "PED-2026-0069",
+   "day": "2026-08-21",
+   "lines": [
+    {
+     "sku": "hinge-60",
+     "quantity": 100
+    }
+   ]
+  },
+  {
+   "id": "ALB-2026-0070",
+   "order": "PED-2026-0070",
+   "day": "2026-08-27",
+   "lines": [
+    {
+     "sku": "rivet-4",
+     "quantity": 160
+    },
+    {
+     "sku": "cable-tie-200",
+     "quantity": 90
+    },
+    {
+     "sku": "screw-m6-40",
+     "quantity": 30
+    }
+   ]
+  },
+  {
+   "id": "ALB-2026-0071",
+   "order": "PED-2026-0071",
+   "day": "2026-08-27",
+   "lines": [
+    {
+     "sku": "nut-m8-nyloc",
+     "quantity": 150
+    },
+    {
+     "sku": "anchor-8",
+     "quantity": 17
+    },
+    {
+     "sku": "bracket-l",
+     "quantity": 80
+    }
+   ]
+  },
+  {
+   "id": "ALB-2026-0072",
+   "order": "PED-2026-0072",
+   "day": "2026-09-01",
+   "lines": [
+    {
+     "sku": "nut-m8-nyloc",
+     "quantity": 180
+    },
+    {
+     "sku": "nut-m8",
+     "quantity": 70
+    }
+   ]
+  },
+  {
+   "id": "ALB-2026-0073",
+   "order": "PED-2026-0073",
+   "day": "2026-09-04",
+   "lines": [
+    {
+     "sku": "washer-8-spring",
+     "quantity": 30
+    }
+   ]
+  },
+  {
+   "id": "ALB-2026-0074",
+   "order": "PED-2026-0074",
+   "day": "2026-09-05",
+   "lines": [
+    {
+     "sku": "nut-m8",
+     "quantity": 40
+    },
+    {
+     "sku": "hinge-60",
+     "quantity": 50
+    },
+    {
+     "sku": "anchor-8",
+     "quantity": 6
+    }
+   ]
+  },
+  {
+   "id": "ALB-2026-0075",
+   "order": "PED-2026-0075",
+   "day": "2026-09-05",
+   "lines": [
+    {
+     "sku": "tape-ptfe",
+     "quantity": 190
+    }
+   ]
+  },
+  {
+   "id": "ALB-2026-0076",
+   "order": "PED-2026-0076",
+   "day": "2026-09-18",
+   "lines": [
+    {
+     "sku": "washer-10",
+     "quantity": 60
+    }
+   ]
+  },
+  {
+   "id": "ALB-2026-0077",
+   "order": "PED-2026-0077",
+   "day": "2026-09-19",
+   "lines": [
+    {
+     "sku": "screw-m10",
+     "quantity": 200
+    },
+    {
+     "sku": "screw-m8",
+     "quantity": 170
+    },
+    {
+     "sku": "nut-m6",
+     "quantity": 100
+    },
+    {
+     "sku": "screw-m6",
+     "quantity": 50
+    }
+   ]
+  },
+  {
+   "id": "ALB-2026-0078",
+   "order": "PED-2026-0078",
+   "day": "2026-09-20",
+   "lines": [
+    {
+     "sku": "cable-tie-200",
+     "quantity": 40
+    },
+    {
+     "sku": "screw-m6",
+     "quantity": 40
+    },
+    {
+     "sku": "bracket-flat",
+     "quantity": 80
+    },
+    {
+     "sku": "anchor-10",
+     "quantity": 110
+    }
+   ]
+  },
+  {
+   "id": "ALB-2026-0079",
+   "order": "PED-2026-0079",
+   "day": "2026-09-20",
+   "lines": [
+    {
+     "sku": "washer-6",
+     "quantity": 200
+    },
+    {
+     "sku": "bracket-flat",
+     "quantity": 140
+    },
+    {
+     "sku": "tape-ptfe",
+     "quantity": 160
+    }
+   ]
+  },
+  {
+   "id": "ALB-2026-0080",
+   "order": "PED-2026-0080",
+   "day": "2026-09-21",
+   "lines": [
+    {
+     "sku": "nut-m8-nyloc",
+     "quantity": 60
+    },
+    {
+     "sku": "glue-ca",
+     "quantity": 40
+    },
+    {
+     "sku": "cable-tie-300",
+     "quantity": 80
+    },
+    {
+     "sku": "washer-10",
+     "quantity": 130
+    }
+   ]
+  },
+  {
+   "id": "ALB-2026-0081",
+   "order": "PED-2026-0081",
+   "day": "2026-10-01",
+   "lines": [
+    {
+     "sku": "bracket-flat",
+     "quantity": 170
+    },
+    {
+     "sku": "nut-m8-nyloc",
+     "quantity": 100
+    },
+    {
+     "sku": "nut-m8",
+     "quantity": 20
+    }
+   ]
+  },
+  {
+   "id": "ALB-2026-0082",
+   "order": "PED-2026-0082",
+   "day": "2026-10-05",
+   "lines": [
+    {
+     "sku": "cable-tie-300",
+     "quantity": 20
+    },
+    {
+     "sku": "screw-m6-40",
+     "quantity": 200
+    },
+    {
+     "sku": "rivet-4",
+     "quantity": 170
+    },
+    {
+     "sku": "washer-8",
+     "quantity": 110
+    }
+   ]
+  },
+  {
+   "id": "ALB-2026-0083",
+   "order": "PED-2026-0083",
+   "day": "2026-10-16",
+   "lines": [
+    {
+     "sku": "hinge-80",
+     "quantity": 170
+    },
+    {
+     "sku": "nut-m8-nyloc",
+     "quantity": 140
+    },
+    {
+     "sku": "screw-m6",
+     "quantity": 130
+    },
+    {
+     "sku": "bracket-t",
+     "quantity": 200
+    }
+   ]
+  },
+  {
+   "id": "ALB-2026-0084",
+   "order": "PED-2026-0084",
+   "day": "2026-10-16",
+   "lines": [
+    {
+     "sku": "nut-m8-nyloc",
+     "quantity": 70
+    }
+   ]
+  },
+  {
+   "id": "ALB-2026-0085",
+   "order": "PED-2026-0085",
+   "day": "2026-10-20",
+   "lines": [
+    {
+     "sku": "screw-m6",
+     "quantity": 40
+    },
+    {
+     "sku": "anchor-8",
+     "quantity": 40
+    }
+   ]
+  },
+  {
+   "id": "ALB-2026-0086",
+   "order": "PED-2026-0086",
+   "day": "2026-10-21",
+   "lines": [
+    {
+     "sku": "nut-m8-nyloc",
+     "quantity": 40
+    },
+    {
+     "sku": "washer-10",
+     "quantity": 30
+    },
+    {
+     "sku": "washer-8",
+     "quantity": 110
+    },
+    {
+     "sku": "screw-m6",
+     "quantity": 50
+    }
+   ]
+  },
+  {
+   "id": "ALB-2026-0087",
+   "order": "PED-2026-0087",
+   "day": "2026-10-23",
+   "lines": [
+    {
+     "sku": "rivet-4",
+     "quantity": 30
+    },
+    {
+     "sku": "nut-m8",
+     "quantity": 120
+    },
+    {
+     "sku": "screw-m10",
+     "quantity": 80
+    }
+   ]
+  },
+  {
+   "id": "ALB-2026-0088",
+   "order": "PED-2026-0088",
+   "day": "2026-11-02",
+   "lines": [
+    {
+     "sku": "bracket-t",
+     "quantity": 13
+    },
+    {
+     "sku": "screw-m8",
+     "quantity": 150
+    },
+    {
+     "sku": "bracket-flat",
+     "quantity": 160
+    },
+    {
+     "sku": "hinge-60",
+     "quantity": 120
+    }
+   ]
+  },
+  {
+   "id": "ALB-2026-0089",
+   "order": "PED-2026-0089",
+   "day": "2026-10-31",
+   "lines": [
+    {
+     "sku": "glue-ca",
+     "quantity": 80
+    },
+    {
+     "sku": "anchor-8",
+     "quantity": 140
+    },
+    {
+     "sku": "hinge-80",
+     "quantity": 40
+    }
+   ]
+  },
+  {
+   "id": "ALB-2026-0090",
+   "order": "PED-2026-0090",
+   "day": "2026-11-03",
+   "lines": [
+    {
+     "sku": "glue-ca",
+     "quantity": 80
+    }
+   ]
+  },
+  {
+   "id": "ALB-2026-0091",
+   "order": "PED-2026-0091",
+   "day": "2026-11-11",
+   "lines": [
+    {
+     "sku": "tape-ptfe",
+     "quantity": 170
+    },
+    {
+     "sku": "rivet-4",
+     "quantity": 60
+    }
+   ]
+  },
+  {
+   "id": "ALB-2026-0092",
+   "order": "PED-2026-0092",
+   "day": "2026-11-09",
+   "lines": [
+    {
+     "sku": "bracket-t",
+     "quantity": 70
+    },
+    {
+     "sku": "tape-ptfe",
+     "quantity": 190
+    },
+    {
+     "sku": "washer-6",
+     "quantity": 150
+    }
+   ]
+  },
+  {
+   "id": "ALB-2026-0093",
+   "order": "PED-2026-0093",
+   "day": "2026-11-13",
+   "lines": [
+    {
+     "sku": "screw-m6",
+     "quantity": 200
+    },
+    {
+     "sku": "nut-m6-nyloc",
+     "quantity": 200
+    }
+   ]
+  },
+  {
+   "id": "ALB-2026-0094",
+   "order": "PED-2026-0094",
+   "day": "2026-11-14",
+   "lines": [
+    {
+     "sku": "rivet-4",
+     "quantity": 120
+    },
+    {
+     "sku": "bracket-l",
+     "quantity": 140
+    },
+    {
+     "sku": "cable-tie-300",
+     "quantity": 150
+    },
+    {
+     "sku": "screw-m10",
+     "quantity": 190
+    }
+   ]
+  },
+  {
+   "id": "ALB-2026-0095",
+   "order": "PED-2026-0095",
+   "day": "2026-11-17",
+   "lines": [
+    {
+     "sku": "hinge-60",
+     "quantity": 140
+    },
+    {
+     "sku": "screw-m6",
+     "quantity": 150
+    },
+    {
+     "sku": "washer-8-spring",
+     "quantity": 15
+    }
+   ]
+  },
+  {
+   "id": "ALB-2026-0096",
+   "order": "PED-2026-0096",
+   "day": "2026-11-18",
+   "lines": [
+    {
+     "sku": "washer-6",
+     "quantity": 90
+    },
+    {
+     "sku": "bracket-l",
+     "quantity": 9
+    },
+    {
+     "sku": "washer-8",
+     "quantity": 70
+    },
+    {
+     "sku": "glue-ca",
+     "quantity": 70
+    }
+   ]
+  },
+  {
+   "id": "ALB-2026-0097",
+   "order": "PED-2026-0097",
+   "day": "2026-11-25",
+   "lines": [
+    {
+     "sku": "nut-m6",
+     "quantity": 80
+    },
+    {
+     "sku": "screw-m10",
+     "quantity": 40
+    },
+    {
+     "sku": "bracket-t",
+     "quantity": 30
+    }
+   ]
+  },
+  {
+   "id": "ALB-2026-0098",
+   "order": "PED-2026-0098",
+   "day": "2026-11-30",
+   "lines": [
+    {
+     "sku": "washer-8",
+     "quantity": 140
+    }
+   ]
+  },
+  {
+   "id": "ALB-2026-0099",
+   "order": "PED-2026-0099",
+   "day": "2026-12-03",
+   "lines": [
+    {
+     "sku": "washer-6",
+     "quantity": 180
+    },
+    {
+     "sku": "cable-tie-200",
+     "quantity": 60
+    }
+   ]
+  },
+  {
+   "id": "ALB-2026-0100",
+   "order": "PED-2026-0100",
+   "day": "2026-12-05",
+   "lines": [
+    {
+     "sku": "cable-tie-200",
+     "quantity": 40
+    },
+    {
+     "sku": "nut-m6",
+     "quantity": 50
+    },
+    {
+     "sku": "screw-m6",
+     "quantity": 140
+    },
+    {
+     "sku": "washer-8",
+     "quantity": 70
+    }
+   ]
+  },
+  {
+   "id": "ALB-2026-0101",
+   "order": "PED-2026-0101",
+   "day": "2026-12-05",
+   "lines": [
+    {
+     "sku": "glue-ca",
+     "quantity": 10
+    },
+    {
+     "sku": "washer-8",
+     "quantity": 40
+    }
+   ]
+  },
+  {
+   "id": "ALB-2026-0102",
+   "order": "PED-2026-0102",
+   "day": "2026-12-11",
+   "lines": [
+    {
+     "sku": "anchor-8",
+     "quantity": 110
+    },
+    {
+     "sku": "nut-m8-nyloc",
+     "quantity": 90
+    },
+    {
+     "sku": "nut-m6-nyloc",
+     "quantity": 30
+    }
+   ]
+  },
+  {
+   "id": "ALB-2026-0103",
+   "order": "PED-2026-0103",
+   "day": "2026-12-15",
+   "lines": [
+    {
+     "sku": "anchor-8",
+     "quantity": 50
+    },
+    {
+     "sku": "washer-8-spring",
+     "quantity": 70
+    },
+    {
+     "sku": "nut-m6",
+     "quantity": 96
+    },
+    {
+     "sku": "nut-m8",
+     "quantity": 90
+    }
+   ]
+  },
+  {
+   "id": "ALB-2026-0104",
+   "order": "PED-2026-0104",
+   "day": "2026-12-13",
+   "lines": [
+    {
+     "sku": "washer-8-spring",
+     "quantity": 30
+    },
+    {
+     "sku": "hinge-60",
+     "quantity": 200
+    }
+   ]
+  },
+  {
+   "id": "ALB-2026-0105",
+   "order": "PED-2026-0105",
+   "day": "2026-12-18",
+   "lines": [
+    {
+     "sku": "tape-ptfe",
+     "quantity": 160
+    }
+   ]
+  },
+  {
+   "id": "ALB-2026-0106",
+   "order": "PED-2026-0106",
+   "day": "2026-12-17",
+   "lines": [
+    {
+     "sku": "washer-8",
+     "quantity": 90
+    },
+    {
+     "sku": "screw-m10",
+     "quantity": 140
+    }
+   ]
+  },
+  {
+   "id": "ALB-2026-0107",
+   "order": "PED-2026-0107",
+   "day": "2026-12-28",
+   "lines": [
+    {
+     "sku": "nut-m6-nyloc",
+     "quantity": 55
+    }
+   ]
+  },
+  {
+   "id": "ALB-2026-0108",
+   "order": "PED-2026-0108",
+   "day": "2026-12-29",
+   "lines": [
+    {
+     "sku": "washer-6",
+     "quantity": 160
+    }
+   ]
+  },
+  {
+   "id": "ALB-2026-0109",
+   "order": "PED-2026-0109",
+   "day": "2026-12-29",
+   "lines": [
+    {
+     "sku": "glue-ca",
+     "quantity": 110
+    },
+    {
+     "sku": "bracket-t",
+     "quantity": 120
+    },
+    {
+     "sku": "screw-m6-40",
+     "quantity": 70
+    },
+    {
+     "sku": "cable-tie-200",
+     "quantity": 180
+    }
+   ]
+  }
+ ],
+ "incidents": [
+  {
+   "id": "INC-2026-001",
+   "day": "2026-01-10",
+   "supplier": "SUP-1",
+   "order": "PED-2026-0002",
+   "delivery": "ALB-2026-0002",
+   "text": "Faltaron 12 unidades de arandela plana de 8 mm (washer-8): llegaron 28 de 40."
+  },
+  {
+   "id": "INC-2026-002",
+   "day": "2026-02-07",
+   "supplier": "SUP-1",
+   "order": "PED-2026-0009",
+   "delivery": "ALB-2026-0009",
+   "text": "El palé llegó con el embalaje roto; la mercancía estaba bien."
+  },
+  {
+   "id": "INC-2026-003",
+   "day": "2026-02-21",
+   "supplier": "SUP-3",
+   "order": "PED-2026-0014",
+   "delivery": "ALB-2026-0014",
+   "text": "El palé llegó con el embalaje roto; la mercancía estaba bien."
+  },
+  {
+   "id": "INC-2026-004",
+   "day": "2026-03-14",
+   "supplier": "SUP-3",
+   "order": "PED-2026-0019",
+   "delivery": "ALB-2026-0019",
+   "text": "En lugar de tuerca hexagonal M6 (nut-m6) mandaron tornillo hexagonal M6 x 40 (screw-m6-40), 40 unidades."
+  },
+  {
+   "id": "INC-2026-005",
+   "day": "2026-03-26",
+   "supplier": "SUP-4",
+   "order": "PED-2026-0022",
+   "delivery": "ALB-2026-0022",
+   "text": "Sirvieron 10 unidades de más de escuadra de refuerzo en L (bracket-l)."
+  },
+  {
+   "id": "INC-2026-006",
+   "day": "2026-05-04",
+   "supplier": "SUP-2",
+   "order": "PED-2026-0034",
+   "delivery": "ALB-2026-0034",
+   "text": "En lugar de tuerca hexagonal M8 (nut-m8) mandaron tornillo hexagonal M10 x 40 (screw-m10), 110 unidades."
+  },
+  {
+   "id": "INC-2026-007",
+   "day": "2026-05-26",
+   "supplier": "SUP-2",
+   "order": "PED-2026-0043",
+   "delivery": "ALB-2026-0043",
+   "text": "Faltaron 35 unidades de brida de nailon de 300 mm (cable-tie-300): llegaron 55 de 90."
+  },
+  {
+   "id": "INC-2026-008",
+   "day": "2026-06-03",
+   "supplier": "SUP-4",
+   "order": "PED-2026-0045",
+   "delivery": "ALB-2026-0045",
+   "text": "En lugar de tornillo hexagonal M10 x 40 (screw-m10) mandaron taco de nailon de 8 mm (anchor-8), 90 unidades."
+  },
+  {
+   "id": "INC-2026-009",
+   "day": "2026-06-05",
+   "supplier": "SUP-3",
+   "order": "PED-2026-0046",
+   "delivery": "ALB-2026-0046",
+   "text": "El transportista no traía el albarán impreso; lo enviaron después por correo."
+  },
+  {
+   "id": "INC-2026-010",
+   "day": "2026-06-08",
+   "supplier": "SUP-4",
+   "order": "PED-2026-0047",
+   "delivery": "ALB-2026-0047",
+   "text": "Sirvieron 10 unidades de más de arandela grower de 8 mm (washer-8-spring)."
+  },
+  {
+   "id": "INC-2026-011",
+   "day": "2026-07-03",
+   "supplier": "SUP-1",
+   "order": "PED-2026-0051",
+   "delivery": "ALB-2026-0051",
+   "text": "En lugar de arandela plana de 6 mm (washer-6) mandaron tuerca hexagonal M6 (nut-m6), 100 unidades."
+  },
+  {
+   "id": "INC-2026-012",
+   "day": "2026-08-02",
+   "supplier": "SUP-3",
+   "order": "PED-2026-0062",
+   "delivery": "ALB-2026-0062",
+   "text": "El palé llegó con el embalaje roto; la mercancía estaba bien."
+  },
+  {
+   "id": "INC-2026-013",
+   "day": "2026-08-21",
+   "supplier": "SUP-1",
+   "order": "PED-2026-0069",
+   "delivery": "ALB-2026-0069",
+   "text": "No llegó ninguna unidad de brida de nailon de 200 mm (cable-tie-200); venía en el pedido."
+  },
+  {
+   "id": "INC-2026-014",
+   "day": "2026-08-27",
+   "supplier": "SUP-1",
+   "order": "PED-2026-0071",
+   "delivery": "ALB-2026-0071",
+   "text": "Faltaron 13 unidades de taco de nailon de 8 mm (anchor-8): llegaron 17 de 30."
+  },
+  {
+   "id": "INC-2026-015",
+   "day": "2026-09-05",
+   "supplier": "SUP-2",
+   "order": "PED-2026-0074",
+   "delivery": "ALB-2026-0074",
+   "text": "Faltaron 4 unidades de taco de nailon de 8 mm (anchor-8): llegaron 6 de 10."
+  },
+  {
+   "id": "INC-2026-016",
+   "day": "2026-10-20",
+   "supplier": "SUP-2",
+   "order": "PED-2026-0085",
+   "delivery": "ALB-2026-0085",
+   "text": "No llegó ninguna unidad de tornillo hexagonal M8 x 30 (screw-m8); venía en el pedido."
+  },
+  {
+   "id": "INC-2026-017",
+   "day": "2026-11-02",
+   "supplier": "SUP-1",
+   "order": "PED-2026-0088",
+   "delivery": "ALB-2026-0088",
+   "text": "Faltaron 7 unidades de escuadra de unión en T (bracket-t): llegaron 13 de 20."
+  },
+  {
+   "id": "INC-2026-018",
+   "day": "2026-11-14",
+   "supplier": "SUP-4",
+   "order": "PED-2026-0094",
+   "delivery": "ALB-2026-0094",
+   "text": "El transportista no traía el albarán impreso; lo enviaron después por correo."
+  },
+  {
+   "id": "INC-2026-019",
+   "day": "2026-11-17",
+   "supplier": "SUP-3",
+   "order": "PED-2026-0095",
+   "delivery": "ALB-2026-0095",
+   "text": "Faltaron 5 unidades de arandela grower de 8 mm (washer-8-spring): llegaron 15 de 20."
+  },
+  {
+   "id": "INC-2026-020",
+   "day": "2026-11-18",
+   "supplier": "SUP-3",
+   "order": "PED-2026-0096",
+   "delivery": "ALB-2026-0096",
+   "text": "Faltaron 1 unidades de escuadra de refuerzo en L (bracket-l): llegaron 9 de 10."
+  },
+  {
+   "id": "INC-2026-021",
+   "day": "2026-12-15",
+   "supplier": "SUP-2",
+   "order": "PED-2026-0103",
+   "delivery": "ALB-2026-0103",
+   "text": "Faltaron 84 unidades de tuerca hexagonal M6 (nut-m6): llegaron 96 de 180."
+  },
+  {
+   "id": "INC-2026-022",
+   "day": "2026-12-18",
+   "supplier": "SUP-3",
+   "order": "PED-2026-0105",
+   "delivery": "ALB-2026-0105",
+   "text": "No llegó ninguna unidad de arandela plana de 6 mm (washer-6); venía en el pedido."
+  },
+  {
+   "id": "INC-2026-023",
+   "day": "2026-12-28",
+   "supplier": "SUP-4",
+   "order": "PED-2026-0107",
+   "delivery": "ALB-2026-0107",
+   "text": "Faltaron 15 unidades de tuerca autoblocante M6 con arandela de nailon (nut-m6-nyloc): llegaron 55 de 70."
+  }
+ ]
+}
