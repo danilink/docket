@@ -4,7 +4,15 @@ import pytest
 
 from docket.cost import Spend, Usage
 from docket.documents import DeliveryNote, Line, Sku
-from docket.metrics import CaseResult, Decision, score, score_by_tag, spend_of, wilson
+from docket.metrics import (
+    CaseResult,
+    Decision,
+    score,
+    score_by_tag,
+    spend_by_decision,
+    spend_of,
+    wilson,
+)
 
 
 @pytest.mark.parametrize(
@@ -107,3 +115,14 @@ def test_the_spend_of_several_cases_is_their_sum() -> None:
     second = replace(result("refused", None), spend=Spend(3, Usage(900, 0)))
 
     assert spend_of([first, second]) == Spend(4, Usage(1200, 40))
+
+
+def test_the_spend_is_split_by_decision() -> None:
+    accepted = replace(result("accepted", EXPECTED), spend=Spend(1, Usage(300, 40)))
+    refused = replace(result("refused", None), spend=Spend(2, Usage(900, 80)))
+    again = replace(result("refused", None), spend=Spend(2, Usage(800, 70)))
+
+    assert spend_by_decision([accepted, refused, again]) == {
+        "accepted": Spend(1, Usage(300, 40)),
+        "refused": Spend(4, Usage(1700, 150)),
+    }

@@ -144,6 +144,15 @@ def spend_of(results: Iterable[CaseResult]) -> Spend:
     return spent
 
 
+def spend_by_decision(results: Iterable[CaseResult]) -> dict[Decision, Spend]:
+    """The spend of the cases that ended in each decision (lesson 6.1 exercise): what is spent on
+    a refused document buys no automatic result, and a person still has to read it."""
+    groups: dict[Decision, Spend] = {}
+    for result in results:
+        groups[result.decision] = groups.get(result.decision, NOTHING) + result.spend
+    return groups
+
+
 def score_by_tag(results: Sequence[CaseResult]) -> dict[str, Scorecard]:
     """A scorecard for each tag of the dataset (lesson 5.2 exercise): a change that helps one
     kind of case and hurts another can leave the total where it was."""
