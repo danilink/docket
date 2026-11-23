@@ -6,6 +6,7 @@ Usage: uv run python scripts/eval.py run --kinds text --name repairs-1
        uv run python scripts/eval.py noise evals/runs/<run>.json evals/runs/<run>.json ...
        uv run python scripts/eval.py gate evals/baseline.json evals/runs/<run>.json
        uv run python scripts/eval.py check     # the quick subset and the gate: the git hook
+       uv run python scripts/eval.py costs evals/runs/<run>.json
 
 Runs go to evals/runs/ (ignored by git); the baseline, evals/baseline.json, and the noise
 measured for it, evals/noise.json, are versioned. `gate` exits with 1 if the change must stop.
@@ -25,11 +26,12 @@ import httpx2
 from scorecard import report
 
 import docket.llm as llm
+from docket.cost import PRICES, cost
 from docket.evals import run_case
 from docket.golden import GoldenCase, digest, parse_golden
 from docket.llm import LlmToolExtractor, create_client
 from docket.metering import Meter
-from docket.metrics import CaseResult, score
+from docket.metrics import CaseResult, score, spend_of
 from docket.ollama import reachable
 from docket.regressions import (
     NoiseRecord,
@@ -204,6 +206,33 @@ async def model_answers(url: str) -> bool:
         return await reachable(client)
 
 
+def show_costs(path: Path) -> None:
+    """What a delivery note costs on each path: calls, tokens and seconds, and what those tokens
+    would cost at the prices of the table, as a rough idea: they are counted by the local model."""
+    cases = load_cases()
+    kinds = {case.id: case.kind for case in cases}
+    results = results_of(load_run(path), cases)
+    groups: dict[str, list[CaseResult]] = {}
+    for result in results:
+        groups.setdefault(kinds[result.case_id], []).append(result)
+    priced = {name: pricing for name, pricing in PRICES.items() if pricing.input > 0}
+    print(
+        f"{'kind':>12} {'docs':>5} {'calls':>6} {'in':>7} {'out':>5} {'seconds':>8}  "
+        + "  ".join(f"{name.removeprefix('claude-'):>10}" for name in priced)
+    )
+    for kind, group in [*groups.items(), ("all", results)]:
+        count = len(group)
+        spent = spend_of(group)
+        seconds = sum(result.seconds for result in group) / count
+        dollars = [cost(spent.usage, pricing) / count * 1000 for pricing in priced.values()]
+        print(
+            f"{kind:>12} {count:>5} {spent.calls / count:>6.1f} {spent.usage.input / count:>7.0f} "
+            f"{spent.usage.output / count:>5.0f} {seconds:>8.1f}  "
+            + "  ".join(f"{amount:>10.2f}" for amount in dollars)
+        )
+    print("\nper document; the last columns, dollars per 1000 documents at the table's prices")
+
+
 def check() -> None:
     """The git hook: the quick subset of the baseline's kinds, then the gate against it."""
     url = Settings().model_url
@@ -240,6 +269,8 @@ def main() -> None:
     gate_parser.add_argument("baseline", type=Path)
     gate_parser.add_argument("candidate", type=Path)
     commands.add_parser("check", help="the quick subset and the gate, for a git hook")
+    costs_parser = commands.add_parser("costs", help="what a delivery note costs, by kind")
+    costs_parser.add_argument("run", type=Path)
     args = parser.parse_args()
 
     match args.command:
@@ -256,6 +287,8 @@ def main() -> None:
             check_gate(args.baseline, args.candidate)
         case "check":
             check()
+        case "costs":
+            show_costs(args.run)
         case _:
             parser.error(f"unknown command {args.command!r}")
 

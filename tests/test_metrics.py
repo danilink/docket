@@ -4,7 +4,7 @@ import pytest
 
 from docket.cost import Spend, Usage
 from docket.documents import DeliveryNote, Line, Sku
-from docket.metrics import CaseResult, Decision, score, score_by_tag, wilson
+from docket.metrics import CaseResult, Decision, score, score_by_tag, spend_of, wilson
 
 
 @pytest.mark.parametrize(
@@ -100,3 +100,10 @@ def test_the_spend_is_averaged_per_document() -> None:
         card.input_tokens_per_document,
         card.output_tokens_per_document,
     ) == (1.5, 500, 70)
+
+
+def test_the_spend_of_several_cases_is_their_sum() -> None:
+    first = replace(result("accepted", EXPECTED), spend=Spend(1, Usage(300, 40)))
+    second = replace(result("refused", None), spend=Spend(3, Usage(900, 0)))
+
+    assert spend_of([first, second]) == Spend(4, Usage(1200, 40))
