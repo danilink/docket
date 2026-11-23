@@ -109,6 +109,7 @@ async def run(
         enlarge=images.enlarge,
         second_reading=images.second_reading,
         max_width=images.max_width,
+        escalate=images.escalate,
     )
     started = datetime.now(UTC)
     results: list[CaseResult] = []
@@ -287,6 +288,9 @@ def main() -> None:
     run_parser.add_argument("--no-enlarge", action="store_true", help="images as they are")
     run_parser.add_argument("--single-reading", action="store_true", help="read images once")
     run_parser.add_argument(
+        "--escalate", action="store_true", help="read enlarged only to confirm an acceptance"
+    )
+    run_parser.add_argument(
         "--max-width", type=int, default=AS_ADOPTED.max_width, help="no image wider than this"
     )
     baseline_parser = commands.add_parser("baseline", help="make a run the baseline")
@@ -311,6 +315,7 @@ def main() -> None:
                 enlarge=not args.no_enlarge,
                 second_reading=not args.single_reading,
                 max_width=args.max_width,
+                escalate=args.escalate,
             )
             asyncio.run(run(args.kinds.split(","), args.repairs, args.name, args.quick, images))
         case "baseline":

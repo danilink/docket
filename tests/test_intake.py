@@ -1,3 +1,5 @@
+import pytest
+
 from docket.batch import ReadError
 from docket.bench_pdfs import scanned_pdf, text_pdf
 from docket.comparison import Match, NotOrdered, Shortage
@@ -235,3 +237,42 @@ async def test_as_adopted_no_image_goes_wider_than_640() -> None:
 
     assert size_of(wide)[0] > 640
     assert [size_of(seen)[0] for seen in viewer.images] == [640, 640]
+
+
+READINGS = {"right": NOTE_JSON, "short": OTHER_JSON, "broken": "not json"}
+
+
+@pytest.mark.parametrize("plain", READINGS)
+@pytest.mark.parametrize("enlarged", READINGS)
+async def test_escalating_accepts_exactly_what_reading_twice_accepts(
+    plain: str, enlarged: str
+) -> None:
+    twice = await check(ScriptedViewer([READINGS[enlarged], READINGS[plain]]), png(), "image/png")
+    escalated = await check(
+        ScriptedViewer([READINGS[plain], READINGS[enlarged]]),
+        png(),
+        "image/png",
+        ImageOptions(escalate=True),
+    )
+
+    assert isinstance(escalated, Accepted) == isinstance(twice, Accepted)
+
+
+async def test_a_first_reading_that_would_not_be_accepted_is_not_read_again() -> None:
+    viewer = ScriptedViewer([OTHER_JSON])
+
+    outcome = await check(viewer, png(), "image/png", ImageOptions(escalate=True))
+
+    assert isinstance(outcome, ToReview)
+    assert viewer.calls == 1
+
+
+async def test_a_first_reading_that_would_be_accepted_is_confirmed_enlarged() -> None:
+    viewer = ScriptedViewer([NOTE_JSON, NOTE_JSON])
+    image = Image(png(), "image/png")
+
+    outcome = await check(viewer, image.data, "image/png", ImageOptions(escalate=True))
+
+    assert isinstance(outcome, Accepted)
+    widths = [size_of(seen)[0] for seen in viewer.images]
+    assert widths == [size_of(image)[0], 2 * size_of(image)[0]]

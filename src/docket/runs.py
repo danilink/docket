@@ -47,6 +47,7 @@ class RunConfig(BaseModel, frozen=True, extra="forbid"):
     enlarge: bool = True
     second_reading: bool = True
     max_width: int | None = None
+    escalate: bool = False
     """How images went to the model (lesson 6.2); the defaults are the options adopted in 4.5."""
 
 
