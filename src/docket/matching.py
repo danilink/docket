@@ -127,3 +127,21 @@ def match_quality(decided: Sequence[tuple[Matched | Unsure, Sku | None]]) -> Mat
             case Unsure():
                 unsure += 1
     return MatchQuality(right, wrong, unsure)
+
+
+def best_rule(measured: Sequence[tuple[MatchRule, MatchQuality]]) -> MatchRule | None:
+    """Among the rules that let no wrong match through, the one with most right matches; on a
+    tie, the least demanding, which fits the few labelled queries least (lesson 7.3 exercise).
+    None if every rule lets a wrong match through."""
+    safe = [(rule, quality) for rule, quality in measured if quality.wrong == 0]
+    if not safe:
+        return None
+    return max(
+        safe,
+        key=lambda pair: (pair[1].right, -pair[0].min_margin, -pair[0].min_similarity),
+    )[0]
+
+
+ADOPTED_RULE = MatchRule(min_margin=0.04)
+"""The rule measured in lesson 7.3: 9 of 14 catalog texts matched, no wrong match, the five
+texts out of the catalog sent to a person. Measured on 19 queries; lesson 7.5 checks it on more."""
