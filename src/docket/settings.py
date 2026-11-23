@@ -39,6 +39,10 @@ class Settings(BaseSettings):
     only queue up in the server, where the timeout counts the wait and gives up on notes it never
     started. A provider with many servers takes more, up to its rate limits."""
 
+    max_calls: int = Field(default=3, ge=1)
+    """Model calls one document may make, retries and repairs included (lesson 6.6). The golden
+    dataset never needs more than 2; past this, the document goes to a person."""
+
     attempts: int = Field(default=3, ge=1)
     """Times the extractor is called before a document is given up as failed."""
 
