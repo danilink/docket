@@ -13,7 +13,13 @@ from typing import Literal, Protocol
 from docket.catalog import CatalogItem, embedding_text
 from docket.documents import Sku
 from docket.embeddings import Embedder, Vector
-from docket.lexical import decide_lexical, distance, lexical_ranking, looks_like_sku
+from docket.lexical import (
+    decide_lexical,
+    distance,
+    lexical_ranking,
+    looks_like_sku,
+    normalize,
+)
 from docket.llm import CallFailure
 
 
@@ -114,14 +120,16 @@ def decide_hybrid(
 ) -> Matched | Unsure:
     """Letters first for what looks like a SKU, meaning for the rest (lesson 7.4).
 
-    A text with the shape of a SKU that is clearly close to one of the catalog, counting the
-    letters the reader confuses, is that SKU. Anything else, descriptions and SKUs with no clear
-    neighbour, is decided by the embeddings with the rule of lesson 7.3.
+    A text with the shape of a SKU once normalized ("WASHER 8" is "washer-8") that is clearly
+    close to one of the catalog, counting the letters the reader confuses, is that SKU.
+    Anything else, descriptions and SKUs with no clear neighbour, is decided by the embeddings
+    with the rule of lesson 7.3.
     """
-    if looks_like_sku(text):
-        sku = decide_lexical(lexical_ranking(text, skus))
+    written = normalize(text)
+    if looks_like_sku(written):
+        sku = decide_lexical(lexical_ranking(written, skus))
         if sku is not None:
-            return Matched(sku, 1.0 - distance(text, sku), method="lexical")
+            return Matched(sku, 1.0 - distance(written, sku), method="lexical")
     return decide_match(ranked, rule)
 
 

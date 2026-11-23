@@ -24,6 +24,15 @@ MIN_GAP = 0.5
 SKU_SHAPE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)+$")
 
 
+SEPARATORS = re.compile(r"[\s_.\-]+")
+
+
+def normalize(text: str) -> str:
+    """A text written as the catalog writes SKUs (lesson 7.4 exercise): lowercase, with blanks,
+    underscores, dots and repeated hyphens turned into one hyphen, and none at the ends."""
+    return SEPARATORS.sub("-", text.strip().lower()).strip("-")
+
+
 def looks_like_sku(text: str) -> bool:
     """Whether a text has the shape of a SKU: words of letters and digits joined by hyphens."""
     return SKU_SHAPE.fullmatch(text) is not None
