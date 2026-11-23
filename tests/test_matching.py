@@ -9,6 +9,7 @@ from docket.matching import (
     MatchRule,
     Unsure,
     best_rule,
+    decide_hybrid,
     decide_match,
     index_catalog,
     match_quality,
@@ -149,3 +150,30 @@ def test_the_best_rule_lets_no_wrong_match_through_and_most_right_ones() -> None
 
 def test_with_no_rule_free_of_wrong_matches_there_is_none() -> None:
     assert best_rule([(MatchRule(), MatchQuality(right=10, wrong=1, unsure=0))]) is None
+
+
+CATALOG_SKUS = [Sku(sku) for sku in ("washer-6", "washer-8", "nut-m6", "screw-m6")]
+
+
+def test_a_misread_sku_is_matched_by_its_letters_when_the_embedding_is_unsure() -> None:
+    ranked = [(Sku("washer-6"), 0.63), (Sku("washer-8"), 0.62)]
+
+    decision = decide_hybrid("washer-b", ranked, CATALOG_SKUS, MatchRule(min_margin=0.04))
+
+    assert decision == Matched(Sku("washer-8"), 0.75, method="lexical")
+
+
+def test_a_description_is_matched_by_its_meaning() -> None:
+    ranked = [(Sku("nut-m6"), 0.79), (Sku("screw-m6"), 0.74)]
+
+    decision = decide_hybrid("tuerca M6", ranked, CATALOG_SKUS, MatchRule(min_margin=0.04))
+
+    assert decision == Matched(Sku("nut-m6"), 0.79)
+
+
+def test_a_sku_with_no_clear_neighbour_is_left_to_the_embedding() -> None:
+    ranked = [(Sku("washer-6"), 0.70), (Sku("washer-8"), 0.69)]
+
+    decision = decide_hybrid("washer-9", ranked, CATALOG_SKUS, MatchRule(min_margin=0.04))
+
+    assert isinstance(decision, Unsure)
