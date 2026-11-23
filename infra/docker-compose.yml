@@ -1,0 +1,24 @@
+# Postgres with pgvector for Docket's catalog vectors (lesson 7.2).
+# Up:   docker compose -f infra/docker-compose.yml up -d --wait
+# Down: docker compose -f infra/docker-compose.yml down   (add -v to delete the data)
+services:
+  db:
+    image: pgvector/pgvector:pg17
+    container_name: docket-db
+    environment:
+      POSTGRES_USER: docket
+      POSTGRES_PASSWORD: docket
+      POSTGRES_DB: docket
+    ports:
+      - "127.0.0.1:5434:5432"
+    volumes:
+      - docket-db:/var/lib/postgresql/data
+      - ./initdb:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U docket -d docket"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  docket-db:

@@ -16,6 +16,7 @@ def test_without_environment_the_defaults_are_used() -> None:
     assert settings.concurrency == 1
     assert settings.attempts == 3
     assert settings.embedding_model == "granite-embedding:278m"
+    assert settings.database_url.endswith("@localhost:5434/docket")
 
 
 def test_settings_are_read_from_the_environment_with_prefix(

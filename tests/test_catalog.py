@@ -1,0 +1,20 @@
+from pathlib import Path
+
+from docket.catalog import CatalogItem, embedding_text, parse_catalog, parse_queries
+from docket.documents import Sku
+
+CATALOG = Path(__file__).parent.parent / "catalog"
+
+
+def test_the_text_of_an_item_carries_its_sku_and_its_description() -> None:
+    item = CatalogItem(sku=Sku("nut-m6"), description="Tuerca hexagonal M6, acero zincado")
+
+    assert embedding_text(item) == "nut-m6: Tuerca hexagonal M6, acero zincado"
+
+
+def test_the_catalog_and_its_queries_parse() -> None:
+    items = parse_catalog((CATALOG / "items.jsonl").read_text(encoding="utf-8"))
+    queries = parse_queries((CATALOG / "queries.jsonl").read_text(encoding="utf-8"))
+
+    assert len(items) == 24
+    assert {query.sku for query in queries} <= {item.sku for item in items}

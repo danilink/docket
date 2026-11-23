@@ -27,6 +27,9 @@ class Settings(BaseSettings):
     embedding_model: str = "granite-embedding:278m"
     """Model that turns texts into vectors (lesson 7.1): multilingual, Spanish among them."""
 
+    database_url: str = "postgresql://docket:docket@localhost:5434/docket"
+    """Docket's Postgres with pgvector, for the catalog's vectors (lesson 7.2)."""
+
     model_key: SecretStr = SecretStr("ollama")
     """Access key. Ollama does not check it; a paid provider does."""
 
