@@ -28,15 +28,18 @@ async def main() -> None:
     ):
         store = CatalogStore(connection)
         await store.ensure_schema()
-        failure = await index_catalog(
+        indexed = await index_catalog(
             items,
             OllamaEmbedder(client, settings.embedding_model),
             store,
             model=settings.embedding_model,
         )
-    if failure is not None:
-        raise SystemExit(f"not indexed: {failure}")
-    print(f"{len(items)} articles indexed with {settings.embedding_model}")
+    if not isinstance(indexed, int):
+        raise SystemExit(f"not indexed: {indexed}")
+    print(
+        f"{len(items)} articles; {indexed} embedded with {settings.embedding_model}, "
+        f"{len(items) - indexed} unchanged"
+    )
 
 
 if __name__ == "__main__":

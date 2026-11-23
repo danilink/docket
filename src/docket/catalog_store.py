@@ -73,6 +73,13 @@ class CatalogStore:
                 ],
             )
 
+    async def digests(self, *, model: str) -> dict[Sku, str]:
+        """The digest of the text each article's vector was made from, for one model."""
+        cursor = await self.connection.execute(
+            "SELECT sku, text_digest FROM catalog_items WHERE model = %s", (model,)
+        )
+        return {Sku(str(sku)): str(digest) for sku, digest in await cursor.fetchall()}
+
     async def nearest(self, vector: Vector, *, model: str, k: int) -> list[tuple[Sku, float]]:
         """The `k` articles nearest to the vector, among those of the same model, with their
         cosine similarity, the closest first."""
