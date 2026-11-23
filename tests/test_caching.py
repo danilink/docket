@@ -3,9 +3,10 @@ import json
 import httpx2
 from anthropic import AsyncAnthropic
 
-from docket.caching import CachingExtractor, first_difference
+from docket.caching import CachingExtractor, CachingImageReader, first_difference
+from docket.images import Image
 from docket.llm import LlmToolExtractor, Unavailable
-from tests.doubles import FailingExtractor, InstantExtractor, model_reply
+from tests.doubles import FailingExtractor, InstantExtractor, ScriptedViewer, model_reply
 
 
 def test_two_bodies_that_differ_in_the_system_prompt_differ_there() -> None:
@@ -80,3 +81,24 @@ async def test_the_oldest_reply_goes_when_the_cache_is_full() -> None:
         await cache(text)
 
     assert inner.calls == ["a", "b", "c", "a"]
+
+
+async def test_an_image_read_before_is_answered_without_a_call() -> None:
+    viewer = ScriptedViewer(["ALB-1", "ALB-2"])
+    cache = CachingImageReader(viewer, version="v1")
+    photo, other = Image(b"photo", "image/png"), Image(b"other", "image/png")
+
+    assert await cache.read_image(photo) == "ALB-1"
+    assert await cache.read_image(photo) == "ALB-1"
+    assert await cache.read_image(other) == "ALB-2"
+    assert viewer.calls == 2
+
+
+async def test_the_same_bytes_as_another_type_are_another_image() -> None:
+    viewer = ScriptedViewer(["ALB-1", "ALB-2"])
+    cache = CachingImageReader(viewer, version="v1")
+
+    await cache.read_image(Image(b"same", "image/png"))
+    await cache.read_image(Image(b"same", "image/jpeg"))
+
+    assert viewer.calls == 2
