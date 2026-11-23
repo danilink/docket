@@ -17,10 +17,17 @@ from docket.documents import Sku
 from docket.extraction import SimulatedExtractor
 from docket.images import render_text, system_font
 from docket.llm import LlmExtractor, LlmToolExtractor
+from docket.matching import CatalogMatcher, Matched
 from docket.ollama import OllamaStructuredExtractor
 from docket.settings import Settings
 from tests.conftest import MakeClient
-from tests.doubles import InstantExtractor, ScriptedViewer, UnresponsiveExtractor
+from tests.doubles import (
+    FixedExtractor,
+    InstantExtractor,
+    ScriptedViewer,
+    TableMatcher,
+    UnresponsiveExtractor,
+)
 
 ORDER = {
     "reference": "ped-1042",
@@ -488,3 +495,34 @@ async def test_check_document_keeps_to_the_budget_of_calls(settings: Settings) -
 
     assert reply.json()["decision"] == "to_review"
     assert viewer.calls == 1
+
+
+async def test_check_resolves_the_skus_with_the_matcher_it_was_given(settings: Settings) -> None:
+    misread = '{"reference": "ALB-1", "lines": [{"sku": "screw-mb", "quantity": 20}]}'
+    matcher = TableMatcher(
+        frozenset({"screw-m6"}), {"screw-mb": Matched(Sku("screw-m6"), 0.75, method="lexical")}
+    )
+    app = create_app(settings, FixedExtractor(misread), matcher=matcher)
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://docket") as client:
+        reply = await client.post(
+            "/delivery-notes/check", json={"document": "ALB-1", "order": CHECK_ORDER}
+        )
+
+    body = reply.json()
+    assert body["decision"] == "to_review"
+    assert "SKU corrected: screw-mb -> screw-m6 (lexical)" in body["reasons"]
+
+
+@pytest.mark.integration
+async def test_with_matching_on_the_app_opens_its_matcher_at_startup(settings: Settings) -> None:
+    on = settings.model_copy(
+        update={
+            "match_catalog": True,
+            "database_url": "postgresql://docket:docket@localhost:5434/docket_test",
+        }
+    )
+    app = create_app(on, InstantExtractor())
+
+    async with app.router.lifespan_context(app):
+        assert isinstance(app.state.matcher, CatalogMatcher)
+    assert app.state.matcher is None

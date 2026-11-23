@@ -3,7 +3,13 @@
 from fastapi import APIRouter, HTTPException, Request
 
 from docket.amounts import with_vat
-from docket.api.dependencies import ExtractorDep, RepairerDep, SettingsDep, ViewerDep
+from docket.api.dependencies import (
+    ExtractorDep,
+    MatcherDep,
+    RepairerDep,
+    SettingsDep,
+    ViewerDep,
+)
 from docket.api.schemas import (
     CheckDocumentRequest,
     CheckRequest,
@@ -148,6 +154,7 @@ async def check_delivery_note_against_order(
     extractor: ExtractorDep,
     viewer: ViewerDep,
     repairer: RepairerDep,
+    matcher: MatcherDep,
 ) -> CheckResponse:
     """Reads a delivery note from its text, compares it with its order, and decides what to do."""
     budgeted = within_budget(settings.max_calls, extractor, viewer, repairer)
@@ -160,6 +167,7 @@ async def check_delivery_note_against_order(
         backoff=settings.backoff,
         repairer=budgeted.repairer,
         repairs=settings.check_repairs,
+        matcher=matcher,
     )
     return to_check_response(outcome)
 
@@ -171,6 +179,7 @@ async def check_document_against_order(
     extractor: ExtractorDep,
     viewer: ViewerDep,
     repairer: RepairerDep,
+    matcher: MatcherDep,
 ) -> CheckResponse:
     """Reads a delivery note from a file (a PDF, or a photo), compares it with its order, and
     decides what to do."""
@@ -186,5 +195,6 @@ async def check_document_against_order(
         backoff=settings.backoff,
         repairer=budgeted.repairer,
         repairs=settings.check_repairs,
+        matcher=matcher,
     )
     return to_check_response(outcome)
