@@ -10,7 +10,7 @@ uv run ruff format --check . && uv run ruff check .
 uv run pyright                     # strict; zero errors
 docker compose -f infra/docker-compose.yml up -d --wait   # Postgres with pgvector, port 5434
 uv run pytest                      # excludes `slow` and `llm`; needs the Postgres up
-uv run pytest -m "not integration" # without the Postgres
+uv run pytest -m "not slow and not llm and not integration"   # without the Postgres (-m replaces the default)
 uv run pytest --cov                # fails under 95 %
 uv run pytest -m llm               # tests that call the real local model
 ```
