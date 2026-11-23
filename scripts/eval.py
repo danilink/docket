@@ -205,6 +205,8 @@ def check_gate(baseline_path: Path, candidate_path: Path) -> None:
     problems = noise_problems(noise, baseline.config.dataset)
     if problems:
         raise SystemExit("cannot decide: " + "; ".join(problems))
+    for warning in warnings(baseline.config, candidate.config):
+        print(f"warning: {warning}")
     before = results_of(baseline, cases)
     if candidate.config.subset == "quick" or set(candidate.config.kinds) < set(
         baseline.config.kinds
