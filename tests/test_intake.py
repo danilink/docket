@@ -166,7 +166,7 @@ async def test_two_readings_that_differ_send_the_photo_to_review() -> None:
     outcome = await check(ScriptedViewer([NOTE_JSON, OTHER_JSON]), png(), "image/png")
 
     assert isinstance(outcome, ToReview)
-    assert outcome.reasons == ("two readings of the image differ",)
+    assert "two readings of the image differ" in outcome.reasons
 
 
 async def test_a_scanned_pdf_goes_the_image_way() -> None:
@@ -197,7 +197,7 @@ async def test_by_default_the_first_reading_is_of_the_image_enlarged() -> None:
     viewer = ScriptedViewer([NOTE_JSON, NOTE_JSON])
     image = Image(png(), "image/png")
 
-    await check(viewer, image.data, "image/png")
+    await check(viewer, image.data, "image/png", ImageOptions(escalate=False))
 
     (width, _), (enlarged, _) = size_of(image), size_of(viewer.images[0])
     assert enlarged == 2 * width
@@ -247,7 +247,12 @@ READINGS = {"right": NOTE_JSON, "short": OTHER_JSON, "broken": "not json"}
 async def test_escalating_accepts_exactly_what_reading_twice_accepts(
     plain: str, enlarged: str
 ) -> None:
-    twice = await check(ScriptedViewer([READINGS[enlarged], READINGS[plain]]), png(), "image/png")
+    twice = await check(
+        ScriptedViewer([READINGS[enlarged], READINGS[plain]]),
+        png(),
+        "image/png",
+        ImageOptions(escalate=False),
+    )
     escalated = await check(
         ScriptedViewer([READINGS[plain], READINGS[enlarged]]),
         png(),
@@ -276,3 +281,12 @@ async def test_a_first_reading_that_would_be_accepted_is_confirmed_enlarged() ->
     assert isinstance(outcome, Accepted)
     widths = [size_of(seen)[0] for seen in viewer.images]
     assert widths == [size_of(image)[0], 2 * size_of(image)[0]]
+
+
+async def test_as_adopted_a_reading_that_would_not_be_accepted_is_read_once() -> None:
+    viewer = ScriptedViewer([OTHER_JSON])
+
+    outcome = await check(viewer, png(), "image/png")
+
+    assert isinstance(outcome, ToReview)
+    assert viewer.calls == 1
