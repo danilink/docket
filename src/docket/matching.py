@@ -8,11 +8,12 @@ model and the database stay at the edge: an `Embedder` and a `VectorStore`.
 import hashlib
 from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Protocol
+from typing import Literal, Protocol
 
 from docket.catalog import CatalogItem, embedding_text
 from docket.documents import Sku
 from docket.embeddings import Embedder, Vector
+from docket.lexical import decide_lexical, distance, lexical_ranking, looks_like_sku
 from docket.llm import CallFailure
 
 
@@ -77,6 +78,8 @@ class Matched:
 
     sku: Sku
     similarity: float
+    """The cosine of the embeddings; for a lexical match, 1 minus the letter distance."""
+    method: Literal["semantic", "lexical"] = "semantic"
 
 
 @dataclass(frozen=True, slots=True)
@@ -104,6 +107,22 @@ def decide_match(ranked: Sequence[tuple[Sku, float]], rule: MatchRule) -> Matche
     if similarity < rule.min_similarity or similarity - second < rule.min_margin:
         return Unsure(tuple(ranked))
     return Matched(sku, similarity)
+
+
+def decide_hybrid(
+    text: str, ranked: Sequence[tuple[Sku, float]], skus: Sequence[Sku], rule: MatchRule
+) -> Matched | Unsure:
+    """Letters first for what looks like a SKU, meaning for the rest (lesson 7.4).
+
+    A text with the shape of a SKU that is clearly close to one of the catalog, counting the
+    letters the reader confuses, is that SKU. Anything else, descriptions and SKUs with no clear
+    neighbour, is decided by the embeddings with the rule of lesson 7.3.
+    """
+    if looks_like_sku(text):
+        sku = decide_lexical(lexical_ranking(text, skus))
+        if sku is not None:
+            return Matched(sku, 1.0 - distance(text, sku), method="lexical")
+    return decide_match(ranked, rule)
 
 
 @dataclass(frozen=True, slots=True)
