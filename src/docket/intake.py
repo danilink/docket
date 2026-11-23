@@ -154,7 +154,7 @@ class ImageOptions:
     """Read it again as it is, to tell a doubtful reading (4.5): twice the calls."""
     max_width: int | None = 640
     """No image goes wider than this, enlarged or not; None, no limit. 640 since lesson 6.2: half
-    the tokens and a third of the time of the images, with three cases lost and four won."""
+    the tokens of the images, the same exact readings, three cases lost and three won."""
 
 
 AS_ADOPTED = ImageOptions()
