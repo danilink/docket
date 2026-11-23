@@ -12,7 +12,7 @@ result: the intervals overlap almost entirely.
 """
 
 import math
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from typing import Literal
 
@@ -134,6 +134,14 @@ def score(results: Sequence[CaseResult]) -> Scorecard:
             sum(result.spend.usage.output for result in results) / total if total else 0.0
         ),
     )
+
+
+def spend_of(results: Iterable[CaseResult]) -> Spend:
+    """The calls and tokens of several cases together (lesson 6.1)."""
+    spent = NOTHING
+    for result in results:
+        spent += result.spend
+    return spent
 
 
 def score_by_tag(results: Sequence[CaseResult]) -> dict[str, Scorecard]:
