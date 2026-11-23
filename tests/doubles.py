@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 import httpx2
 from anthropic import AsyncAnthropic
 
+from docket.images import Image
 from docket.llm import CallFailure
 
 
@@ -146,7 +147,9 @@ class ScriptedViewer:
 
     replies: Sequence[str | CallFailure]
     calls: int = 0
+    images: list[Image] = field(default_factory=list[Image])
 
-    async def read_image(self, image: object) -> str | CallFailure:
+    async def read_image(self, image: Image) -> str | CallFailure:
         self.calls += 1
+        self.images.append(image)
         return self.replies[self.calls - 1]
