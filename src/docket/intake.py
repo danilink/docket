@@ -155,10 +155,40 @@ class ImageOptions:
     max_width: int | None = 640
     """No image goes wider than this, enlarged or not; None, no limit. 640 since lesson 6.2: half
     the tokens of the images, the same exact readings, three cases lost and three won."""
+    escalate: bool = False
+    """Read the image as it is first, and enlarged only if the first reading would be accepted
+    (lesson 6.4): the second reading is there not to accept a doubtful one, so a document that
+    goes to a person anyway does not need it. It accepts exactly what reading twice accepts."""
 
 
 AS_ADOPTED = ImageOptions()
 """The options adopted: enlarged and read twice (4.4, 4.5), at most 640 pixels wide (6.2)."""
+
+
+def _sized(options: ImageOptions, image: Image) -> Image:
+    return image if options.max_width is None else fit_width(image, options.max_width)
+
+
+async def escalate_image(
+    viewer: ImageReader,
+    image: Image,
+    order: PurchaseOrder,
+    options: ImageOptions,
+    *,
+    timeout: float,
+) -> Outcome:
+    """The cheap reading first; the expensive one only to confirm a reading that would be
+    accepted. Two readings that agree are the same delivery note, so they decide the same: the
+    documents accepted are those that reading twice would accept."""
+
+    first = await _read(viewer, _sized(options, image), timeout)
+    cheap = decide(first, order, (), 0)
+    if not isinstance(cheap, Accepted):
+        return cheap
+    second = await _read(
+        viewer, _sized(options, upscale(image) if options.enlarge else image), timeout
+    )
+    return decide(second, order, (), 0, doubtful=not agree(first, second))
 
 
 async def read_image_as(
@@ -167,13 +197,12 @@ async def read_image_as(
     """The reading of an image as the options say, and whether a second reading agrees with it;
     without a second reading there is nothing to disagree with."""
 
-    def sized(picture: Image) -> Image:
-        return picture if options.max_width is None else fit_width(picture, options.max_width)
-
-    reading = await _read(viewer, sized(upscale(image) if options.enlarge else image), timeout)
+    reading = await _read(
+        viewer, _sized(options, upscale(image) if options.enlarge else image), timeout
+    )
     if not options.second_reading:
         return reading, True
-    second = await _read(viewer, sized(image), timeout)
+    second = await _read(viewer, _sized(options, image), timeout)
     return reading, agree(reading, second)
 
 
@@ -211,5 +240,7 @@ async def check_document(
                 image = pages[0]
     else:
         image = Image(data, media_type)
+    if images.escalate:
+        return await escalate_image(viewer, image, order, images, timeout=timeout)
     reading, agreed = await read_image_as(viewer, image, images, timeout=timeout)
     return decide(reading, order, (), 0, doubtful=not agreed)
