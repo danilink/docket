@@ -286,7 +286,9 @@ def main() -> None:
     run_parser.add_argument("--quick", action="store_true", help="only the quick subset")
     run_parser.add_argument("--no-enlarge", action="store_true", help="images as they are")
     run_parser.add_argument("--single-reading", action="store_true", help="read images once")
-    run_parser.add_argument("--max-width", type=int, help="no image wider than this")
+    run_parser.add_argument(
+        "--max-width", type=int, default=AS_ADOPTED.max_width, help="no image wider than this"
+    )
     baseline_parser = commands.add_parser("baseline", help="make a run the baseline")
     baseline_parser.add_argument("run", type=Path)
     baseline_parser.add_argument("target", type=Path, nargs="?", default=BASELINE)

@@ -225,3 +225,13 @@ async def test_no_image_goes_wider_than_the_maximum_even_enlarged() -> None:
     await check(viewer, png(), "image/png", ImageOptions(max_width=200))
 
     assert [size_of(seen)[0] for seen in viewer.images] == [200, 200]
+
+
+async def test_as_adopted_no_image_goes_wider_than_640() -> None:
+    viewer = ScriptedViewer([NOTE_JSON, NOTE_JSON])
+    wide = render_text("ALBARÁN ALB-9 " * 6, system_font())
+
+    await check(viewer, wide.data, "image/png")
+
+    assert size_of(wide)[0] > 640
+    assert [size_of(seen)[0] for seen in viewer.images] == [640, 640]
