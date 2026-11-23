@@ -50,6 +50,8 @@ class RunConfig(BaseModel, frozen=True, extra="forbid"):
     escalate: bool = False
     max_calls: int | None = None
     """The budget of model calls per document (lesson 6.6); None, no budget."""
+    match: bool = False
+    """Whether the SKUs were resolved against the catalog (lesson 7.6)."""
     """How images went to the model (lesson 6.2); the defaults are the options adopted in 4.5."""
 
 

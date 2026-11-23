@@ -6,6 +6,7 @@ from docket.catalog import CatalogItem, embedding_text
 from docket.documents import Sku
 from docket.llm import CallFailure, Unavailable
 from docket.matching import (
+    CatalogMatcher,
     Matched,
     MatchQuality,
     MatchRule,
@@ -217,3 +218,19 @@ def test_recall_at_k_counts_the_answers_among_the_first_candidates() -> None:
     assert recall_at_k(rankings, answers, k=1).hits == 1
     found = recall_at_k(rankings, answers, k=2)
     assert (found.hits, found.total) == (2, 3)
+
+
+async def test_the_catalog_matcher_knows_its_skus_and_matches_the_others() -> None:
+    store = MemoryStore()
+    embedder = TableEmbedder({**TABLE, "nut-m8": (0.7, 0.3)})
+    await index_catalog([NUT, SCREW], embedder, store, model="m")
+    matcher = CatalogMatcher(embedder, store, frozenset({NUT.sku, SCREW.sku}), "m")
+
+    assert matcher.knows(Sku("nut-m6")) and not matcher.knows(Sku("nut-mb"))
+    assert await matcher.match("NUT-M6") == Matched(Sku("nut-m6"), 1.0, method="lexical")
+
+
+async def test_the_catalog_matcher_passes_on_a_failed_embedding() -> None:
+    matcher = CatalogMatcher(DownEmbedder(), MemoryStore(), frozenset({NUT.sku}), "m")
+
+    assert await matcher.match("nut-mb") == Unavailable("connection: refused")

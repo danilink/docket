@@ -12,6 +12,7 @@ from docket.documents import Sku
 from docket.embeddings import nearest
 from docket.images import Image
 from docket.llm import CallFailure
+from docket.matching import Matched, Unsure
 
 
 async def never() -> None:
@@ -201,3 +202,19 @@ class MemoryStore:
             sku: row[0] for (sku, row_model), row in self.rows.items() if row_model == model
         }
         return [(Sku(sku), similarity) for sku, similarity in nearest(vector, candidates, k)]
+
+
+@dataclass
+class TableMatcher:
+    """Knows the SKUs of its catalog and answers each unknown text with its table's decision."""
+
+    catalog: frozenset[str]
+    table: Mapping[str, Matched | Unsure | CallFailure]
+    asked: list[str] = field(default_factory=list[str])
+
+    def knows(self, sku: Sku) -> bool:
+        return sku in self.catalog
+
+    async def match(self, text: str) -> Matched | Unsure | CallFailure:
+        self.asked.append(text)
+        return self.table[text]

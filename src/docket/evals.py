@@ -25,6 +25,7 @@ from docket.intake import (
     check_delivery_note,
     check_document,
 )
+from docket.matching import SkuMatcher
 from docket.metrics import CaseResult, Decision
 
 MEDIA_TYPES: dict[str, DocumentType] = {
@@ -63,6 +64,7 @@ async def run_case(
     repairs: int = 1,
     images: ImageOptions = AS_ADOPTED,
     max_calls: int | None = None,
+    matcher: SkuMatcher | None = None,
     clock: Clock = time.perf_counter,
 ) -> CaseResult:
     """One case of the golden dataset through the complete extractor, timed; with `max_calls`,
@@ -80,6 +82,7 @@ async def run_case(
             timeout=timeout,
             repairer=repairer,
             repairs=repairs,
+            matcher=matcher,
         )
     else:
         outcome = await check_document(
@@ -92,5 +95,6 @@ async def run_case(
             repairer=repairer,
             repairs=repairs,
             images=images,
+            matcher=matcher,
         )
     return to_result(case, outcome, clock() - start)

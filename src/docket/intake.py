@@ -27,6 +27,7 @@ from docket.documents import DeliveryNote, PurchaseOrder
 from docket.extraction import Extractor, Repairer, Sleep, extract_and_repair
 from docket.images import Image, fit_width
 from docket.llm import CallFailure, Rejected, Unavailable
+from docket.matching import SkuMatcher, resolve_skus
 from docket.pdfs import PdfImages, PdfText, read_pdf
 from docket.preprocess import upscale
 from docket.screening import screen
@@ -61,6 +62,7 @@ def decide(
     repairs: int,
     *,
     doubtful: bool = False,
+    unmatched: Sequence[str] = (),
 ) -> Outcome:
     """What Docket does with a reading, given its order, the suspicious phrases of its document,
     the repairs it took and whether two readings of its image disagreed (lesson 4.6). A pure
@@ -77,6 +79,7 @@ def decide(
                 reasons.append(f"repaired by the model ({repairs} repairs)")
             if doubtful:
                 reasons.append("two readings of the image differ")
+            reasons.extend(unmatched)
             reasons.extend(
                 f"not ordered: {result.sku}"
                 for result in comparison
@@ -103,8 +106,10 @@ async def check_delivery_note(
     repairer: Repairer | None = None,
     repairs: int = 0,
     sleep: Sleep = asyncio.sleep,
+    matcher: SkuMatcher | None = None,
 ) -> Outcome:
-    """Screens, extracts, repairs and compares one delivery note, and decides what to do."""
+    """Screens, extracts, repairs and compares one delivery note, and decides what to do; with a
+    matcher, its SKUs are resolved against the catalog first (lesson 7.6)."""
     phrases = screen(document)
     reading, used = await extract_and_repair(
         extractor,
@@ -117,7 +122,8 @@ async def check_delivery_note(
         repairer=repairer,
         repairs=repairs,
     )
-    return decide(reading, order, phrases, used)
+    reading, unmatched = await resolve_skus(reading, matcher)
+    return decide(reading, order, phrases, used, unmatched=unmatched)
 
 
 type DocumentType = Literal["application/pdf", "image/png", "image/jpeg"]
@@ -179,14 +185,17 @@ async def escalate_image(
     options: ImageOptions,
     *,
     timeout: float,
+    matcher: SkuMatcher | None = None,
 ) -> Outcome:
     """The cheap reading first; the expensive one only to confirm a reading that would be
     accepted. Two readings that agree are the same delivery note, so they decide the same: the
     documents accepted are those that reading twice would accept. A confirmation that could not
     be read (a failed call, a spent budget) leaves the cheap reading, doubtful, for a person."""
 
-    first = await _read(viewer, _sized(options, image), timeout)
-    cheap = decide(first, order, (), 0)
+    first, unmatched = await resolve_skus(
+        await _read(viewer, _sized(options, image), timeout), matcher
+    )
+    cheap = decide(first, order, (), 0, unmatched=unmatched)
     if not isinstance(cheap, Accepted):
         return cheap
     second = await _read(
@@ -194,7 +203,8 @@ async def escalate_image(
     )
     if isinstance(second, ReadError):
         return decide(first, order, (), 0, doubtful=True)
-    return decide(second, order, (), 0, doubtful=not agree(first, second))
+    second, unmatched = await resolve_skus(second, matcher)
+    return decide(second, order, (), 0, doubtful=not agree(first, second), unmatched=unmatched)
 
 
 async def read_image_as(
@@ -225,6 +235,7 @@ async def check_document(
     repairer: Repairer | None = None,
     repairs: int = 0,
     images: ImageOptions = AS_ADOPTED,
+    matcher: SkuMatcher | None = None,
 ) -> Outcome:
     """The complete extractor for a file: a PDF that carries its text goes the text way, the
     cheapest and the one with exact letters; a scanned PDF or a photo goes the image way, read
@@ -241,12 +252,14 @@ async def check_document(
                     backoff=backoff,
                     repairer=repairer,
                     repairs=repairs,
+                    matcher=matcher,
                 )
             case PdfImages(pages=pages):
                 image = pages[0]
     else:
         image = Image(data, media_type)
     if images.escalate and images.second_reading:
-        return await escalate_image(viewer, image, order, images, timeout=timeout)
+        return await escalate_image(viewer, image, order, images, timeout=timeout, matcher=matcher)
     reading, agreed = await read_image_as(viewer, image, images, timeout=timeout)
-    return decide(reading, order, (), 0, doubtful=not agreed)
+    reading, unmatched = await resolve_skus(reading, matcher)
+    return decide(reading, order, (), 0, doubtful=not agreed, unmatched=unmatched)
