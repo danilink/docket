@@ -30,7 +30,7 @@ Environment variables with the `DOCKET_` prefix, or a `.env` file. See `src/dock
 | `DOCKET_MODEL_KEY` | `ollama` | Access key (Ollama does not check it) |
 | `DOCKET_THINK` | `false` | Whether the model thinks before answering |
 | `DOCKET_TIMEOUT` | 10 | Seconds to wait per attempt |
-| `DOCKET_CONCURRENCY` | 20 | Extractions in flight at once |
+| `DOCKET_CONCURRENCY` | 1 | Extractions in flight at once: what the model's server takes at once (1 for the local Ollama) |
 | `DOCKET_ATTEMPTS` | 3 | Attempts per document |
 | `DOCKET_BACKOFF` | 1 | Seconds before the second attempt; doubles on each one |
 | `DOCKET_MAX_DOCUMENTS` | 100 | Documents per request |

@@ -13,7 +13,7 @@ def test_without_environment_the_defaults_are_used() -> None:
     settings = read_settings()
 
     assert settings.timeout == 10.0
-    assert settings.concurrency == 20
+    assert settings.concurrency == 1
     assert settings.attempts == 3
 
 
