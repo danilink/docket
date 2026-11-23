@@ -37,6 +37,7 @@ Environment variables with the `DOCKET_` prefix, or a `.env` file. See `src/dock
 | `DOCKET_MAX_CALLS` | 3 | Model calls per document, retries and repairs included |
 | `DOCKET_EMBEDDING_MODEL` | `granite-embedding:278m` | Model that turns texts into vectors |
 | `DOCKET_DATABASE_URL` | `postgresql://docket:docket@localhost:5434/docket` | Postgres with pgvector, for the catalog's vectors |
+| `DOCKET_MATCH_CATALOG` | `false` | Resolve the SKUs of each reading against the catalog (needs the Postgres up and `scripts/index_catalog.py` run) |
 
 ## Structure
 

@@ -30,6 +30,10 @@ class Settings(BaseSettings):
     database_url: str = "postgresql://docket:docket@localhost:5434/docket"
     """Docket's Postgres with pgvector, for the catalog's vectors (lesson 7.2)."""
 
+    match_catalog: bool = False
+    """Whether the API resolves the SKUs of each reading against the catalog (lesson 7.6). It
+    needs the Postgres up and the catalog indexed with the embedding model."""
+
     model_key: SecretStr = SecretStr("ollama")
     """Access key. Ollama does not check it; a paid provider does."""
 

@@ -6,6 +6,7 @@ from fastapi import Depends, Request
 
 from docket.extraction import Extractor, Repairer
 from docket.intake import ImageReader
+from docket.matching import SkuMatcher
 from docket.settings import Settings
 
 
@@ -37,3 +38,11 @@ def get_viewer(request: Request) -> ImageReader:
 
 
 ViewerDep = Annotated[ImageReader, Depends(get_viewer)]
+
+
+def get_matcher(request: Request) -> SkuMatcher | None:
+    matcher: SkuMatcher | None = request.app.state.matcher
+    return matcher
+
+
+MatcherDep = Annotated[SkuMatcher | None, Depends(get_matcher)]
