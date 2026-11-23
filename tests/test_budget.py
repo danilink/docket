@@ -3,7 +3,13 @@ from docket.documents import DeliveryNote, Line, PurchaseOrder, Sku
 from docket.images import render_text, system_font
 from docket.intake import Refused, ToReview, check_delivery_note, check_document
 from docket.llm import Rejected, Unavailable
-from tests.doubles import FailingExtractor, InstantExtractor, ScriptedViewer
+from tests.doubles import (
+    FailingExtractor,
+    FixedExtractor,
+    InstantExtractor,
+    ScriptedRepairer,
+    ScriptedViewer,
+)
 
 ORDER = PurchaseOrder(reference="PED-1", lines=(Line(sku=Sku("nut-m6"), quantity=20),))
 NOTE_JSON = DeliveryNote(reference="ALB-1", lines=ORDER.lines).model_dump_json()
@@ -47,3 +53,20 @@ async def test_an_image_out_of_budget_for_its_confirmation_goes_to_a_person() ->
 
     assert isinstance(outcome, ToReview)
     assert viewer.calls == 1
+
+
+async def test_a_repair_over_the_budget_never_reaches_the_model() -> None:
+    repairer = ScriptedRepairer([NOTE_JSON])
+    budgeted = within_budget(1, FixedExtractor("not json"), ScriptedViewer([]), repairer)
+
+    outcome = await check_delivery_note(
+        budgeted.extractor,
+        "ALBARÁN ALB-1",
+        ORDER,
+        timeout=1.0,
+        repairer=budgeted.repairer,
+        repairs=1,
+    )
+
+    assert isinstance(outcome, Refused)
+    assert repairer.calls == []
