@@ -17,6 +17,7 @@ from docket.matching import (
     index_catalog,
     match_quality,
     match_text,
+    recall_at_k,
 )
 from tests.doubles import MemoryStore, TableEmbedder
 
@@ -202,3 +203,17 @@ def test_an_evaluation_counts_the_decisions_and_bounds_the_wrong_ones() -> None:
     assert evaluation.quality == MatchQuality(right=1, wrong=0, unsure=2)
     assert evaluation.wrong.hits == 0
     assert evaluation.wrong.high == pytest.approx(0.561, abs=0.001)
+
+
+def test_recall_at_k_counts_the_answers_among_the_first_candidates() -> None:
+    rankings = [
+        [(Sku("nut-m6"), 0.8), (Sku("nut-m8"), 0.7)],
+        [(Sku("nut-m6"), 0.8), (Sku("screw-m6"), 0.7)],
+        [(Sku("glue-ca"), 0.6), (Sku("rivet-4"), 0.5)],
+        [(Sku("hinge-60"), 0.6), (Sku("hinge-80"), 0.5)],
+    ]
+    answers = [Sku("nut-m6"), Sku("screw-m6"), Sku("screw-m6"), None]
+
+    assert recall_at_k(rankings, answers, k=1).hits == 1
+    found = recall_at_k(rankings, answers, k=2)
+    assert (found.hits, found.total) == (2, 3)

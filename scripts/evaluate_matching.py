@@ -26,6 +26,7 @@ from docket.matching import (
     decide_hybrid,
     evaluate_matching,
     match_text,
+    recall_at_k,
 )
 from docket.ollama import OllamaEmbedder
 from docket.settings import Settings
@@ -33,20 +34,16 @@ from docket.settings import Settings
 CATALOG = Path(__file__).parent.parent / "catalog"
 
 
-async def decide_all(
-    queries: Sequence[CatalogQuery],
-    skus: Sequence[Sku],
-    embedder: Embedder,
-    store: VectorStore,
-    model: str,
-) -> list[Matched | Unsure]:
-    decisions: list[Matched | Unsure] = []
+async def rank_all(
+    queries: Sequence[CatalogQuery], embedder: Embedder, store: VectorStore, model: str
+) -> list[list[tuple[Sku, float]]]:
+    rankings: list[list[tuple[Sku, float]]] = []
     for query in queries:
         ranked = await match_text(query.text, embedder, store, model=model, k=3)
         if not isinstance(ranked, list):
             raise SystemExit(f"no match: {ranked}")
-        decisions.append(decide_hybrid(query.text, ranked, skus, ADOPTED_RULE))
-    return decisions
+        rankings.append(ranked)
+    return rankings
 
 
 def shown(decision: Matched | Unsure) -> str:
@@ -70,19 +67,28 @@ async def main() -> None:
     ):
         embedder = OllamaEmbedder(client, settings.embedding_model)
         store = CatalogStore(connection)
-        decided = {
-            name: await decide_all(queries, skus, embedder, store, settings.embedding_model)
+        rankings = {
+            name: await rank_all(queries, embedder, store, settings.embedding_model)
             for name, queries in sets.items()
         }
+    decided = {
+        name: [
+            decide_hybrid(query.text, ranked, skus, ADOPTED_RULE)
+            for query, ranked in zip(queries, rankings[name], strict=True)
+        ]
+        for name, queries in sets.items()
+    }
     for name, queries in sets.items():
-        evaluation = evaluate_matching(
-            list(zip(decided[name], [query.sku for query in queries], strict=True))
-        )
+        answers = [query.sku for query in queries]
+        evaluation = evaluate_matching(list(zip(decided[name], answers, strict=True)))
         quality, wrong = evaluation.quality, evaluation.wrong
         print(
             f"{name:>8}: {len(queries)} queries, {quality.right} right, {quality.wrong} wrong "
             f"[{wrong.low:.0%}, {wrong.high:.0%}], {quality.unsure} unsure"
         )
+        for k in (1, 3):
+            found = recall_at_k(rankings[name], answers, k)
+            print(f"{'':>10}recall@{k}: {found.hits}/{found.total}")
     print()
     for query, decision in zip(sets["held out"], decided["held out"], strict=True):
         answer = query.sku or "(none)"

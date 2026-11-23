@@ -188,3 +188,17 @@ def best_rule(measured: Sequence[tuple[MatchRule, MatchQuality]]) -> MatchRule |
 ADOPTED_RULE = MatchRule(min_margin=0.04)
 """The rule measured in lesson 7.3: 9 of 14 catalog texts matched, no wrong match, the five
 texts out of the catalog sent to a person. Measured on 19 queries; lesson 7.5 checks it on more."""
+
+
+def recall_at_k(
+    rankings: Sequence[Sequence[tuple[Sku, float]]], answers: Sequence[Sku | None], k: int
+) -> Proportion:
+    """How often the right article is among the first `k` candidates (lesson 7.5 exercise): what
+    a person who resolves a doubt is shown. Queries with no article in the catalog do not count."""
+    found = total = 0
+    for ranked, answer in zip(rankings, answers, strict=True):
+        if answer is None:
+            continue
+        total += 1
+        found += answer in [sku for sku, _ in ranked[:k]]
+    return wilson(found, total)
