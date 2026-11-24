@@ -2,6 +2,7 @@ import json
 from datetime import date
 
 import httpx2
+import pytest
 
 from docket.history import Incident
 from docket.llm import Rejected
@@ -10,6 +11,7 @@ from docket.rag import (
     Answer,
     answer_problems,
     answer_schema,
+    figures,
     incidents_block,
     parse_answer,
     present,
@@ -115,3 +117,20 @@ def test_an_answer_with_problems_is_not_shown() -> None:
         "No puedo responder con seguridad con lo que he encontrado "
         "(figure 15 is not in the cited incidents)."
     )
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("Faltaron 12 de 40.", ["12", "40"]),
+        ("En total, 1,420 unidades.", ["1420"]),
+        ("En total, 1.420 unidades.", ["1420"]),
+        ("Unos 2.5 kilos.", ["2.5"]),
+        ("1,126,500 tornillos", ["1126500"]),
+    ],
+    ids=["plain", "comma-thousands", "dot-thousands", "decimal", "millions"],
+)
+def test_figures_are_read_without_their_thousands_separators(
+    text: str, expected: list[str]
+) -> None:
+    assert figures(text) == expected

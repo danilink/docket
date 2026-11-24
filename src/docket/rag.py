@@ -15,7 +15,19 @@ from dataclasses import dataclass
 from docket.history import Incident
 from docket.llm import Rejected
 
-FIGURE = re.compile(r"\d+(?:[.,]\d+)?")
+FIGURE = re.compile(r"\d{1,3}(?:[.,]\d{3})+(?![.,]?\d)|\d+(?:[.,]\d+)?")
+"""A figure: with thousands separators (1,420 or 1.420), or plain, with or without decimals."""
+THOUSANDS = re.compile(r"\d{1,3}(?:[.,]\d{3})+")
+
+
+def figures(text: str) -> list[str]:
+    """The figures of a text, written the same way whatever separator of thousands they had
+    (lesson 8.4): "1,420" and "1.420" are 1420. A comma or dot followed by exactly three digits
+    is a separator of thousands; anything else is a decimal point."""
+    return [
+        figure.replace(",", "").replace(".", "") if THOUSANDS.fullmatch(figure) else figure
+        for figure in FIGURE.findall(text)
+    ]
 
 
 @dataclass(frozen=True, slots=True)
@@ -79,10 +91,10 @@ def answer_problems(answer: Answer, incidents: Mapping[str, Incident]) -> tuple[
         for citation in answer.citations
         if citation in incidents
     )
-    known = set(FIGURE.findall(cited))
+    known = set(figures(cited))
     found.extend(
         f"figure {figure} is not in the cited incidents"
-        for figure in dict.fromkeys(FIGURE.findall(answer.text))
+        for figure in dict.fromkeys(figures(answer.text))
         if figure not in known
     )
     return tuple(found)

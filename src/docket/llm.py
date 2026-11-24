@@ -9,8 +9,9 @@ import base64
 import json
 import re
 import time
-from collections.abc import AsyncIterable, Callable, Sequence
+from collections.abc import AsyncIterable, Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass
+from datetime import date
 from itertools import pairwise
 
 import httpx2
@@ -22,6 +23,7 @@ from anthropic.types import (
     MessageParam,
     ThinkingConfigParam,
     ToolParam,
+    ToolResultBlockParam,
 )
 
 from docket.cost import Usage
@@ -715,6 +717,116 @@ llegaron, con su importe, y pide un abono por el total. Usas solo los artículos
 importes que te doy en JSON, con los importes tal cual; no inventas ninguno. Sin asunto ni
 cabeceras: solo el cuerpo de la carta, firmado "Docket, accounts payable"."""
 """Instructions for the claim letter (lesson 5.4). Data for the model: Spanish."""
+
+
+@dataclass(frozen=True, slots=True)
+class ToolResult:
+    """What running a tool gave back: its content for the model, and whether it failed."""
+
+    content: str
+    is_error: bool
+
+
+@dataclass(frozen=True, slots=True)
+class ToolAnswer:
+    """The model's final answer and the results of the tools it asked for on the way."""
+
+    text: str
+    results: tuple[str, ...]
+
+
+type ToolRunner = Callable[[str, Mapping[str, object]], Awaitable[ToolResult]]
+
+
+HISTORY_PROMPT = """Respondes preguntas sobre el histórico de compras de un almacén.
+
+Las cifras no las calculas ni las supones: las pides con las herramientas y respondes con lo que
+devuelven, copiando las cifras tal cual. Si una herramienta devuelve un error, corrige la petición
+con lo que dice el error. Responde en español, en una o dos frases."""
+"""Instructions to answer with figures asked to the tools (lesson 8.4). Data for the model."""
+
+HISTORY_TOOLS: list[ToolParam] = [
+    {
+        "name": "served_units",
+        "description": (
+            "Unidades de un artículo que ha servido cada proveedor en un año, y su total. "
+            "Devuelve las unidades por proveedor y el total ya sumado."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "sku": {
+                    "type": "string",
+                    "description": "El SKU del artículo, por ejemplo nut-m6 o washer-8.",
+                },
+                "year": {"type": "integer", "description": "El año, por ejemplo 2026."},
+            },
+            "required": ["sku", "year"],
+        },
+    }
+]
+"""The tools the model can ask for (lesson 8.4): a closed list, with no SQL in it."""
+
+
+async def answer_with_tools(
+    client: AsyncAnthropic,
+    model: str,
+    question: str,
+    today: date,
+    run: ToolRunner,
+    *,
+    max_turns: int = 4,
+    max_tokens: int = 400,
+) -> ToolAnswer | CallFailure:
+    """The model answers a question asking the tools for the figures (lesson 8.4).
+
+    Today's date goes in the user's turn, not in the system prompt, which stays the same for
+    every question (lesson 6.3). Every call the model makes is run by `run`, and its result goes
+    back as a `tool_result`, marked `is_error` if it failed, so the model can correct it. Without
+    a final answer in `max_turns` turns, the call is rejected.
+    """
+    history: list[MessageParam] = [
+        {"role": "user", "content": f"Hoy es {today.isoformat()}. {question}"}
+    ]
+    results: list[str] = []
+    for _ in range(max_turns):
+        reply = await try_converse(
+            client,
+            model,
+            history,
+            max_tokens=max_tokens,
+            system_prompt=HISTORY_PROMPT,
+            tools=HISTORY_TOOLS,
+        )
+        if not isinstance(reply, Message):
+            return reply
+        calls = [block for block in reply.content if block.type == "tool_use"]
+        if not calls:
+            return ToolAnswer(text_of(reply).strip(), tuple(results))
+        history.append(
+            {
+                "role": "assistant",
+                "content": [
+                    {"type": "tool_use", "id": call.id, "name": call.name, "input": call.input}
+                    for call in calls
+                ],
+            }
+        )
+        returned: list[ToolResultBlockParam] = []
+        for call in calls:
+            result = await run(call.name, call.input)
+            if not result.is_error:
+                results.append(result.content)
+            returned.append(
+                {
+                    "type": "tool_result",
+                    "tool_use_id": call.id,
+                    "content": result.content,
+                    "is_error": result.is_error,
+                }
+            )
+        history.append({"role": "user", "content": returned})
+    return Rejected(f"no answer in {max_turns} turns")
 
 
 ANSWER_PROMPT = """Respondes preguntas sobre el histórico de compras de un almacén usando solo
