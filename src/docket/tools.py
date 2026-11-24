@@ -25,9 +25,15 @@ class HistorySource(Protocol):
 
     async def served_units(self, sku: str, year: int) -> dict[str, int]: ...
 
+    async def substitutions(self, year: int) -> dict[str, int]: ...
+
 
 class ServedUnitsInput(BaseModel, frozen=True, extra="forbid"):
     sku: str
+    year: int
+
+
+class SubstitutionsInput(BaseModel, frozen=True, extra="forbid"):
     year: int
 
 
@@ -42,6 +48,8 @@ class HistoryTools:
         match name:
             case "served_units":
                 return await self._served_units(arguments)
+            case "substitutions":
+                return await self._substitutions(arguments)
             case _:
                 return ToolResult(f"there is no tool {name}", is_error=True)
 
@@ -58,14 +66,36 @@ class HistoryTools:
             case Unavailable(reason=reason) | Rejected(reason=reason):
                 return ToolResult(f"unknown SKU {sku}; matcher failed: {reason}", is_error=True)
 
+    def _check_year(self, year: int) -> ToolResult | None:
+        if year in self.years:
+            return None
+        years = ", ".join(str(known) for known in sorted(self.years))
+        return ToolResult(f"the history only has the years {years}", is_error=True)
+
+    async def _substitutions(self, arguments: Mapping[str, object]) -> ToolResult:
+        try:
+            given = SubstitutionsInput.model_validate(arguments)
+        except ValidationError as error:
+            return ToolResult(f"invalid arguments: {error.errors()[0]['msg']}", is_error=True)
+        wrong_year = self._check_year(given.year)
+        if wrong_year is not None:
+            return wrong_year
+        counts = await self.source.substitutions(given.year)
+        content = {
+            "year": given.year,
+            "deliveries_by_supplier": counts,
+            "total": sum(counts.values()),
+        }
+        return ToolResult(json.dumps(content, ensure_ascii=False), is_error=False)
+
     async def _served_units(self, arguments: Mapping[str, object]) -> ToolResult:
         try:
             given = ServedUnitsInput.model_validate(arguments)
         except ValidationError as error:
             return ToolResult(f"invalid arguments: {error.errors()[0]['msg']}", is_error=True)
-        if given.year not in self.years:
-            years = ", ".join(str(year) for year in sorted(self.years))
-            return ToolResult(f"the history only has the years {years}", is_error=True)
+        wrong_year = self._check_year(given.year)
+        if wrong_year is not None:
+            return wrong_year
         sku = await self._resolve(given.sku)
         if isinstance(sku, ToolResult):
             return sku
