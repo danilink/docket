@@ -9,18 +9,27 @@ from pathlib import Path
 import httpx2
 import psycopg
 
+from docket.history import History
 from docket.incident_index import IncidentIndex
 from docket.ollama import OllamaEmbedder
-from docket.retrieval import parse_questions, retrieval_quality, retrieve
+from docket.retrieval import (
+    keyword_hits,
+    merge_hits,
+    parse_questions,
+    retrieval_quality,
+    retrieve,
+)
 from docket.settings import Settings
 
 QUESTIONS = Path(__file__).parent.parent / "history" / "questions.jsonl"
+FROZEN = Path(__file__).parent.parent / "history" / "history.json"
 KS = (3, 5, 10)
 
 
 async def main() -> None:
     settings = Settings()
     questions = parse_questions(QUESTIONS.read_text(encoding="utf-8"))
+    incidents = History.model_validate_json(FROZEN.read_text(encoding="utf-8")).incidents
     rankings: list[list[tuple[str, float]]] = []
     async with (
         httpx2.AsyncClient(base_url=settings.model_url, timeout=300) as client,
@@ -43,6 +52,15 @@ async def main() -> None:
             f"k={k:>2}: recall {quality.found}/{quality.relevant}, "
             f"precision {quality.found}/{quality.retrieved}"
         )
+    hybrid = [
+        merge_hits([incident for incident, _ in ranked[:5]], keyword_hits(question.text, incidents))
+        for question, ranked in zip(questions, rankings, strict=True)
+    ]
+    quality = retrieval_quality(questions, hybrid)
+    print(
+        f"k= 5 + words: recall {quality.found}/{quality.relevant}, "
+        f"precision {quality.found}/{quality.retrieved}"
+    )
     print("\nwith k=5:")
     for question, ranked in zip(questions, rankings, strict=True):
         got = {incident for incident, _ in ranked[:5]}
