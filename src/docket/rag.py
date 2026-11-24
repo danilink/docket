@@ -86,3 +86,14 @@ def answer_problems(answer: Answer, incidents: Mapping[str, Incident]) -> tuple[
         if figure not in known
     )
     return tuple(found)
+
+
+def present(answer: Answer, problems: Sequence[str]) -> str:
+    """What the person who asked reads (lesson 8.3 exercise). An answer with problems is not
+    shown: a figure the incidents do not back is worse than no answer. Nothing found is said
+    plainly, and an answer goes with the incidents it comes from, for the person to check."""
+    if problems:
+        return f"No puedo responder con seguridad con lo que he encontrado ({'; '.join(problems)})."
+    if not answer.found:
+        return "No está en los datos."
+    return f"{answer.text} Fuentes: {', '.join(answer.citations)}."

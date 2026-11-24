@@ -13,7 +13,7 @@ import psycopg
 from docket.history import History
 from docket.incident_index import IncidentIndex
 from docket.ollama import OllamaAnswerer, OllamaEmbedder
-from docket.rag import Answer, answer_problems
+from docket.rag import Answer, answer_problems, present
 from docket.retrieval import retrieve
 from docket.settings import Settings
 
@@ -48,10 +48,7 @@ async def main() -> None:
     if not isinstance(answer, Answer):
         raise SystemExit(f"no answer: {answer}")
     print(f"retrieved: {', '.join(item.id for item in given)}")
-    print(f"found: {answer.found}")
-    print(f"answer: {answer.text or 'No está en los datos.'}")
-    print(f"cites: {', '.join(answer.citations) or '-'}")
-    print(f"problems: {'; '.join(answer_problems(answer, incidents)) or '-'}")
+    print(present(answer, answer_problems(answer, incidents)))
 
 
 if __name__ == "__main__":
