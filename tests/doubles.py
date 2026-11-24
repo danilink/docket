@@ -218,3 +218,40 @@ class TableMatcher:
     async def match(self, text: str) -> Matched | Unsure | CallFailure:
         self.asked.append(text)
         return self.table[text]
+
+
+@dataclass
+class MemoryIncidents:
+    """The incidents' vectors in a dict, ranked with the same cosine as the real index."""
+
+    rows: dict[tuple[str, str], tuple[tuple[float, ...], str]] = field(
+        default_factory=dict[tuple[str, str], tuple[tuple[float, ...], str]]
+    )
+
+    async def save(
+        self,
+        incidents: Sequence[str],
+        vectors: Sequence[tuple[float, ...]],
+        *,
+        model: str,
+        digests: Sequence[str],
+    ) -> None:
+        for incident, vector, digest in zip(incidents, vectors, digests, strict=True):
+            self.rows[(incident, model)] = (vector, digest)
+
+    async def digests(self, *, model: str) -> dict[str, str]:
+        return {
+            incident: row[1]
+            for (incident, row_model), row in self.rows.items()
+            if row_model == model
+        }
+
+    async def nearest(
+        self, vector: tuple[float, ...], *, model: str, k: int
+    ) -> list[tuple[str, float]]:
+        candidates = {
+            incident: row[0]
+            for (incident, row_model), row in self.rows.items()
+            if row_model == model
+        }
+        return nearest(vector, candidates, k)
