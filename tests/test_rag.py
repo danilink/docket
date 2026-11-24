@@ -6,7 +6,14 @@ import httpx2
 from docket.history import Incident
 from docket.llm import Rejected
 from docket.ollama import OllamaAnswerer
-from docket.rag import Answer, answer_problems, answer_schema, incidents_block, parse_answer
+from docket.rag import (
+    Answer,
+    answer_problems,
+    answer_schema,
+    incidents_block,
+    parse_answer,
+    present,
+)
 
 
 def incident(id_: str, text: str) -> Incident:
@@ -87,3 +94,24 @@ async def test_the_answerer_sends_the_question_the_incidents_and_the_schema() ->
     assert answer == Answer(found=True, text="Hubo un palé roto.", citations=("INC-2",))
     assert bodies[0]["format"] == answer_schema(["INC-2"])
     assert "¿Algún palé roto?" in json.dumps(bodies[0], ensure_ascii=False)
+
+
+def test_a_faithful_answer_is_shown_with_its_sources() -> None:
+    answer = Answer(found=True, text="Faltaron 12 de 40.", citations=("INC-1",))
+
+    assert present(answer, ()) == "Faltaron 12 de 40. Fuentes: INC-1."
+
+
+def test_nothing_found_is_said_plainly() -> None:
+    assert present(Answer(found=False, text="", citations=()), ()) == "No está en los datos."
+
+
+def test_an_answer_with_problems_is_not_shown() -> None:
+    answer = Answer(found=True, text="Faltaron 15.", citations=("INC-1",))
+
+    shown = present(answer, ("figure 15 is not in the cited incidents",))
+
+    assert shown == (
+        "No puedo responder con seguridad con lo que he encontrado "
+        "(figure 15 is not in the cited incidents)."
+    )
