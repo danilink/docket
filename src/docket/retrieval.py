@@ -6,6 +6,7 @@ be built from. Retrieval is measured against labelled questions: of the relevant
 many were found (recall), and of those retrieved, how many were relevant (precision).
 """
 
+import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Protocol
@@ -100,3 +101,49 @@ def retrieval_quality(
         relevant += len(question.relevant)
         total += len(got)
     return RetrievalQuality(found, relevant, total)
+
+
+STOPWORDS = frozenset(
+    {
+        "hemos",
+        "tenido",
+        "problemas",
+        "alguna",
+        "alguno",
+        "algún",
+        "llegó",
+        "pedido",
+        "pedidos",
+        "pedimos",
+        "mandado",
+        "servido",
+        "unidades",
+        "material",
+    }
+)
+"""Words of five letters or more that say nothing about what to look for (lesson 8.2
+exercise). Written looking at the labelled questions, so it fits them; new questions will need
+more."""
+
+
+def keywords(text: str) -> frozenset[str]:
+    """The content words of a text, lowercase and in singular by dropping a final "s": words of
+    five letters or more that are not in `STOPWORDS`."""
+    words = [word for word in re.findall(r"\w+", text.lower()) if len(word) >= 5]
+    return frozenset(word.removesuffix("s") for word in words if word not in STOPWORDS)
+
+
+def keyword_hits(question: str, incidents: Sequence[Incident]) -> list[str]:
+    """The incidents whose text contains a keyword of the question: letters, not meaning, like
+    the lexical half of lesson 7.4."""
+    wanted = keywords(question)
+    return [
+        incident.id
+        for incident in incidents
+        if any(word in incident.text.lower() for word in wanted)
+    ]
+
+
+def merge_hits(semantic: Sequence[str], lexical: Sequence[str]) -> list[str]:
+    """The incidents found by meaning, then those found by words that meaning missed."""
+    return list(dict.fromkeys([*semantic, *lexical]))

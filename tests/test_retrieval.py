@@ -6,6 +6,9 @@ from docket.retrieval import (
     HistoryQuestion,
     RetrievalQuality,
     index_incidents,
+    keyword_hits,
+    keywords,
+    merge_hits,
     parse_questions,
     retrieval_quality,
     retrieve,
@@ -69,3 +72,17 @@ def test_the_labelled_questions_point_at_incidents_of_the_frozen_history() -> No
     ids = {incident.id for incident in history.incidents}
     assert all(set(question.relevant) <= ids for question in questions)
     assert sum(not question.relevant for question in questions) == 2
+
+
+def test_the_keywords_of_a_question_are_its_content_words_in_singular() -> None:
+    assert keywords("¿Qué problemas hemos tenido con las tuercas?") == frozenset({"tuerca"})
+
+
+def test_an_incident_that_says_a_keyword_is_a_hit() -> None:
+    nut = incident("INC-3", "En lugar de tuerca hexagonal M6 mandaron tornillos.")
+
+    assert keyword_hits("¿Problemas con las tuercas?", [PALLET, nut, SHORT]) == ["INC-3"]
+
+
+def test_the_hybrid_keeps_the_meaning_first_and_adds_the_keyword_hits() -> None:
+    assert merge_hits(["INC-1", "INC-2"], ["INC-2", "INC-3"]) == ["INC-1", "INC-2", "INC-3"]
