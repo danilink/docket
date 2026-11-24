@@ -71,3 +71,21 @@ async def test_an_article_never_served_has_no_units(
     await store.load(HISTORY)
 
     assert await store.served_units("hinge-60", 2026) == {}
+
+
+async def test_substitutions_count_deliveries_with_an_article_not_ordered(
+    connection: psycopg.AsyncConnection[TupleRow],
+) -> None:
+    store = HistoryStore(connection)
+    await store.ensure_schema()
+    await store.load(HISTORY)
+    names = {supplier.id: supplier.name for supplier in HISTORY.suppliers}
+    orders = {order.id: order for order in HISTORY.orders}
+    expected: dict[str, int] = {}
+    for note in HISTORY.deliveries:
+        ordered = {line.sku for line in orders[note.order].lines}
+        if any(line.sku not in ordered for line in note.lines):
+            name = names[orders[note.order].supplier]
+            expected[name] = expected.get(name, 0) + 1
+
+    assert await store.substitutions(2026) == expected

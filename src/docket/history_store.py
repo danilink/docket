@@ -137,3 +137,22 @@ class HistoryStore:
             (sku, year),
         )
         return {str(name): int(units) for name, units in await cursor.fetchall()}
+
+    async def substitutions(self, year: int) -> dict[str, int]:
+        """How many delivery notes of each supplier carried an article their order did not have,
+        in a year (lesson 8.4 exercise): "sent something else" counted from the structure, not
+        searched for in the incidents' words."""
+        cursor = await self.connection.execute(
+            """
+            SELECT s.name, count(DISTINCT d.id)
+            FROM delivery_lines l
+            JOIN deliveries d ON d.id = l.delivery_id
+            JOIN orders o ON o.id = d.order_id
+            JOIN suppliers s ON s.id = o.supplier
+            LEFT JOIN order_lines ol ON ol.order_id = o.id AND ol.sku = l.sku
+            WHERE ol.sku IS NULL AND extract(year FROM d.day) = %s
+            GROUP BY s.name
+            """,
+            (year,),
+        )
+        return {str(name): int(count) for name, count in await cursor.fetchall()}

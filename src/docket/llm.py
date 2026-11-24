@@ -763,7 +763,19 @@ HISTORY_TOOLS: list[ToolParam] = [
             },
             "required": ["sku", "year"],
         },
-    }
+    },
+    {
+        "name": "substitutions",
+        "description": (
+            "Cuántos albaranes de cada proveedor trajeron un artículo que no estaba en su pedido, "
+            "en un año, y el total: las veces que mandaron una cosa por otra."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {"year": {"type": "integer", "description": "El año, por ejemplo 2026."}},
+            "required": ["year"],
+        },
+    },
 ]
 """The tools the model can ask for (lesson 8.4): a closed list, with no SQL in it."""
 

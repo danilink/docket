@@ -23,6 +23,9 @@ class FixedHistory:
         self.asked.append((sku, year))
         return dict(self.units.get(sku, {}))
 
+    async def substitutions(self, year: int) -> dict[str, int]:
+        return {"Suministros Atlántico": 1, "Ferretería Levante": 2}
+
 
 HISTORY = FixedHistory({"washer-8": {"Tornillería Norte": 498, "Fijaciones del Sur": 360}})
 MATCHER = TableMatcher(
@@ -177,4 +180,14 @@ def test_the_figure_questions_parse() -> None:
 
     questions = parse_figure_questions((root / "figure_questions.jsonl").read_text("utf-8"))
 
-    assert len(questions) == 6 and all(question.expected > 0 for question in questions)
+    assert len(questions) == 7 and all(question.expected > 0 for question in questions)
+
+
+async def test_substitutions_are_counted_by_supplier_with_their_total() -> None:
+    result = await TOOLS.run("substitutions", {"year": 2026})
+
+    assert json.loads(result.content) == {
+        "year": 2026,
+        "deliveries_by_supplier": {"Suministros Atlántico": 1, "Ferretería Levante": 2},
+        "total": 3,
+    }
