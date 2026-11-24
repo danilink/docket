@@ -16,9 +16,11 @@ import httpx2
 
 from docket.documents import DeliveryNote
 from docket.embeddings import Vector
+from docket.history import Incident
 from docket.images import Image
 from docket.letters import Verdict
 from docket.llm import (
+    ANSWER_PROMPT,
     EXTRACTION_EXAMPLES,
     EXTRACTION_PROMPT,
     IMAGE_REQUEST,
@@ -30,6 +32,7 @@ from docket.llm import (
     Unavailable,
     few_shot,
 )
+from docket.rag import Answer, answer_schema, incidents_block, parse_answer
 
 
 def chat_request(
@@ -228,3 +231,33 @@ class OllamaEmbedder:
         if len(vectors) != len(texts):
             return Rejected(f"{len(texts)} texts, {len(vectors)} embeddings")
         return tuple(tuple(vector) for vector in vectors)
+
+
+@dataclass(frozen=True, slots=True)
+class OllamaAnswerer:
+    """Answers a question with the incidents retrieved for it, in a shape Ollama enforces and
+    citing only those incidents (lesson 8.3)."""
+
+    client: httpx2.AsyncClient
+    model: str
+    max_tokens: int = 400
+
+    async def __call__(self, question: str, incidents: Sequence[Incident]) -> Answer | CallFailure:
+        body = {
+            "model": self.model,
+            "messages": [
+                {"role": "system", "content": ANSWER_PROMPT},
+                {
+                    "role": "user",
+                    "content": f"Pregunta: {question}\n\n{incidents_block(incidents)}",
+                },
+            ],
+            "format": answer_schema([item.id for item in incidents]),
+            "stream": False,
+            "think": False,
+            "options": {"num_predict": self.max_tokens},
+        }
+        reply = await post_chat(self.client, body, self.max_tokens)
+        if not isinstance(reply, str):
+            return reply
+        return parse_answer(reply)
