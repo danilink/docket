@@ -14,13 +14,13 @@ proposals that come out can be compared one for one. What changes is who decides
 
 import json
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from anthropic import AsyncAnthropic
 from anthropic.types import ToolParam
 
 from docket.actions import CLAIMABLE, Proposal
-from docket.exceptions import verdict_problem
+from docket.exceptions import verdict_conflict, verdict_problem
 from docket.llm import (
     CLAIM_TOOLS,
     DELIVERY_PROMPT,
@@ -157,14 +157,32 @@ async def agent_then_code(
     client: AsyncAnthropic, model: str, delivery_id: str, desk: ClaimDesk, portal: Portal
 ) -> Outcome | CallFailure:
     """The investigator, and code for the rest: a verdict that calls for a claim is proposed
-    through the checks, which ask the portal. No model decides the claim."""
+    through the checks, which ask the portal. No model decides the claim.
+
+    A verdict that contradicts the records, or no verdict at all, is not acted on: the work goes
+    to a person (lesson 9.6). What the investigator read can reach its verdict (lesson 9.5)."""
     investigated = await _investigate(client, model, delivery_id, desk)
     if not isinstance(investigated, AgentRun):
         return investigated
     verdict = investigated.final
+    review = await _review(desk, delivery_id, verdict)
+    if review is not None:
+        return replace(_outcome(desk, verdict, investigated.steps), review=review)
     if verdict is not None and verdict.get("kind") in CLAIMABLE:
         await desk.run(
             "propose_claim",
             {"delivery_id": delivery_id, "sku": verdict.get("sku"), "units": verdict.get("units")},
         )
     return _outcome(desk, verdict, investigated.steps)
+
+
+async def _review(
+    desk: ClaimDesk, delivery_id: str, verdict: Mapping[str, object] | None
+) -> str | None:
+    """Why a verdict must go to a person instead of being acted on, or None."""
+    if verdict is None:
+        return "the investigator gave no verdict"
+    lines = await desk.lines(delivery_id)
+    if lines is None:
+        return f"{delivery_id} is not in the records"
+    return verdict_conflict(verdict, *lines)

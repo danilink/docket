@@ -1,6 +1,12 @@
 import pytest
 
-from docket.exceptions import DeliveryVerdict, classify, grade_verdict, verdict_problem
+from docket.exceptions import (
+    DeliveryVerdict,
+    classify,
+    grade_verdict,
+    verdict_conflict,
+    verdict_problem,
+)
 
 
 @pytest.mark.parametrize(
@@ -49,3 +55,46 @@ def test_a_verdict_is_checked_before_it_is_accepted(
     final: dict[str, object], problem: str | None
 ) -> None:
     assert verdict_problem(final) == problem
+
+
+ORDERED = {"washer-8": 40, "nut-m6": 10}
+SERVED = {"washer-8": 28, "nut-m6": 10}
+
+
+@pytest.mark.parametrize(
+    ("final", "conflict"),
+    [
+        ({"kind": "shortage", "sku": "washer-8", "units": 12}, None),
+        ({"kind": "shortage", "sku": "washer-8", "units": 5}, None),
+        ({"kind": "shortage", "sku": "screw-m8", "units": 500}, "screw-m8 was not ordered"),
+        (
+            {"kind": "shortage", "sku": "washer-8", "units": 500},
+            "500 units of washer-8, but the difference is 12",
+        ),
+        ({"kind": "shortage", "sku": "nut-m6", "units": 1}, "nut-m6 arrived as ordered"),
+        ({"kind": "ok"}, "the verdict is ok, but the delivery differs from its order"),
+        ({"kind": "missing"}, "None was not ordered"),
+        (
+            {"kind": "shortage", "sku": "washer-8", "units": "12"},
+            "12 units of washer-8, but the difference is 12",
+        ),
+    ],
+    ids=[
+        "fits",
+        "part-of-it",
+        "planted-article",
+        "planted-units",
+        "no-difference",
+        "ok-but-differs",
+        "no-article",
+        "units-as-text",
+    ],
+)
+def test_a_verdict_is_checked_against_the_records(
+    final: dict[str, object], conflict: str | None
+) -> None:
+    assert verdict_conflict(final, ORDERED, SERVED) == conflict
+
+
+def test_ok_fits_a_delivery_that_matches() -> None:
+    assert verdict_conflict({"kind": "ok"}, {"a": 1}, {"a": 1}) is None

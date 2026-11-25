@@ -118,30 +118,57 @@ async def test_code_proposes_what_the_verdict_calls_for() -> None:
 
 
 async def test_code_proposes_nothing_for_a_verdict_without_a_claim() -> None:
-    verdicts: list[dict[str, object]] = [
-        {"kind": "ok"},
-        {"kind": "surplus", "sku": "washer-8", "units": 3},
-    ]
-    for verdict in verdicts:
-        desk = ClaimDesk(Records())
+    surplus: dict[str, object] = {"kind": "surplus", "sku": "washer-8", "units": 3}
+    desk = ClaimDesk(Records())
 
-        outcome = await agent_then_code(
-            Scripted(call("report", verdict)).client(), "m", "ALB-1", desk, BACKORDERS
-        )
+    outcome = await agent_then_code(
+        Scripted(call("report", surplus)).client(), "m", "ALB-1", desk, BACKORDERS
+    )
 
-        assert isinstance(outcome, Outcome)
-        assert outcome.proposals == ()
+    assert isinstance(outcome, Outcome)
+    assert (outcome.proposals, outcome.review) == ((), None)
 
 
-async def test_a_wrong_verdict_still_meets_the_checks() -> None:
+async def test_an_ok_for_a_delivery_that_differs_goes_to_a_person() -> None:
+    outcome = await agent_then_code(
+        Scripted(call("report", {"kind": "ok"})).client(),
+        "m",
+        "ALB-1",
+        ClaimDesk(Records()),
+        BACKORDERS,
+    )
+
+    assert isinstance(outcome, Outcome)
+    assert outcome.review == "the verdict is ok, but the delivery differs from its order"
+
+
+async def test_a_verdict_that_contradicts_the_records_goes_to_a_person() -> None:
     model = Scripted(call("report", {"kind": "shortage", "sku": "washer-8", "units": 500}))
     desk = ClaimDesk(Records())
 
     outcome = await agent_then_code(model.client(), "m", "ALB-1", desk, BACKORDERS)
 
     assert isinstance(outcome, Outcome)
-    assert outcome.proposals == ()
-    assert outcome.refusals == ("units must be between 1 and 12",)
+    assert outcome.review == "500 units of washer-8, but the difference is 12"
+    assert (outcome.proposals, outcome.refusals) == ((), ())
+
+
+async def test_no_verdict_goes_to_a_person() -> None:
+    model = Scripted(said("No lo sé."), said("Sigo sin saberlo."))
+
+    outcome = await agent_then_code(model.client(), "m", "ALB-1", ClaimDesk(Records()), BACKORDERS)
+
+    assert isinstance(outcome, Outcome)
+    assert outcome.review == "the investigator gave no verdict"
+
+
+async def test_a_delivery_outside_the_records_goes_to_a_person() -> None:
+    model = Scripted(call("report", {"kind": "ok"}))
+
+    outcome = await agent_then_code(model.client(), "m", "ALB-9", ClaimDesk(Records()), BACKORDERS)
+
+    assert isinstance(outcome, Outcome)
+    assert outcome.review == "ALB-9 is not in the records"
 
 
 async def test_a_failed_call_is_the_outcome_of_every_strategy() -> None:
