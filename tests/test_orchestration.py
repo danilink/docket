@@ -102,7 +102,7 @@ async def test_without_a_verdict_the_second_agent_is_not_asked() -> None:
 
     outcome = await two_agents(model.client(), "m", "ALB-1", desk, BACKORDERS)
 
-    assert outcome == Outcome(None, (), (), 0)
+    assert outcome == Outcome(None, (), (), ())
     assert len(model.requests) == 2
 
 
