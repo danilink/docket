@@ -11,7 +11,9 @@ not the server: only the tools on a closed list reach the agent, and nothing a r
 returns gets past the checks of lesson 9.2.
 """
 
-from collections.abc import Mapping, Set
+import hashlib
+import json
+from collections.abc import Mapping
 from datetime import date
 from typing import Protocol
 
@@ -60,14 +62,22 @@ def text_of_result(result: CallToolResult) -> str:
     return "\n".join(block.text for block in result.content if isinstance(block, TextContent))
 
 
-class RemoteTools:
-    """The tools of one MCP server that the agent may use: the ones on `allowed`, and no more."""
+def tool_digest(tool: ToolParam) -> str:
+    """A fingerprint of a tool's definition: name, description and schema (lesson 9.3
+    exercise). What a person reviewed is this, not just a name."""
+    return hashlib.sha256(json.dumps(tool, sort_keys=True).encode()).hexdigest()[:16]
 
-    def __init__(self, client: McpClient, allowed: Set[str]) -> None:
+
+class RemoteTools:
+    """The tools of one MCP server that the agent may use: the ones reviewed, as they were
+    reviewed, and no more. `reviewed` maps each allowed name to the digest of its definition."""
+
+    def __init__(self, client: McpClient, reviewed: Mapping[str, str]) -> None:
         self._client = client
-        self._allowed = frozenset(allowed)
+        self._reviewed = dict(reviewed)
         self._offered: dict[str, ToolParam] = {}
         self._ignored: tuple[str, ...] = ()
+        self._changed: tuple[str, ...] = ()
 
     @property
     def tools(self) -> list[ToolParam]:
@@ -78,13 +88,22 @@ class RemoteTools:
         """The tools the server offers that the agent does not get."""
         return self._ignored
 
+    @property
+    def changed(self) -> tuple[str, ...]:
+        """Allowed tools whose definition is not the one reviewed: the agent does not get them."""
+        return self._changed
+
     async def discover(self) -> None:
-        """Asks the server for its tools and keeps the allowed ones."""
-        tools = await list_all(self._client)
+        """Asks the server for its tools and keeps the reviewed ones that did not change."""
+        params = [to_tool_param(tool) for tool in await list_all(self._client)]
+        allowed = [param for param in params if param["name"] in self._reviewed]
         self._offered = {
-            tool.name: to_tool_param(tool) for tool in tools if tool.name in self._allowed
+            param["name"]: param
+            for param in allowed
+            if tool_digest(param) == self._reviewed[param["name"]]
         }
-        self._ignored = tuple(tool.name for tool in tools if tool.name not in self._allowed)
+        self._ignored = tuple(p["name"] for p in params if p["name"] not in self._reviewed)
+        self._changed = tuple(p["name"] for p in allowed if p["name"] not in self._offered)
 
     async def run(self, name: str, arguments: Mapping[str, object]) -> ToolResult:
         """Runs an allowed tool on the server; a failure is a result marked as an error."""
