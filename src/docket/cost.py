@@ -14,13 +14,18 @@ ONE_MILLION = Decimal(1_000_000)
 
 @dataclass(frozen=True, slots=True)
 class Usage:
-    """Tokens spent by a call."""
+    """Tokens spent by a call. `input` are the input tokens processed in full; `cached`, the ones
+    read from the server's cache of a previous request (lesson 10.1). The Messages API reports
+    them apart, and they are billed apart: a cache read costs a fraction of an input token."""
 
     input: int
     output: int
+    cached: int = 0
 
     def __add__(self, other: "Usage") -> "Usage":
-        return Usage(self.input + other.input, self.output + other.output)
+        return Usage(
+            self.input + other.input, self.output + other.output, self.cached + other.cached
+        )
 
 
 @dataclass(frozen=True, slots=True)

@@ -100,6 +100,13 @@ def test_usage_of_translates_the_reply_usage() -> None:
     assert usage_of(message_stopping_for("end_turn")) == Usage(20, 5)
 
 
+def test_usage_of_keeps_the_tokens_read_from_the_cache() -> None:
+    message = message_stopping_for("end_turn").model_copy(deep=True)
+    message.usage.cache_read_input_tokens = 220
+
+    assert usage_of(message) == Usage(20, 5, cached=220)
+
+
 @pytest.mark.parametrize(
     ("reason", "expected"),
     [

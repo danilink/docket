@@ -49,3 +49,7 @@ def test_the_cost_of_two_calls_is_the_sum_of_their_costs(
 @given(usage=usages, pricing=prices)
 def test_the_cost_is_never_negative(usage: Usage, pricing: Pricing) -> None:
     assert cost(usage, pricing) >= 0
+
+
+def test_cached_tokens_add_up_too() -> None:
+    assert Usage(10, 2, cached=100) + Usage(5, 1, cached=50) == Usage(15, 3, cached=150)

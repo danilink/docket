@@ -19,6 +19,14 @@ from docket.cost import NOTHING, Spend, Usage
 def usage_in(body: object) -> Usage | None:
     """The usage of a Messages API reply; None if the body has none, like an error."""
     match body:
+        case {
+            "usage": {
+                "input_tokens": int(read),
+                "output_tokens": int(written),
+                "cache_read_input_tokens": int(cached),
+            }
+        }:
+            return Usage(read, written, cached)
         case {"usage": {"input_tokens": int(read), "output_tokens": int(written)}}:
             return Usage(read, written)
         case _:
