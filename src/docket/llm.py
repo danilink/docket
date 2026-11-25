@@ -958,6 +958,16 @@ persona revisa cada propuesta antes de que salga."""
 )
 """Instructions of the delivery agent that proposes claims (lesson 9.2)."""
 
+PORTAL_PROMPT = (
+    CLAIMS_PROMPT
+    + """
+
+Antes de proponer una reclamación, mira en el portal del proveedor con backorders si las unidades
+que faltan ya están en camino. Si backorders las lista, no reclames. Si devuelve una lista vacía,
+propón la reclamación como siempre."""
+)
+"""Instructions of the delivery agent with the suppliers' portal (lesson 9.3)."""
+
 PROPOSE_CLAIM_TOOL: ToolParam = {
     "name": "propose_claim",
     "description": (

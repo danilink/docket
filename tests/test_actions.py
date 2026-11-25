@@ -165,3 +165,22 @@ def test_the_outbox_knows_what_it_sent(tmp_path: Path) -> None:
     assert outbox.sent() == frozenset()
     outbox.deliver(proposal)
     assert outbox.sent() == {proposal.id}
+
+
+@pytest.mark.parametrize(
+    ("units", "coming", "problem"),
+    [
+        (12, {}, None),
+        (12, {"washer-8": 12}, "the 12 units of washer-8 are already on their way"),
+        (8, {"washer-8": 4}, None),
+        (12, {"washer-8": 4}, "units must be between 1 and 8"),
+        (12, {"nut-m6": 40}, None),
+    ],
+    ids=["nothing-coming", "all-coming", "rest-of-it", "more-than-the-rest", "another-article"],
+)
+def test_units_on_their_way_are_not_claimed(
+    units: int, coming: dict[str, int], problem: str | None
+) -> None:
+    proposed = ClaimInput(delivery_id="ALB-1", sku="washer-8", units=units)
+
+    assert claim_problem(proposed, SHORT, coming) == problem

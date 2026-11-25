@@ -12,7 +12,7 @@ reads, goes out.
 """
 
 import hashlib
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Protocol
@@ -60,15 +60,24 @@ class Approval(BaseModel, frozen=True, extra="forbid"):
     at: datetime
 
 
-def claim_problem(proposed: ClaimInput, verdict: DeliveryVerdict) -> str | None:
+def claim_problem(
+    proposed: ClaimInput,
+    verdict: DeliveryVerdict,
+    on_the_way: Mapping[str, int] | None = None,
+) -> str | None:
     """What is wrong with a proposed claim against the difference computed by code, or None: a
-    claim is for units that did not arrive, of the article that did not arrive, and no more."""
+    claim is for units that did not arrive, of the article that did not arrive, and no more.
+    Units the supplier has already sent on their way are not claimed (lesson 9.3)."""
     if verdict.kind not in CLAIMABLE:
         return f"there is nothing to claim for {proposed.delivery_id}: it is {verdict.kind}"
     if proposed.sku != verdict.sku:
         return f"{proposed.sku} is not the article that did not arrive"
-    if not 0 < proposed.units <= verdict.units:
-        return f"units must be between 1 and {verdict.units}"
+    coming = 0 if on_the_way is None else on_the_way.get(proposed.sku, 0)
+    due = verdict.units - coming
+    if due <= 0:
+        return f"the {coming} units of {proposed.sku} are already on their way"
+    if not 0 < proposed.units <= due:
+        return f"units must be between 1 and {due}"
     return None
 
 
