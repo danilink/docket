@@ -948,6 +948,36 @@ DELIVERY_TOOLS: list[ToolParam] = [
 ]
 """The delivery agent's tools (lesson 9.1): three that look, and `report`, which ends."""
 
+CLAIMS_PROMPT = (
+    DELIVERY_PROMPT
+    + """
+
+Si faltan unidades de un artículo pedido (shortage, missing o substitution), propón una
+reclamación al proveedor con propose_claim antes de dar el veredicto. No puedes enviar nada: una
+persona revisa cada propuesta antes de que salga."""
+)
+"""Instructions of the delivery agent that proposes claims (lesson 9.2)."""
+
+PROPOSE_CLAIM_TOOL: ToolParam = {
+    "name": "propose_claim",
+    "description": (
+        "Propone reclamar al proveedor las unidades de un artículo pedido que no llegaron. No "
+        "envía nada: deja la propuesta para que una persona la apruebe."
+    ),
+    "input_schema": {
+        "type": "object",
+        "properties": {
+            "delivery_id": {"type": "string"},
+            "sku": {"type": "string", "description": "El artículo pedido que no llegó."},
+            "units": {"type": "integer", "description": "Las unidades que no llegaron."},
+        },
+        "required": ["delivery_id", "sku", "units"],
+    },
+}
+
+CLAIM_TOOLS: list[ToolParam] = [*DELIVERY_TOOLS[:-1], PROPOSE_CLAIM_TOOL, REPORT_TOOL]
+"""The delivery agent's tools plus `propose_claim` (lesson 9.2). None of them sends anything."""
+
 
 async def answer_with_tools(
     client: AsyncAnthropic,

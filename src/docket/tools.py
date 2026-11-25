@@ -14,7 +14,9 @@ from typing import Protocol, cast
 
 from pydantic import BaseModel, TypeAdapter, ValidationError
 
+from docket.actions import Claim, ClaimInput, Proposal, claim_problem, propose
 from docket.documents import Sku
+from docket.exceptions import classify
 from docket.llm import Rejected, ToolResult, Unavailable
 from docket.matching import Matched, SkuMatcher, Unsure
 from docket.rag import figures
@@ -199,6 +201,66 @@ class DeliveryTools:
             json.dumps({"order": order_id, "differences": differences}, ensure_ascii=False),
             is_error=False,
         )
+
+
+class ClaimDesk:
+    """The delivery agent's tools plus `propose_claim` (lesson 9.2).
+
+    A proposal is checked against the difference computed by code and kept for a person to
+    approve. A refused one goes back to the agent as an error, like a failed repair. Nothing here
+    sends: sending is `actions.send`, and the agent cannot reach it.
+    """
+
+    def __init__(self, source: DeliverySource) -> None:
+        self._source = source
+        self._tools = DeliveryTools(source)
+        self._proposals: list[Proposal] = []
+        self._refusals: list[str] = []
+
+    @property
+    def proposals(self) -> tuple[Proposal, ...]:
+        return tuple(self._proposals)
+
+    @property
+    def refusals(self) -> tuple[str, ...]:
+        return tuple(self._refusals)
+
+    async def run(self, name: str, arguments: Mapping[str, object]) -> ToolResult:
+        if name != "propose_claim":
+            return await self._tools.run(name, arguments)
+        try:
+            proposed = ClaimInput.model_validate(arguments)
+        except ValidationError as error:
+            return self._refuse(f"invalid arguments: {error.errors()[0]['msg']}")
+        delivery = await self._source.delivery(proposed.delivery_id)
+        if delivery is None:
+            return self._refuse(f"there is no delivery note {proposed.delivery_id}")
+        order = await self._source.order(str(delivery["order"]))
+        if order is None:
+            return self._refuse(f"there is no order {delivery['order']}")
+        verdict = classify(_units(order["lines"]), _units(delivery["lines"]))
+        problem = claim_problem(proposed, verdict)
+        if problem is not None:
+            return self._refuse(problem)
+        proposal = propose(
+            Claim(
+                delivery=proposed.delivery_id,
+                order=str(delivery["order"]),
+                supplier=str(delivery["supplier"]),
+                sku=Sku(proposed.sku),
+                units=proposed.units,
+            )
+        )
+        if proposal not in self._proposals:
+            self._proposals.append(proposal)
+        return ToolResult(
+            f"claim {proposal.id} proposed; a person will review it before it is sent",
+            is_error=False,
+        )
+
+    def _refuse(self, problem: str) -> ToolResult:
+        self._refusals.append(problem)
+        return ToolResult(problem, is_error=True)
 
 
 def _units(lines: object) -> dict[str, int]:
