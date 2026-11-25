@@ -16,6 +16,7 @@ from docket.ollama import (
     image_chat_request,
     parse_verdict,
     reachable,
+    server_version,
 )
 
 EXAMPLE = Example("ALBARÁN ALB-5\n2 x nut-m6", '{"reference": "ALB-5", "lines": []}')
@@ -200,3 +201,23 @@ async def test_an_embedder_that_is_down_is_unavailable() -> None:
     embedder = OllamaEmbedder(ollama(httpx2.MockTransport(lambda request: reply)), "granite")
 
     assert await embedder.embed(["a"]) == Unavailable("503: loading")
+
+
+async def test_the_server_says_its_version() -> None:
+    client = ollama(
+        httpx2.MockTransport(lambda request: httpx2.Response(200, json={"version": "0.40.18"}))
+    )
+
+    assert await server_version(client) == "ollama 0.40.18"
+
+
+async def test_a_server_that_cannot_tell_its_version_has_none() -> None:
+    def refuse(request: httpx2.Request) -> httpx2.Response:
+        raise httpx2.ConnectError("connection refused", request=request)
+
+    not_json = ollama(httpx2.MockTransport(lambda request: httpx2.Response(200, text="hello")))
+    other = ollama(httpx2.MockTransport(lambda request: httpx2.Response(200, json={"v": 1})))
+
+    assert await server_version(ollama(httpx2.MockTransport(refuse))) is None
+    assert await server_version(not_json) is None
+    assert await server_version(other) is None
