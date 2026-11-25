@@ -52,6 +52,11 @@ class FolderOutbox:
         self.folder.mkdir(parents=True, exist_ok=True)
         (self.folder / f"{proposal.id}.txt").write_text(proposal.letter + "\n", encoding="utf-8")
 
+    def sent(self) -> frozenset[str]:
+        if not self.folder.exists():
+            return frozenset()
+        return frozenset(path.stem for path in self.folder.glob("*.txt"))
+
 
 def _read[T: BaseModel](path: Path, kind: type[T]) -> tuple[T, ...]:
     if not path.exists():

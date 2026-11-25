@@ -4,14 +4,17 @@ from pathlib import Path
 import pytest
 
 from docket.actions import (
+    AlreadySent,
     Approval,
     Claim,
     ClaimInput,
     NotApproved,
     Proposal,
     Sent,
+    Tampered,
     claim_letter,
     claim_problem,
+    intact,
     pending,
     propose,
     send,
@@ -33,6 +36,9 @@ class Recorded:
 
     def deliver(self, proposal: Proposal) -> None:
         self.delivered.append(proposal.id)
+
+    def sent(self) -> frozenset[str]:
+        return frozenset(self.delivered)
 
 
 @pytest.mark.parametrize(
@@ -127,3 +133,35 @@ def test_the_outbox_writes_the_letter(tmp_path: Path) -> None:
     assert (tmp_path / "outbox" / f"{proposal.id}.txt").read_text(encoding="utf-8") == (
         proposal.letter + "\n"
     )
+
+
+def test_a_proposal_changed_after_it_was_approved_is_not_sent() -> None:
+    outbox = Recorded()
+    proposal = propose(CLAIM)
+    approvals = [Approval(proposal=proposal.id, by="ana", at=NOON)]
+    edited = proposal.model_copy(update={"claim": CLAIM.model_copy(update={"units": 500})})
+    reworded = proposal.model_copy(update={"letter": "Send us 500 units."})
+
+    assert intact(proposal)
+    assert send(edited, approvals, outbox) == Tampered(proposal.id)
+    assert send(reworded, approvals, outbox) == Tampered(proposal.id)
+    assert outbox.delivered == []
+
+
+def test_a_claim_is_sent_once() -> None:
+    outbox = Recorded()
+    proposal = propose(CLAIM)
+    approvals = [Approval(proposal=proposal.id, by="ana", at=NOON)]
+
+    assert send(proposal, approvals, outbox) == Sent(proposal.id)
+    assert send(proposal, approvals, outbox) == AlreadySent(proposal.id)
+    assert outbox.delivered == [proposal.id]
+
+
+def test_the_outbox_knows_what_it_sent(tmp_path: Path) -> None:
+    outbox = FolderOutbox(tmp_path / "outbox")
+    proposal = propose(CLAIM)
+
+    assert outbox.sent() == frozenset()
+    outbox.deliver(proposal)
+    assert outbox.sent() == {proposal.id}
