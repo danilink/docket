@@ -1,6 +1,6 @@
 import pytest
 
-from docket.exceptions import DeliveryVerdict, classify, grade_verdict
+from docket.exceptions import DeliveryVerdict, classify, grade_verdict, verdict_problem
 
 
 @pytest.mark.parametrize(
@@ -31,3 +31,21 @@ def test_a_verdict_is_right_only_if_kind_sku_and_units_match() -> None:
 
 def test_an_ok_verdict_needs_no_sku_nor_units() -> None:
     assert grade_verdict({"kind": "ok"}, DeliveryVerdict("ok", None, 0))
+
+
+@pytest.mark.parametrize(
+    ("final", "problem"),
+    [
+        ({"kind": "ok"}, None),
+        ({"kind": "ok", "sku": "?", "units": "?"}, None),
+        ({"kind": "shortage", "sku": "washer-8", "units": 12}, None),
+        ({"kind": "shortage", "sku": "washer-8", "units": "?"}, "units must be a positive integer"),
+        ({"kind": "shortage", "units": 12}, "a shortage needs the sku"),
+        ({"kind": "late"}, "kind must be one of ok, shortage, missing, substitution, surplus"),
+    ],
+    ids=["ok", "ok-with-noise", "shortage", "units-not-a-number", "no-sku", "unknown-kind"],
+)
+def test_a_verdict_is_checked_before_it_is_accepted(
+    final: dict[str, object], problem: str | None
+) -> None:
+    assert verdict_problem(final) == problem

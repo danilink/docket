@@ -88,3 +88,55 @@ async def test_an_agent_out_of_steps_stops_without_a_verdict() -> None:
     assert isinstance(result, AgentRun)
     assert result.final is None
     assert len(result.steps) == 2
+
+
+async def test_a_verdict_that_fails_its_check_goes_back_to_the_model() -> None:
+    client = scripted(
+        call("report", {"kind": "shortage", "units": "?"}),
+        call("report", {"kind": "shortage", "units": 12}, "t2"),
+    )
+
+    def check(final: Mapping[str, object]) -> str | None:
+        return None if isinstance(final.get("units"), int) else "units must be a number"
+
+    result = await run_agent(
+        client, "m", system="s", tools=TOOLS, task="t", run=looked, finish="report", check=check
+    )
+
+    assert isinstance(result, AgentRun)
+    assert result.final == {"kind": "shortage", "units": 12}
+    assert result.steps[0].result == ToolResult("units must be a number", is_error=True)
+
+
+async def test_an_agent_that_answers_in_text_is_asked_once_for_its_verdict() -> None:
+    sent: list[dict[str, object]] = []
+    bodies = iter(
+        [
+            reply([{"type": "text", "text": "Todo coincide."}], "end_turn"),
+            call("report", {"kind": "ok"}),
+        ]
+    )
+
+    def answer(request: httpx2.Request) -> httpx2.Response:
+        sent.append(json.loads(request.content))
+        return httpx2.Response(200, json=next(bodies))
+
+    client = AsyncAnthropic(
+        base_url="http://model",
+        api_key="test",
+        max_retries=0,
+        http_client=httpx2.AsyncClient(transport=httpx2.MockTransport(answer)),
+    )
+
+    result = await run_agent(
+        client, "m", system="s", tools=TOOLS, task="t", run=looked, finish="report", nudges=1
+    )
+
+    assert isinstance(result, AgentRun)
+    assert result.final == {"kind": "ok"}
+    messages = sent[1]["messages"]
+    assert isinstance(messages, list)
+    assert messages[-2:] == [
+        {"role": "assistant", "content": "Todo coincide."},
+        {"role": "user", "content": "Termina llamando a report con tu veredicto."},
+    ]

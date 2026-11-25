@@ -808,6 +808,8 @@ async def run_agent(
     task: str,
     run: ToolRunner,
     finish: str | None = None,
+    check: Callable[[Mapping[str, object]], str | None] | None = None,
+    nudges: int = 0,
     max_steps: int = 6,
     max_tokens: int = 400,
 ) -> AgentRun | CallFailure:
@@ -816,7 +818,10 @@ async def run_agent(
     Every call goes to `run`, and its result back to the model as a `tool_result`, marked
     `is_error` if it failed. The loop ends when the model calls the `finish` tool (its input is
     the verdict, and it is not run), when it answers in text instead, or after `max_steps`
-    steps: an agent always has a budget, like a delivery note (lesson 6.6).
+    steps: an agent always has a budget, like a delivery note (lesson 6.6). With `check`, a
+    verdict that fails it goes back to the model as an error, and counts as a step (lesson 9.1
+    exercise). With `nudges`, an agent that answers in text instead of calling `finish` is asked
+    for its verdict that many times; the assistant turn keeps the model's real reply.
     """
     history: list[MessageParam] = [{"role": "user", "content": task}]
     steps: list[Step] = []
@@ -827,10 +832,18 @@ async def run_agent(
         if not isinstance(reply, Message):
             return reply
         calls = [block for block in reply.content if block.type == "tool_use"]
+        if not calls and finish is not None and nudges > 0:
+            nudges -= 1
+            history.append({"role": "assistant", "content": text_of(reply)})
+            history.append(
+                {"role": "user", "content": f"Termina llamando a {finish} con tu veredicto."}
+            )
+            continue
         if not calls:
             return AgentRun(final=None, text=text_of(reply).strip(), steps=tuple(steps))
         for call in calls:
-            if call.name == finish:
+            problem = None if check is None or call.name != finish else check(call.input)
+            if call.name == finish and problem is None:
                 return AgentRun(final=dict(call.input), text="", steps=tuple(steps))
         history.append(
             {
@@ -843,7 +856,11 @@ async def run_agent(
         )
         returned: list[ToolResultBlockParam] = []
         for call in calls:
-            result = await run(call.name, call.input)
+            if call.name == finish:
+                problem = check(call.input) if check is not None else None
+                result = ToolResult(problem or "", is_error=True)
+            else:
+                result = await run(call.name, call.input)
             steps.append(Step(call.name, dict(call.input), result))
             returned.append(
                 {
