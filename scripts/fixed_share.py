@@ -6,13 +6,17 @@ Reads the text delivery notes of the golden dataset with the tool extractor and,
 the tokens the server processed in full, the ones it read from its cache of the previous request
 and the ones it wrote. Instructions, examples and the tool's schema are the same in every
 reading: with a prefix cache (Ollama 0.40.18), they are read instead of processed. That share is
-what a fine-tuned model would no longer need in the prompt at all.
+what a fine-tuned model would no longer need in the prompt at all. The last line prices a
+thousand documents with a paid model, with the cache and as if everything were processed
+(lesson 10.1 exercise).
 """
 
 import asyncio
 import time
+from decimal import Decimal
 from pathlib import Path
 
+from docket.cost import PRICES, Usage, cost
 from docket.golden import parse_golden
 from docket.llm import LlmToolExtractor, create_client
 from docket.metering import Meter
@@ -54,6 +58,14 @@ async def main() -> None:
         f"\nper document: {fresh / count:.0f} processed, {cached / count:.0f} from the cache, "
         f"{written / count:.0f} written, {seconds / count:.1f} s; "
         f"the cache holds {cached / (fresh + cached):.0%} of the input"
+    )
+    opus = PRICES["claude-opus-5-5"]
+    thousand = Decimal(1000) / count
+    with_cache = cost(Usage(fresh, written, cached), opus) * thousand
+    without = cost(Usage(fresh + cached, written), opus) * thousand
+    print(
+        f"1000 documents at claude-opus-5-5 prices: {with_cache:.2f} $ with the cache, "
+        f"{without:.2f} $ if every input token were processed"
     )
 
 
