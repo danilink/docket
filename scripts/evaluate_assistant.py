@@ -1,6 +1,6 @@
 """The whole assistant evaluated against labels, every question asked several times (lesson 8.5).
 
-Usage: uv run python scripts/evaluate_assistant.py --runs 3
+Usage: uv run python scripts/evaluate_assistant.py --runs 3 [--save FILE] [--compare FILE]
 
 The questions about incidents (history/questions.jsonl) go through retrieval and the answer
 with citations; the questions with a figure (history/figure_questions.jsonl), through the
@@ -17,7 +17,9 @@ import httpx2
 import psycopg
 
 from docket.assistant_eval import (
+    AssistantEvaluation,
     QuestionScore,
+    compare_scores,
     grade_figure,
     grade_incidents,
     overall,
@@ -42,6 +44,8 @@ TODAY = date(2026, 11, 24)
 async def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--runs", type=int, default=3)
+    parser.add_argument("--save", type=Path, help="keep this evaluation in a JSON file")
+    parser.add_argument("--compare", type=Path, help="compare with an evaluation kept before")
     args = parser.parse_args()
     settings = Settings()
     incidents = {
@@ -105,6 +109,19 @@ async def main() -> None:
         f"\noverall: {score.hits}/{score.total} right "
         f"[{score.low:.0%}, {score.high:.0%}]; unstable: {len(unstable(scores))} questions"
     )
+    evaluation = AssistantEvaluation(model=settings.model, runs=args.runs, scores=tuple(scores))
+    if args.save is not None:
+        args.save.write_text(evaluation.model_dump_json(indent=1) + "\n", encoding="utf-8")
+        print(f"saved {args.save}")
+    if args.compare is not None:
+        before = AssistantEvaluation.model_validate_json(args.compare.read_text(encoding="utf-8"))
+        changes = compare_scores(before.scores, evaluation.scores)
+        for question, was, now in changes.better:
+            print(f"better {was}->{now}/{args.runs}  {question}")
+        for question, was, now in changes.worse:
+            print(f"worse  {was}->{now}/{args.runs}  {question}")
+        for question in changes.missing:
+            print(f"not asked: {question}")
 
 
 if __name__ == "__main__":

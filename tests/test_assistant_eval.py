@@ -1,5 +1,8 @@
 from docket.assistant_eval import (
+    AssistantEvaluation,
     QuestionScore,
+    ScoreChanges,
+    compare_scores,
     grade_figure,
     grade_incidents,
     overall,
@@ -71,3 +74,32 @@ def test_a_question_right_some_times_and_wrong_others_is_unstable() -> None:
     ]
 
     assert unstable(scores) == ("sometimes",)
+
+
+def test_an_evaluation_survives_a_trip_through_json() -> None:
+    evaluation = AssistantEvaluation(
+        model="lfm3", runs=3, scores=(QuestionScore(question="a", passes=2, runs=3),)
+    )
+
+    assert AssistantEvaluation.model_validate_json(evaluation.model_dump_json()) == evaluation
+
+
+def test_two_evaluations_compare_question_by_question() -> None:
+    before = [
+        QuestionScore(question="steady", passes=3, runs=3),
+        QuestionScore(question="better", passes=0, runs=3),
+        QuestionScore(question="worse", passes=3, runs=3),
+        QuestionScore(question="gone", passes=1, runs=3),
+    ]
+    after = [
+        QuestionScore(question="steady", passes=3, runs=3),
+        QuestionScore(question="better", passes=2, runs=3),
+        QuestionScore(question="worse", passes=1, runs=3),
+        QuestionScore(question="new", passes=3, runs=3),
+    ]
+
+    changes = compare_scores(before, after)
+
+    assert changes == ScoreChanges(
+        better=(("better", 0, 2),), worse=(("worse", 3, 1),), missing=("gone",)
+    )
