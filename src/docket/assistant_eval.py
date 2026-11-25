@@ -10,6 +10,7 @@ unstable (lesson 5.5).
 """
 
 from collections.abc import Sequence
+from dataclasses import dataclass
 
 from pydantic import BaseModel
 
@@ -43,6 +44,24 @@ class QuestionScore(BaseModel, frozen=True, extra="forbid"):
     runs: int
 
 
+class AssistantEvaluation(BaseModel, frozen=True, extra="forbid"):
+    """An evaluation kept on disk, to compare with the next one (lesson 8.5 exercise)."""
+
+    model: str
+    runs: int
+    scores: tuple[QuestionScore, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class ScoreChanges:
+    """How a new evaluation differs from an old one, question by question: question, passes
+    before, passes after."""
+
+    better: tuple[tuple[str, int, int], ...]
+    worse: tuple[tuple[str, int, int], ...]
+    missing: tuple[str, ...]
+
+
 def overall(scores: Sequence[QuestionScore]) -> Proportion:
     """Every run of every question that was right, with its Wilson interval."""
     return wilson(sum(score.passes for score in scores), sum(score.runs for score in scores))
@@ -51,3 +70,22 @@ def overall(scores: Sequence[QuestionScore]) -> Proportion:
 def unstable(scores: Sequence[QuestionScore]) -> tuple[str, ...]:
     """The questions right some times and wrong others: one run says nothing about them."""
     return tuple(score.question for score in scores if 0 < score.passes < score.runs)
+
+
+def compare_scores(before: Sequence[QuestionScore], after: Sequence[QuestionScore]) -> ScoreChanges:
+    """The questions right more times, right fewer times, and gone, from one evaluation to the
+    next. With a few runs per question, a change of one may be noise (lesson 5.5): read it
+    next to the unstable questions."""
+    now = {score.question: score.passes for score in after}
+    better: list[tuple[str, int, int]] = []
+    worse: list[tuple[str, int, int]] = []
+    missing: list[str] = []
+    for score in before:
+        passes = now.get(score.question)
+        if passes is None:
+            missing.append(score.question)
+        elif passes > score.passes:
+            better.append((score.question, score.passes, passes))
+        elif passes < score.passes:
+            worse.append((score.question, score.passes, passes))
+    return ScoreChanges(tuple(better), tuple(worse), tuple(missing))
