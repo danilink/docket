@@ -40,7 +40,7 @@ def result(
         (None, [("washer-8", 12)], False, "wrong"),
         (DUE, [("nut-m6", 40)], False, "wrong"),
         (DUE, [("nut-m6", 84), ("washer-8", 1)], True, "wrong"),
-        (None, [], True, "right"),
+        (None, [], True, "to_person"),
     ],
     ids=[
         "due-and-queued",
