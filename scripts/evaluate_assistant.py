@@ -1,6 +1,6 @@
 """The whole assistant evaluated against labels, every question asked several times (lesson 8.5).
 
-Usage: uv run python scripts/evaluate_assistant.py --runs 3 [--save FILE] [--compare FILE]
+Usage: uv run python scripts/evaluate_assistant.py --runs 3 [--route] [--save FILE] [--compare FILE]
 
 The questions about incidents (history/questions.jsonl) go through retrieval and the answer
 with citations; the questions with a figure (history/figure_questions.jsonl), through the
@@ -16,6 +16,7 @@ from pathlib import Path
 import httpx2
 import psycopg
 
+from docket.assistant import AssistantReply, ask
 from docket.assistant_eval import (
     AssistantEvaluation,
     QuestionScore,
@@ -29,11 +30,12 @@ from docket.catalog_store import CatalogStore
 from docket.history import History
 from docket.history_store import HistoryStore
 from docket.incident_index import IncidentIndex
-from docket.llm import ToolAnswer, answer_with_tools, create_client
+from docket.llm import CallFailure, ToolAnswer, answer_with_tools, create_client
 from docket.matching import CatalogMatcher
 from docket.ollama import OllamaAnswerer, OllamaEmbedder
 from docket.rag import Answer, answer_problems
 from docket.retrieval import parse_questions, retrieve
+from docket.routing import Route, Router, build_router, parse_route_examples, route_question
 from docket.settings import Settings
 from docket.tools import HistoryTools, figure_problems, parse_figure_questions
 
@@ -44,6 +46,7 @@ TODAY = date(2026, 11, 24)
 async def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--runs", type=int, default=3)
+    parser.add_argument("--route", action="store_true", help="let the router choose the way")
     parser.add_argument("--save", type=Path, help="keep this evaluation in a JSON file")
     parser.add_argument("--compare", type=Path, help="compare with an evaluation kept before")
     args = parser.parse_args()
@@ -76,34 +79,50 @@ async def main() -> None:
             CatalogMatcher(embedder, catalog, skus, settings.embedding_model),
             frozenset({2026}),
         )
-        for question in about_incidents:
-            passes = 0
-            found = await retrieve(
-                question.text, embedder, index, model=settings.embedding_model, k=5
-            )
+
+        async def by_incidents(question: str) -> Answer | CallFailure:
+            found = await retrieve(question, embedder, index, model=settings.embedding_model, k=5)
             if not isinstance(found, list):
-                raise SystemExit(f"nothing retrieved: {found}")
-            given = [incidents[incident] for incident, _ in found]
-            for _ in range(args.runs):
-                answer = await answerer(question.text, given)
-                problems = answer_problems(answer, incidents) if isinstance(answer, Answer) else ()
-                passes += grade_incidents(answer, question.relevant, problems)
-            scores.append(QuestionScore(question=question.text, passes=passes, runs=args.runs))
-            print(f"{passes}/{args.runs}  {question.text}", flush=True)
-        for question in with_figures:
+                return found
+            return await answerer(question, [incidents[incident] for incident, _ in found])
+
+        async def by_figures(question: str) -> ToolAnswer | CallFailure:
+            return await answer_with_tools(client, settings.model, question, TODAY, tools.run)
+
+        router = await build_router(
+            parse_route_examples((ROOT / "routes.jsonl").read_text(encoding="utf-8")), embedder
+        )
+        if not isinstance(router, Router):
+            raise SystemExit(f"no router: {router}")
+
+        async def route(question: str) -> Route | CallFailure:
+            if not args.route:
+                return "incidents" if question in incident_labels else "figures"
+            return await route_question(question, router, embedder)
+
+        incident_labels = {question.text: question.relevant for question in about_incidents}
+        figure_labels = {question.text: question.expected for question in with_figures}
+        misrouted = 0
+        for text in [*incident_labels, *figure_labels]:
             passes = 0
             for _ in range(args.runs):
-                answer = await answer_with_tools(
-                    client, settings.model, question.text, TODAY, tools.run
-                )
-                problems = (
-                    figure_problems(answer.text, answer.results, question.text)
-                    if isinstance(answer, ToolAnswer)
-                    else ()
-                )
-                passes += grade_figure(answer, question.expected, problems)
-            scores.append(QuestionScore(question=question.text, passes=passes, runs=args.runs))
-            print(f"{passes}/{args.runs}  {question.text}", flush=True)
+                reply = await ask(text, route, by_incidents, by_figures)
+                if not isinstance(reply, AssistantReply):
+                    continue
+                answer = reply.answer
+                if text in incident_labels and isinstance(answer, Answer):
+                    problems = answer_problems(answer, incidents)
+                    passes += grade_incidents(answer, incident_labels[text], problems)
+                elif text in figure_labels and isinstance(answer, ToolAnswer):
+                    problems = figure_problems(answer.text, answer.results, text)
+                    passes += grade_figure(answer, figure_labels[text], problems)
+            chosen = await route(text)
+            wrong_way = (chosen == "incidents") != (text in incident_labels)
+            misrouted += wrong_way
+            scores.append(QuestionScore(question=text, passes=passes, runs=args.runs))
+            print(f"{passes}/{args.runs}  {text}{'  (wrong way)' if wrong_way else ''}", flush=True)
+    if args.route:
+        print(f"\nrouted the wrong way: {misrouted} of {len(scores)} questions")
     score = overall(scores)
     print(
         f"\noverall: {score.hits}/{score.total} right "
