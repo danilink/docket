@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "docket": {
+      "command": "uv",
+      "args": ["run", "python", "scripts/docket_mcp.py"]
+    }
+  }
+}
