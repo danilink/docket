@@ -4,8 +4,10 @@ In lesson 9.3 Docket was the client. Here it is the server: what Docket knows (t
 figures computed in SQL, the comparison of a delivery with its order) is offered to any MCP
 client, such as Claude Code or another team's agent.
 
-What is offered is decided here, tool by tool. Every tool only reads, and says so in its
-annotations. Nothing that writes, sends or approves is offered, and nothing that calls a model:
+What is offered is decided here, tool by tool. The tools that read say so in their annotations.
+One writes, `propose_claim` (lesson 9.4 exercise): it leaves a proposal in the queue of lesson
+9.2, after the same checks, for a person to approve. Nothing that sends or approves is offered,
+and nothing that calls a model:
 a client that wants an answer brings its own. Each tool runs through the same runners as
 Docket's own agent, so the arguments are validated the same way, and an error is a result the
 calling model can read, not a crash.
@@ -14,6 +16,7 @@ calling model can read, not a crash.
 from collections.abc import AsyncGenerator, Callable, Mapping
 from contextlib import AbstractAsyncContextManager, AsyncExitStack, asynccontextmanager
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
 import httpx2
@@ -23,19 +26,26 @@ from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
 
 from docket.catalog_store import CatalogStore
+from docket.claim_queue import ClaimQueue
 from docket.history_store import HistoryStore
-from docket.llm import ToolRunner
+from docket.llm import ToolResult, ToolRunner
 from docket.matching import CatalogMatcher
 from docket.ollama import OllamaEmbedder
 from docket.settings import Settings
-from docket.tools import DeliveryTools, HistoryTools
+from docket.tools import ClaimDesk, DeliveryTools, HistoryTools
 
 INSTRUCTIONS = """Docket guarda los pedidos de compra, los albaranes y las incidencias de un almacén
-en 2026. Todas las herramientas solo leen: ninguna cambia nada ni envía nada. Las cifras las
-calcula la base de datos; cópialas tal como llegan. Un SKU se puede pedir por su descripción: se
-resuelve contra el catálogo."""
+en 2026. Todas las herramientas solo leen, salvo propose_claim, que deja una reclamación al
+proveedor propuesta: una persona la revisa y la aprueba antes de que salga nada. Ninguna envía
+nada. Las cifras las calcula la base de datos; cópialas tal como llegan. Un SKU se puede pedir
+por su descripción: se resuelve contra el catálogo."""
 
 READ_ONLY = ToolAnnotations(read_only_hint=True, open_world_hint=False)
+
+PROPOSES = ToolAnnotations(
+    read_only_hint=False, destructive_hint=False, idempotent_hint=True, open_world_hint=False
+)
+"""Writes, but only adds a proposal; the same proposal twice is one (lesson 9.4 exercise)."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -44,6 +54,7 @@ class DocketTools:
 
     delivery: ToolRunner
     history: ToolRunner
+    claims: ToolRunner
 
 
 type Opener = Callable[[], AbstractAsyncContextManager[DocketTools]]
@@ -122,10 +133,37 @@ def build_server(open_tools: Opener) -> MCPServer[DocketTools]:
     async def substitutions(year: int, ctx: Context[DocketTools, Any]) -> str:  # pyright: ignore[reportUnusedFunction] -- registered by the decorator
         return await _answer(tools_of(ctx).history, "substitutions", {"year": year})
 
+    @server.tool(
+        description=(
+            "Propone reclamar al proveedor las unidades de un artículo pedido que no llegaron. "
+            "No envía nada: deja la propuesta para que una persona la apruebe."
+        ),
+        annotations=PROPOSES,
+        structured_output=False,
+    )
+    async def propose_claim(  # pyright: ignore[reportUnusedFunction] -- registered by the decorator
+        delivery_id: str, sku: str, units: int, ctx: Context[DocketTools, Any]
+    ) -> str:
+        arguments = {"delivery_id": delivery_id, "sku": sku, "units": units}
+        return await _answer(tools_of(ctx).claims, "propose_claim", arguments)
+
     return server
 
 
-def open_docket(settings: Settings) -> Opener:
+def queued(desk: ClaimDesk, queue: ClaimQueue) -> ToolRunner:
+    """`propose_claim` for other agents: the checks of `ClaimDesk`, then the queue of lesson 9.2,
+    where a person approves it (lesson 9.4 exercise)."""
+
+    async def run(name: str, arguments: Mapping[str, object]) -> ToolResult:
+        result = await desk.run(name, arguments)
+        for proposal in desk.proposals:
+            queue.add(proposal)
+        return result
+
+    return run
+
+
+def open_docket(settings: Settings, claims: Path) -> Opener:
     """Opens what the tools need, from the settings: Postgres, and Ollama's embeddings to resolve
     SKUs written as descriptions. No text model: the client brings its own."""
 
@@ -146,6 +184,7 @@ def open_docket(settings: Settings) -> Opener:
             yield DocketTools(
                 delivery=DeliveryTools(store).run,
                 history=HistoryTools(store, matcher, frozenset({2026})).run,
+                claims=queued(ClaimDesk(store), ClaimQueue(claims)),
             )
 
     return opened
