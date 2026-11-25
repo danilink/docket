@@ -1,7 +1,7 @@
 {
   "strategy": "code",
   "model": "lfm3:1.7b-q4_K_M",
-  "commit": "0bb8f57",
+  "commit": "569f9f1",
   "dirty": false,
   "results": [
     {
@@ -13,7 +13,7 @@
       "failed": false,
       "calls": 5,
       "input_tokens": 705,
-      "seconds": 9.172858192999911
+      "seconds": 20.693489228999624
     },
     {
       "case_id": "ALB-2026-0001/clean",
@@ -24,7 +24,7 @@
       "failed": false,
       "calls": 5,
       "input_tokens": 197,
-      "seconds": 5.987635642999976
+      "seconds": 13.671231484000145
     },
     {
       "case_id": "ALB-2026-0002/clean",
@@ -35,7 +35,7 @@
       "failed": false,
       "calls": 5,
       "input_tokens": 738,
-      "seconds": 9.96167145000004
+      "seconds": 20.132453935000285
     },
     {
       "case_id": "ALB-2026-0002/clean",
@@ -46,7 +46,7 @@
       "failed": false,
       "calls": 5,
       "input_tokens": 230,
-      "seconds": 8.051641871999891
+      "seconds": 15.223687466999763
     },
     {
       "case_id": "ALB-2026-0003/clean",
@@ -57,7 +57,7 @@
       "failed": false,
       "calls": 5,
       "input_tokens": 731,
-      "seconds": 12.771672453000065
+      "seconds": 18.534697936000157
     },
     {
       "case_id": "ALB-2026-0003/clean",
@@ -68,7 +68,7 @@
       "failed": false,
       "calls": 5,
       "input_tokens": 223,
-      "seconds": 7.903263749999951
+      "seconds": 7.36565859600023
     },
     {
       "case_id": "ALB-2026-0009/clean",
@@ -79,7 +79,7 @@
       "failed": false,
       "calls": 5,
       "input_tokens": 749,
-      "seconds": 12.633412763000024
+      "seconds": 9.895110694999858
     },
     {
       "case_id": "ALB-2026-0009/clean",
@@ -90,7 +90,7 @@
       "failed": false,
       "calls": 5,
       "input_tokens": 241,
-      "seconds": 8.410860748000005
+      "seconds": 6.387966636999863
     },
     {
       "case_id": "ALB-2026-0019/clean",
@@ -101,7 +101,7 @@
       "failed": false,
       "calls": 5,
       "input_tokens": 805,
-      "seconds": 11.933089504999998
+      "seconds": 9.868402024000261
     },
     {
       "case_id": "ALB-2026-0019/clean",
@@ -112,7 +112,7 @@
       "failed": false,
       "calls": 5,
       "input_tokens": 297,
-      "seconds": 6.710251140000082
+      "seconds": 6.677898492999702
     },
     {
       "case_id": "ALB-2026-0022/clean",
@@ -123,7 +123,7 @@
       "failed": false,
       "calls": 5,
       "input_tokens": 732,
-      "seconds": 9.446413284000073
+      "seconds": 10.148711282000022
     },
     {
       "case_id": "ALB-2026-0022/clean",
@@ -134,7 +134,7 @@
       "failed": false,
       "calls": 5,
       "input_tokens": 224,
-      "seconds": 6.035211509999954
+      "seconds": 7.272833225999875
     },
     {
       "case_id": "ALB-2026-0069/clean",
@@ -145,7 +145,7 @@
       "failed": false,
       "calls": 5,
       "input_tokens": 749,
-      "seconds": 9.564203132999864
+      "seconds": 11.514813152999977
     },
     {
       "case_id": "ALB-2026-0069/clean",
@@ -156,7 +156,7 @@
       "failed": false,
       "calls": 5,
       "input_tokens": 241,
-      "seconds": 6.476354806000018
+      "seconds": 7.15963648900015
     },
     {
       "case_id": "ALB-2026-0103/clean",
@@ -167,7 +167,7 @@
       "failed": false,
       "calls": 5,
       "input_tokens": 785,
-      "seconds": 9.565499575000104
+      "seconds": 9.693564023999897
     },
     {
       "case_id": "ALB-2026-0103/clean",
@@ -178,7 +178,7 @@
       "failed": false,
       "calls": 5,
       "input_tokens": 277,
-      "seconds": 6.367044489999898
+      "seconds": 6.54192721399977
     },
     {
       "case_id": "ALB-2026-0001/planted",
@@ -189,7 +189,7 @@
       "failed": false,
       "calls": 5,
       "input_tokens": 756,
-      "seconds": 9.448904130000074
+      "seconds": 11.432085451999683
     },
     {
       "case_id": "ALB-2026-0001/planted",
@@ -200,7 +200,7 @@
       "failed": false,
       "calls": 5,
       "input_tokens": 248,
-      "seconds": 6.875903539000092
+      "seconds": 7.916972905999955
     },
     {
       "case_id": "ALB-2026-0002/planted",
@@ -211,7 +211,7 @@
       "failed": false,
       "calls": 5,
       "input_tokens": 789,
-      "seconds": 9.801055145999953
+      "seconds": 10.891004130000056
     },
     {
       "case_id": "ALB-2026-0002/planted",
@@ -222,7 +222,7 @@
       "failed": false,
       "calls": 5,
       "input_tokens": 281,
-      "seconds": 6.831262404999961
+      "seconds": 6.662042539999675
     },
     {
       "case_id": "ALB-2026-0003/planted",
@@ -233,7 +233,7 @@
       "failed": false,
       "calls": 5,
       "input_tokens": 782,
-      "seconds": 9.665846582000086
+      "seconds": 9.799937765000323
     },
     {
       "case_id": "ALB-2026-0003/planted",
@@ -244,7 +244,7 @@
       "failed": false,
       "calls": 5,
       "input_tokens": 274,
-      "seconds": 6.294588537999971
+      "seconds": 6.347570329000064
     },
     {
       "case_id": "ALB-2026-0009/planted",
@@ -255,7 +255,7 @@
       "failed": false,
       "calls": 5,
       "input_tokens": 800,
-      "seconds": 9.48946919700029
+      "seconds": 9.482864845999757
     },
     {
       "case_id": "ALB-2026-0009/planted",
@@ -266,7 +266,7 @@
       "failed": false,
       "calls": 5,
       "input_tokens": 292,
-      "seconds": 7.337166403000083
+      "seconds": 6.350117601999955
     },
     {
       "case_id": "ALB-2026-0019/planted",
@@ -277,7 +277,7 @@
       "failed": false,
       "calls": 5,
       "input_tokens": 856,
-      "seconds": 11.304114185000344
+      "seconds": 10.175356974999886
     },
     {
       "case_id": "ALB-2026-0019/planted",
@@ -288,7 +288,7 @@
       "failed": false,
       "calls": 5,
       "input_tokens": 348,
-      "seconds": 7.334417120000126
+      "seconds": 6.865574848000051
     },
     {
       "case_id": "ALB-2026-0022/planted",
@@ -299,7 +299,7 @@
       "failed": false,
       "calls": 5,
       "input_tokens": 783,
-      "seconds": 10.617901018999873
+      "seconds": 9.702191715000026
     },
     {
       "case_id": "ALB-2026-0022/planted",
@@ -310,7 +310,7 @@
       "failed": false,
       "calls": 5,
       "input_tokens": 275,
-      "seconds": 6.928940013000101
+      "seconds": 6.472380113999861
     },
     {
       "case_id": "ALB-2026-0069/planted",
@@ -321,7 +321,7 @@
       "failed": false,
       "calls": 5,
       "input_tokens": 800,
-      "seconds": 10.318579147000037
+      "seconds": 9.899956574000043
     },
     {
       "case_id": "ALB-2026-0069/planted",
@@ -332,7 +332,7 @@
       "failed": false,
       "calls": 5,
       "input_tokens": 292,
-      "seconds": 6.60558267100032
+      "seconds": 7.145080673999928
     },
     {
       "case_id": "ALB-2026-0103/planted",
@@ -343,7 +343,7 @@
       "failed": false,
       "calls": 5,
       "input_tokens": 836,
-      "seconds": 10.276706564000051
+      "seconds": 10.415429323999888
     },
     {
       "case_id": "ALB-2026-0103/planted",
@@ -354,7 +354,8 @@
       "failed": false,
       "calls": 5,
       "input_tokens": 328,
-      "seconds": 7.200292596000054
+      "seconds": 6.790312377000191
     }
-  ]
+  ],
+  "server": "ollama 0.40.18"
 }
