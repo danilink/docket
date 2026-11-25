@@ -46,3 +46,24 @@ def grade_verdict(final: Mapping[str, object] | None, expected: DeliveryVerdict)
     if expected.kind == "ok":
         return True
     return final.get("sku") == expected.sku and final.get("units") == expected.units
+
+
+KINDS = ("ok", "shortage", "missing", "substitution", "surplus")
+
+
+def verdict_problem(final: Mapping[str, object]) -> str | None:
+    """What is wrong with an agent's verdict before it is accepted, or None (lesson 9.1
+    exercise). The local server does not enforce the tool's schema (lesson 3.3), so code does:
+    a known kind and, for anything but "ok", the article and a positive number of units."""
+    kind = final.get("kind")
+    if kind not in KINDS:
+        return f"kind must be one of {', '.join(KINDS)}"
+    if kind == "ok":
+        return None
+    sku = final.get("sku")
+    if not isinstance(sku, str) or not sku:
+        return f"a {kind} needs the sku"
+    units = final.get("units")
+    if not isinstance(units, int) or isinstance(units, bool) or units <= 0:
+        return "units must be a positive integer"
+    return None

@@ -13,7 +13,7 @@ from pathlib import Path
 
 import psycopg
 
-from docket.exceptions import DeliveryVerdict, grade_verdict
+from docket.exceptions import DeliveryVerdict, grade_verdict, verdict_problem
 from docket.history_store import HistoryStore
 from docket.llm import DELIVERY_PROMPT, DELIVERY_TOOLS, AgentRun, create_client, run_agent
 from docket.settings import Settings
@@ -56,6 +56,8 @@ async def main() -> None:
                     task=f"Investiga la entrega {task['delivery']} y da tu veredicto.",
                     run=tools.run,
                     finish="report",
+                    check=verdict_problem,
+                    nudges=1,
                 )
                 runs += 1
                 if not isinstance(done, AgentRun):
