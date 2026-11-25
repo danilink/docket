@@ -184,3 +184,15 @@ def test_units_on_their_way_are_not_claimed(
     proposed = ClaimInput(delivery_id="ALB-1", sku="washer-8", units=units)
 
     assert claim_problem(proposed, SHORT, coming) == problem
+
+
+def test_the_queue_keeps_what_was_set_aside(tmp_path: Path) -> None:
+    from docket.claim_queue import Review
+
+    queue = ClaimQueue(tmp_path)
+    review = Review(delivery="ALB-1", reason="screw-m8 was not ordered", verdict={"kind": "ok"})
+
+    assert queue.reviews() == ()
+    queue.set_aside(review)
+
+    assert queue.reviews() == (review,)

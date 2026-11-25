@@ -90,6 +90,11 @@ def show() -> None:
     for proposal in waiting:
         print(f"{proposal.id}  {proposal.letter}")
     print(f"{len(waiting)} waiting for approval")
+    reviews = queue.reviews()
+    for review in reviews:
+        print(f"{review.delivery}  to look at: {review.reason}")
+    if reviews:
+        print(f"{len(reviews)} set aside for a person")
 
 
 def approve(proposal_id: str, by: str) -> None:
