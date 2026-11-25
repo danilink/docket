@@ -4,6 +4,7 @@ Values come, in this order, from environment variables (`DOCKET_TIMEOUT`),
 from a `.env` file and from the defaults here. They are validated at startup.
 """
 
+from pathlib import Path
 from typing import Literal
 
 from pydantic import Field, SecretStr
@@ -29,6 +30,13 @@ class Settings(BaseSettings):
 
     database_url: str = "postgresql://docket:docket@localhost:5434/docket"
     """Docket's Postgres with pgvector, for the catalog's vectors (lesson 7.2)."""
+
+    history_assistant: bool = False
+    """Whether the API answers questions about the purchase history (lesson 8.6). It needs the
+    Postgres up with the history loaded and its incidents indexed."""
+
+    history_routes: Path = Path("history/routes.jsonl")
+    """The routing examples of the assistant, relative to where the API runs."""
 
     match_catalog: bool = False
     """Whether the API resolves the SKUs of each reading against the catalog (lesson 7.6). It

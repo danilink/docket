@@ -4,6 +4,7 @@ from typing import Annotated
 
 from fastapi import Depends, Request
 
+from docket.assistant import HistoryAnswerer
 from docket.extraction import Extractor, Repairer
 from docket.intake import ImageReader
 from docket.matching import SkuMatcher
@@ -46,3 +47,11 @@ def get_matcher(request: Request) -> SkuMatcher | None:
 
 
 MatcherDep = Annotated[SkuMatcher | None, Depends(get_matcher)]
+
+
+def get_assistant(request: Request) -> HistoryAnswerer | None:
+    assistant: HistoryAnswerer | None = request.app.state.assistant
+    return assistant
+
+
+AssistantDep = Annotated[HistoryAnswerer | None, Depends(get_assistant)]

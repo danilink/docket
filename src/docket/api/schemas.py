@@ -196,3 +196,15 @@ def to_check_response(outcome: Outcome) -> CheckResponse:
             return CheckResponse(
                 decision="refused", delivery_note=None, comparison=(), reasons=(), errors=errors
             )
+
+
+class HistoryQuestionRequest(BaseModel, frozen=True, extra="forbid"):
+    question: str = Field(min_length=1, max_length=500)
+
+
+class HistoryQuestionResponse(BaseModel, frozen=True):
+    route: Literal["incidents", "figures"] | None
+    """The way the question took; None if the assistant could not route it."""
+    answer: str
+    sources: tuple[str, ...]
+    """The incidents the answer comes from, for the person to check."""

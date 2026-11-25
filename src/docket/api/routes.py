@@ -4,6 +4,7 @@ from fastapi import APIRouter, HTTPException, Request
 
 from docket.amounts import with_vat
 from docket.api.dependencies import (
+    AssistantDep,
     ExtractorDep,
     MatcherDep,
     RepairerDep,
@@ -24,6 +25,8 @@ from docket.api.schemas import (
     FailedDocument,
     FlaggedDocument,
     Health,
+    HistoryQuestionRequest,
+    HistoryQuestionResponse,
     MatchedLine,
     ReconciliationRequest,
     ReconciliationResponse,
@@ -198,3 +201,14 @@ async def check_document_against_order(
         matcher=matcher,
     )
     return to_check_response(outcome)
+
+
+@router.post("/history/questions")
+async def answer_history_question(
+    body: HistoryQuestionRequest, assistant: AssistantDep
+) -> HistoryQuestionResponse:
+    """Answers a question about the purchase history, with the incidents it comes from."""
+    if assistant is None:
+        raise HTTPException(503, "the history assistant is off (DOCKET_HISTORY_ASSISTANT)")
+    reply = await assistant(body.question)
+    return HistoryQuestionResponse(route=reply.route, answer=reply.text, sources=reply.sources)
