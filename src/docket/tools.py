@@ -10,7 +10,7 @@ The totals are summed here, so the model only has to copy them.
 import json
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from typing import Protocol
+from typing import Protocol, cast
 
 from pydantic import BaseModel, TypeAdapter, ValidationError
 
@@ -129,3 +129,83 @@ class FigureQuestion(BaseModel, frozen=True, extra="forbid"):
 def parse_figure_questions(text: str) -> tuple[FigureQuestion, ...]:
     adapter = TypeAdapter(FigureQuestion)
     return tuple(adapter.validate_json(line) for line in text.splitlines() if line.strip())
+
+
+class DeliverySource(Protocol):
+    """Where the delivery agent looks: with Postgres, `HistoryStore`."""
+
+    async def delivery(self, delivery_id: str) -> dict[str, object] | None: ...
+
+    async def order(self, order_id: str) -> dict[str, object] | None: ...
+
+    async def incidents_of(self, delivery_id: str) -> list[str]: ...
+
+
+class DeliveryInput(BaseModel, frozen=True, extra="forbid"):
+    delivery_id: str
+
+
+class OrderInput(BaseModel, frozen=True, extra="forbid"):
+    order_id: str
+
+
+@dataclass(frozen=True, slots=True)
+class DeliveryTools:
+    """The tools the delivery agent looks with (lesson 9.1), validated like the history's."""
+
+    source: DeliverySource
+
+    async def run(self, name: str, arguments: Mapping[str, object]) -> ToolResult:
+        try:
+            match name:
+                case "get_delivery":
+                    delivery_id = DeliveryInput.model_validate(arguments).delivery_id
+                    found = await self.source.delivery(delivery_id)
+                    return _found(found, f"there is no delivery note {delivery_id}")
+                case "get_order":
+                    order_id = OrderInput.model_validate(arguments).order_id
+                    found = await self.source.order(order_id)
+                    return _found(found, f"there is no order {order_id}")
+                case "compare_delivery":
+                    delivery_id = DeliveryInput.model_validate(arguments).delivery_id
+                    return await self._compare(delivery_id)
+                case "incidents_of":
+                    delivery_id = DeliveryInput.model_validate(arguments).delivery_id
+                    texts = await self.source.incidents_of(delivery_id)
+                    return ToolResult(json.dumps(texts, ensure_ascii=False), is_error=False)
+                case _:
+                    return ToolResult(f"there is no tool {name}", is_error=True)
+        except ValidationError as error:
+            return ToolResult(f"invalid arguments: {error.errors()[0]['msg']}", is_error=True)
+
+    async def _compare(self, delivery_id: str) -> ToolResult:
+        """The lines where the delivery differs from its order, computed by code: what code can
+        do is not asked of the model (lesson 9.1)."""
+        delivery = await self.source.delivery(delivery_id)
+        if delivery is None:
+            return ToolResult(f"there is no delivery note {delivery_id}", is_error=True)
+        order_id = str(delivery["order"])
+        order = await self.source.order(order_id)
+        if order is None:
+            return ToolResult(f"there is no order {order_id}", is_error=True)
+        ordered = _units(order["lines"])
+        served = _units(delivery["lines"])
+        differences = {
+            sku: {"ordered": ordered.get(sku, 0), "served": served.get(sku, 0)}
+            for sku in sorted(ordered.keys() | served.keys())
+            if ordered.get(sku, 0) != served.get(sku, 0)
+        }
+        return ToolResult(
+            json.dumps({"order": order_id, "differences": differences}, ensure_ascii=False),
+            is_error=False,
+        )
+
+
+def _units(lines: object) -> dict[str, int]:
+    return {str(sku): int(units) for sku, units in cast("dict[object, int]", lines).items()}
+
+
+def _found(found: Mapping[str, object] | None, missing: str) -> ToolResult:
+    if found is None:
+        return ToolResult(missing, is_error=True)
+    return ToolResult(json.dumps(found, ensure_ascii=False), is_error=False)
