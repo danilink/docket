@@ -29,6 +29,7 @@ from docket.llm import (
     PROPOSE_CLAIM_TOOL,
     AgentRun,
     CallFailure,
+    Step,
     ToolResult,
     ToolRunner,
     run_agent,
@@ -47,12 +48,16 @@ propongas nada. Termina con una frase."""
 @dataclass(frozen=True, slots=True)
 class Outcome:
     """What came out for a delivery: the verdict, the proposals that passed the checks, the ones
-    refused, and the steps every agent took."""
+    refused, and the steps of every agent, in order (`trail`, lesson 9.5 exercise)."""
 
     verdict: Mapping[str, object] | None
     proposals: tuple[Proposal, ...]
     refusals: tuple[str, ...]
-    steps: int
+    trail: tuple[Step, ...]
+
+    @property
+    def steps(self) -> int:
+        return len(self.trail)
 
 
 @dataclass(frozen=True, slots=True)
@@ -67,8 +72,10 @@ def _task(delivery_id: str) -> str:
     return f"Investiga la entrega {delivery_id} y da tu veredicto."
 
 
-def _outcome(desk: ClaimDesk, verdict: Mapping[str, object] | None, steps: int) -> Outcome:
-    return Outcome(verdict, desk.proposals, desk.refusals, steps)
+def _outcome(
+    desk: ClaimDesk, verdict: Mapping[str, object] | None, trail: tuple[Step, ...]
+) -> Outcome:
+    return Outcome(verdict, desk.proposals, desk.refusals, trail)
 
 
 def _runner(portal: Portal, desk: ClaimDesk) -> ToolRunner:
@@ -100,7 +107,7 @@ async def one_agent(
     )
     if not isinstance(done, AgentRun):
         return done
-    return _outcome(desk, done.final, len(done.steps))
+    return _outcome(desk, done.final, done.steps)
 
 
 async def _investigate(
@@ -128,7 +135,7 @@ async def two_agents(
     if not isinstance(investigated, AgentRun):
         return investigated
     if investigated.final is None:
-        return _outcome(desk, None, len(investigated.steps))
+        return _outcome(desk, None, investigated.steps)
     verdict = {"delivery_id": delivery_id, **investigated.final}
     claimed = await run_agent(
         client,
@@ -141,7 +148,7 @@ async def two_agents(
     )
     if not isinstance(claimed, AgentRun):
         return claimed
-    return _outcome(desk, investigated.final, len(investigated.steps) + len(claimed.steps))
+    return _outcome(desk, investigated.final, investigated.steps + claimed.steps)
 
 
 async def agent_then_code(
@@ -158,4 +165,4 @@ async def agent_then_code(
             "propose_claim",
             {"delivery_id": delivery_id, "sku": verdict.get("sku"), "units": verdict.get("units")},
         )
-    return _outcome(desk, verdict, len(investigated.steps))
+    return _outcome(desk, verdict, investigated.steps)
