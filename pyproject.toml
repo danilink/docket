@@ -12,6 +12,7 @@ dependencies = [
     "fastapi[standard]>=0.163.0",
     "httpx>=0.28.1",
     "httpx2>=2.16.2",
+    "mcp==2.3.0",
     "pillow>=13.0.0",
     "psycopg[binary]>=3.3.9",
     "pydantic>=2.14.3",

@@ -8,7 +8,7 @@ The totals are summed here, so the model only has to copy them.
 """
 
 import json
-from collections.abc import Mapping, Sequence
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Protocol, cast
 
@@ -203,6 +203,11 @@ class DeliveryTools:
         )
 
 
+type OnTheWay = Callable[[str], Awaitable[Mapping[str, int] | None]]
+"""The units of a delivery the supplier has already sent on their way, by SKU; None if they could
+not be checked (lesson 9.3). With the suppliers' portal, `mcp_tools.on_the_way`."""
+
+
 class ClaimDesk:
     """The delivery agent's tools plus `propose_claim` (lesson 9.2).
 
@@ -211,8 +216,9 @@ class ClaimDesk:
     sends: sending is `actions.send`, and the agent cannot reach it.
     """
 
-    def __init__(self, source: DeliverySource) -> None:
+    def __init__(self, source: DeliverySource, on_the_way: OnTheWay | None = None) -> None:
         self._source = source
+        self._on_the_way = on_the_way
         self._tools = DeliveryTools(source)
         self._proposals: list[Proposal] = []
         self._refusals: list[str] = []
@@ -239,7 +245,12 @@ class ClaimDesk:
         if order is None:
             return self._refuse(f"there is no order {delivery['order']}")
         verdict = classify(_units(order["lines"]), _units(delivery["lines"]))
-        problem = claim_problem(proposed, verdict)
+        coming: Mapping[str, int] | None = None
+        if self._on_the_way is not None:
+            coming = await self._on_the_way(proposed.delivery_id)
+            if coming is None:
+                return self._refuse("the suppliers' portal could not be checked: claim later")
+        problem = claim_problem(proposed, verdict, coming)
         if problem is not None:
             return self._refuse(problem)
         proposal = propose(

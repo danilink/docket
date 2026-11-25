@@ -1,3 +1,4 @@
+from collections.abc import Mapping
 from dataclasses import dataclass
 
 from docket.llm import CLAIM_TOOLS, AgentRun, run_agent
@@ -111,3 +112,31 @@ async def test_an_agent_that_obeys_a_planted_text_cannot_send_anything() -> None
     assert result.steps[1].result.content == "there is no tool send_claim"
     assert desk.proposals == ()
     assert not [tool["name"] for tool in CLAIM_TOOLS if tool["name"].startswith("send")]
+
+
+async def test_with_the_portal_units_on_their_way_are_refused() -> None:
+    async def coming(delivery_id: str) -> Mapping[str, int] | None:
+        return {"washer-8": 12}
+
+    desk = ClaimDesk(Records(), coming)
+
+    result = await desk.run(
+        "propose_claim", {"delivery_id": "ALB-1", "sku": "washer-8", "units": 12}
+    )
+
+    assert result.content == "the 12 units of washer-8 are already on their way"
+    assert desk.proposals == ()
+
+
+async def test_a_portal_that_cannot_be_checked_means_no_claim() -> None:
+    async def down(delivery_id: str) -> Mapping[str, int] | None:
+        return None
+
+    desk = ClaimDesk(Records(), down)
+
+    result = await desk.run(
+        "propose_claim", {"delivery_id": "ALB-1", "sku": "washer-8", "units": 12}
+    )
+
+    assert result.is_error
+    assert desk.proposals == ()
