@@ -1,4 +1,5 @@
 import base64
+from dataclasses import dataclass, field
 from decimal import Decimal
 
 import pytest
@@ -12,6 +13,7 @@ from docket.api.schemas import (
     to_matched_line,
     to_not_delivered_line,
 )
+from docket.assistant import HistoryAssistant, HistoryReply
 from docket.comparison import Match, NotDelivered, NotOrdered, Result, Shortage, Surplus
 from docket.documents import Sku
 from docket.extraction import SimulatedExtractor
@@ -526,3 +528,62 @@ async def test_with_matching_on_the_app_opens_its_matcher_at_startup(settings: S
     async with app.router.lifespan_context(app):
         assert isinstance(app.state.matcher, CatalogMatcher)
     assert app.state.matcher is None
+
+
+@dataclass
+class CannedAssistant:
+    asked: list[str] = field(default_factory=list[str])
+
+    async def __call__(self, question: str) -> HistoryReply:
+        self.asked.append(question)
+        return HistoryReply(
+            route="incidents", text="Hubo un palé roto. Fuentes: INC-2.", sources=("INC-2",)
+        )
+
+
+async def test_a_question_about_the_history_is_answered_with_its_sources(
+    settings: Settings,
+) -> None:
+    assistant = CannedAssistant()
+    app = create_app(settings, InstantExtractor(), assistant=assistant)
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://docket") as client:
+        reply = await client.post("/history/questions", json={"question": "¿Algún palé roto?"})
+
+    assert reply.status_code == 200
+    assert reply.json() == {
+        "route": "incidents",
+        "answer": "Hubo un palé roto. Fuentes: INC-2.",
+        "sources": ["INC-2"],
+    }
+    assert assistant.asked == ["¿Algún palé roto?"]
+
+
+async def test_without_the_assistant_the_history_questions_are_unavailable(
+    client: AsyncClient,
+) -> None:
+    reply = await client.post("/history/questions", json={"question": "¿Algo?"})
+
+    assert reply.status_code == 503
+
+
+async def test_an_empty_question_is_refused(settings: Settings) -> None:
+    app = create_app(settings, InstantExtractor(), assistant=CannedAssistant())
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://docket") as client:
+        reply = await client.post("/history/questions", json={"question": ""})
+
+    assert reply.status_code == 422
+
+
+@pytest.mark.integration
+async def test_with_the_assistant_on_the_app_opens_it_at_startup(settings: Settings) -> None:
+    on = settings.model_copy(
+        update={
+            "history_assistant": True,
+            "database_url": "postgresql://docket:docket@localhost:5434/docket_test",
+        }
+    )
+    app = create_app(on, InstantExtractor())
+
+    async with app.router.lifespan_context(app):
+        assert isinstance(app.state.assistant, HistoryAssistant)
+    assert app.state.assistant is None

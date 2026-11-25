@@ -8,7 +8,7 @@ again in one transaction: the frozen file is the truth, and loading it twice giv
 import psycopg
 from psycopg.rows import TupleRow
 
-from docket.history import History
+from docket.history import History, Incident
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS suppliers (
@@ -156,3 +156,20 @@ class HistoryStore:
             (year,),
         )
         return {str(name): int(count) for name, count in await cursor.fetchall()}
+
+    async def incidents(self) -> tuple[Incident, ...]:
+        """Every incident, to show the ones an answer cites (lesson 8.6 exercise)."""
+        cursor = await self.connection.execute(
+            "SELECT id, day, supplier, order_id, delivery_id, text FROM incidents ORDER BY id"
+        )
+        return tuple(
+            Incident(
+                id=str(id_),
+                day=day,
+                supplier=str(supplier),
+                order=str(order),
+                delivery=str(delivery),
+                text=str(text),
+            )
+            for id_, day, supplier, order, delivery, text in await cursor.fetchall()
+        )

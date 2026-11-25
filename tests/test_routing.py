@@ -1,6 +1,8 @@
+from datetime import date
 from pathlib import Path
 
-from docket.assistant import AssistantReply, ask
+from docket.assistant import AssistantReply, ask, reply_text
+from docket.history import Incident
 from docket.llm import ToolAnswer, Unavailable
 from docket.rag import Answer
 from docket.retrieval import parse_questions
@@ -15,6 +17,14 @@ from docket.routing import (
 from docket.tools import parse_figure_questions
 from tests.doubles import TableEmbedder
 
+PALLET = Incident(
+    id="INC-2",
+    day=date(2026, 3, 1),
+    supplier="SUP-1",
+    order="PED-1",
+    delivery="ALB-1",
+    text="El palé llegó con el embalaje roto.",
+)
 EXAMPLES = [
     RouteExample(text="¿Nos llegó algo roto?", route="incidents"),
     RouteExample(text="¿Cuántos tacos nos sirvieron?", route="figures"),
@@ -91,3 +101,40 @@ def test_the_routing_examples_are_apart_from_the_evaluation_questions() -> None:
 
     assert {example.route for example in examples} == {"incidents", "figures"}
     assert asked.isdisjoint({example.text for example in examples})
+
+
+def test_an_answer_from_the_incidents_is_shown_with_its_sources() -> None:
+    reply = AssistantReply(
+        route="incidents",
+        answer=Answer(found=True, text="Hubo un palé roto.", citations=("INC-2",)),
+    )
+
+    assert reply_text(reply, {"INC-2": PALLET}, "¿Algún palé?") == (
+        "Hubo un palé roto. Fuentes: INC-2.",
+        ("INC-2",),
+    )
+
+
+def test_a_figure_with_no_backing_is_not_shown() -> None:
+    reply = AssistantReply(
+        route="figures", answer=ToolAnswer("Nos sirvieron 900.", ('{"total": 858}',))
+    )
+
+    text, sources = reply_text(reply, {}, "¿Cuántas?")
+
+    assert text.startswith("No puedo responder con seguridad")
+    assert sources == ()
+
+
+def test_a_figure_backed_by_the_tools_is_shown() -> None:
+    reply = AssistantReply(
+        route="figures", answer=ToolAnswer("Nos sirvieron 858.", ('{"total": 858}',))
+    )
+
+    assert reply_text(reply, {}, "¿Cuántas?") == ("Nos sirvieron 858.", ())
+
+
+def test_a_failed_way_says_it_could_not_answer() -> None:
+    reply = AssistantReply(route="figures", answer=Unavailable("timeout"))
+
+    assert reply_text(reply, {}, "¿Cuántas?") == ("No he podido responder: timeout.", ())
