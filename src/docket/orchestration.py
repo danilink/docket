@@ -54,6 +54,8 @@ class Outcome:
     proposals: tuple[Proposal, ...]
     refusals: tuple[str, ...]
     trail: tuple[Step, ...]
+    review: str | None = None
+    """Why the work was set aside for a person instead of proposed (lesson 9.6); None if not."""
 
     @property
     def steps(self) -> int:
