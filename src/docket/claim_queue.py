@@ -16,6 +16,15 @@ from docket.actions import Approval, Proposal
 
 PROPOSALS = "proposals.jsonl"
 APPROVALS = "approvals.jsonl"
+REVIEWS = "reviews.jsonl"
+
+
+class Review(BaseModel, frozen=True, extra="forbid"):
+    """A delivery the exceptions agent set aside for a person, and why (lesson 9.6)."""
+
+    delivery: str
+    reason: str
+    verdict: dict[str, object] | None
 
 
 @dataclass(frozen=True, slots=True)
@@ -34,6 +43,13 @@ class ClaimQueue:
             return False
         _append(self.folder / PROPOSALS, proposal)
         return True
+
+    def reviews(self) -> tuple[Review, ...]:
+        return _read(self.folder / REVIEWS, Review)
+
+    def set_aside(self, review: Review) -> None:
+        """Leaves a delivery for a person to look at (lesson 9.6)."""
+        _append(self.folder / REVIEWS, review)
 
     def approve(self, proposal_id: str, by: str, at: datetime) -> Approval | None:
         """Records a person's approval; None if there is no such proposal."""
