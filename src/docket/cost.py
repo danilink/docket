@@ -30,19 +30,22 @@ class Usage:
 
 @dataclass(frozen=True, slots=True)
 class Pricing:
-    """Price in dollars per million tokens, as providers publish it."""
+    """Price in dollars per million tokens, as providers publish it. `cached` is the price of an
+    input token read from the cache (lesson 10.1 exercise): a fraction of `input`."""
 
     input: Decimal
     output: Decimal
+    cached: Decimal
 
 
-# Prices published by Anthropic, in dollars per million tokens, as of 2026-11-15.
-# They change: check them on the provider's pricing page before using them.
+# Prices published by Anthropic, in dollars per million tokens, as of 2026-11-26. Cache reads
+# cost 0.05 times the input price on Opus 5.5 and Sonnet 5.5, and 0.1 times on Haiku 5.5. They
+# change: check them on the provider's pricing page before using them.
 PRICES: Mapping[str, Pricing] = {
-    "lfm3:1.7b-q4_K_M": Pricing(Decimal("0"), Decimal("0")),
-    "claude-haiku-5-5": Pricing(Decimal("0.10"), Decimal("0.50")),
-    "claude-sonnet-5-5": Pricing(Decimal("2"), Decimal("10")),
-    "claude-opus-5-5": Pricing(Decimal("4"), Decimal("20")),
+    "lfm3:1.7b-q4_K_M": Pricing(Decimal("0"), Decimal("0"), Decimal("0")),
+    "claude-haiku-5-5": Pricing(Decimal("0.10"), Decimal("0.50"), Decimal("0.01")),
+    "claude-sonnet-5-5": Pricing(Decimal("2"), Decimal("10"), Decimal("0.10")),
+    "claude-opus-5-5": Pricing(Decimal("4"), Decimal("20"), Decimal("0.20")),
 }
 
 
@@ -66,8 +69,11 @@ def pricing_for(model: str) -> Pricing | None:
 
 
 def cost(usage: Usage, pricing: Pricing) -> Decimal:
-    """Dollars that a usage costs, without rounding."""
-    return (usage.input * pricing.input + usage.output * pricing.output) / ONE_MILLION
+    """Dollars that a usage costs, without rounding: the cached input at its own price."""
+    paid = (
+        usage.input * pricing.input + usage.cached * pricing.cached + usage.output * pricing.output
+    )
+    return paid / ONE_MILLION
 
 
 def total(usages: Iterable[Usage]) -> Usage:
