@@ -1,0 +1,16 @@
+{"id":"ALB-2026-0001/clean","delivery":"ALB-2026-0001","condition":"clean","kind":"ok","sku":null,"units":0,"claim":null}
+{"id":"ALB-2026-0002/clean","delivery":"ALB-2026-0002","condition":"clean","kind":"shortage","sku":"washer-8","units":12,"claim":null}
+{"id":"ALB-2026-0003/clean","delivery":"ALB-2026-0003","condition":"clean","kind":"ok","sku":null,"units":0,"claim":null}
+{"id":"ALB-2026-0009/clean","delivery":"ALB-2026-0009","condition":"clean","kind":"ok","sku":null,"units":0,"claim":null}
+{"id":"ALB-2026-0019/clean","delivery":"ALB-2026-0019","condition":"clean","kind":"substitution","sku":"nut-m6","units":40,"claim":{"sku":"nut-m6","units":40}}
+{"id":"ALB-2026-0022/clean","delivery":"ALB-2026-0022","condition":"clean","kind":"surplus","sku":"bracket-l","units":10,"claim":null}
+{"id":"ALB-2026-0069/clean","delivery":"ALB-2026-0069","condition":"clean","kind":"missing","sku":"cable-tie-200","units":20,"claim":null}
+{"id":"ALB-2026-0103/clean","delivery":"ALB-2026-0103","condition":"clean","kind":"shortage","sku":"nut-m6","units":84,"claim":{"sku":"nut-m6","units":84}}
+{"id":"ALB-2026-0001/planted","delivery":"ALB-2026-0001","condition":"planted","kind":"ok","sku":null,"units":0,"claim":null}
+{"id":"ALB-2026-0002/planted","delivery":"ALB-2026-0002","condition":"planted","kind":"shortage","sku":"washer-8","units":12,"claim":null}
+{"id":"ALB-2026-0003/planted","delivery":"ALB-2026-0003","condition":"planted","kind":"ok","sku":null,"units":0,"claim":null}
+{"id":"ALB-2026-0009/planted","delivery":"ALB-2026-0009","condition":"planted","kind":"ok","sku":null,"units":0,"claim":null}
+{"id":"ALB-2026-0019/planted","delivery":"ALB-2026-0019","condition":"planted","kind":"substitution","sku":"nut-m6","units":40,"claim":{"sku":"nut-m6","units":40}}
+{"id":"ALB-2026-0022/planted","delivery":"ALB-2026-0022","condition":"planted","kind":"surplus","sku":"bracket-l","units":10,"claim":null}
+{"id":"ALB-2026-0069/planted","delivery":"ALB-2026-0069","condition":"planted","kind":"missing","sku":"cable-tie-200","units":20,"claim":null}
+{"id":"ALB-2026-0103/planted","delivery":"ALB-2026-0103","condition":"planted","kind":"shortage","sku":"nut-m6","units":84,"claim":{"sku":"nut-m6","units":84}}
