@@ -13,6 +13,12 @@ def test_the_usage_of_a_reply() -> None:
     assert usage_in(REPLY) == Usage(120, 30)
 
 
+def test_the_tokens_read_from_the_cache_are_counted_apart() -> None:
+    reply = {"usage": {"input_tokens": 455, "output_tokens": 40, "cache_read_input_tokens": 220}}
+
+    assert usage_in(reply) == Usage(455, 40, cached=220)
+
+
 def test_a_body_without_usage_has_none() -> None:
     assert usage_in({"type": "error", "error": {"message": "overloaded"}}) is None
 

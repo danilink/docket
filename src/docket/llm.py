@@ -239,7 +239,8 @@ def truncated(message: Message) -> bool:
 
 def usage_of(message: Message) -> Usage:
     """The usage of a reply, translated into a Docket type that does not depend on the SDK."""
-    return Usage(message.usage.input_tokens, message.usage.output_tokens)
+    usage = message.usage
+    return Usage(usage.input_tokens, usage.output_tokens, usage.cache_read_input_tokens or 0)
 
 
 type Clock = Callable[[], float]
