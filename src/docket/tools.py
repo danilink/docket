@@ -269,6 +269,17 @@ class ClaimDesk:
             is_error=False,
         )
 
+    async def lines(self, delivery_id: str) -> tuple[dict[str, int], dict[str, int]] | None:
+        """The units ordered and served for a delivery, by SKU; None if it is not in the records
+        (lesson 9.6)."""
+        delivery = await self._source.delivery(delivery_id)
+        if delivery is None:
+            return None
+        order = await self._source.order(str(delivery["order"]))
+        if order is None:
+            return None
+        return _units(order["lines"]), _units(delivery["lines"])
+
     def _refuse(self, problem: str) -> ToolResult:
         self._refusals.append(problem)
         return ToolResult(problem, is_error=True)

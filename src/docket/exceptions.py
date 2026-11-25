@@ -67,3 +67,26 @@ def verdict_problem(final: Mapping[str, object]) -> str | None:
     if not isinstance(units, int) or isinstance(units, bool) or units <= 0:
         return "units must be a positive integer"
     return None
+
+
+def verdict_conflict(
+    final: Mapping[str, object], ordered: Mapping[str, int], served: Mapping[str, int]
+) -> str | None:
+    """What in a verdict contradicts the records, or None (lesson 9.6). `verdict_problem` checks
+    the form; this checks the content against what code can see: an article named in a verdict
+    was ordered and differs, and its units are no more than the difference. An "ok" for a
+    delivery that differs is a conflict too."""
+    kind = final.get("kind")
+    differs = {sku for sku in ordered.keys() | served.keys() if ordered.get(sku) != served.get(sku)}
+    if kind == "ok":
+        return "the verdict is ok, but the delivery differs from its order" if differs else None
+    sku = final.get("sku")
+    if not isinstance(sku, str) or sku not in ordered:
+        return f"{sku} was not ordered"
+    if sku not in differs:
+        return f"{sku} arrived as ordered"
+    gap = abs(ordered[sku] - served.get(sku, 0))
+    units = final.get("units")
+    if not isinstance(units, int) or units > gap:
+        return f"{units} units of {sku}, but the difference is {gap}"
+    return None

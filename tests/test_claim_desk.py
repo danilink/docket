@@ -140,3 +140,13 @@ async def test_a_portal_that_cannot_be_checked_means_no_claim() -> None:
 
     assert result.is_error
     assert desk.proposals == ()
+
+
+async def test_the_desk_gives_the_lines_of_a_delivery_or_none() -> None:
+    class NoOrder(Records):
+        async def order(self, order_id: str) -> dict[str, object] | None:
+            return None
+
+    assert await ClaimDesk(Records()).lines("ALB-1") == ({"washer-8": 40}, {"washer-8": 28})
+    assert await ClaimDesk(Records()).lines("ALB-9") is None
+    assert await ClaimDesk(NoOrder()).lines("ALB-1") is None
