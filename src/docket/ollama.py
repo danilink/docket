@@ -203,6 +203,23 @@ async def reachable(client: httpx2.AsyncClient) -> bool:
     return True
 
 
+async def server_version(client: httpx2.AsyncClient) -> str | None:
+    """The version of the Ollama server at the client's base URL, or None if it cannot be told
+    (lesson 9.6 exercise). Between 0.40.16 and 0.40.18, Ollama gained a prefix cache, and the
+    input tokens the Messages endpoint reports fell by three quarters: a cost measured on one
+    version is not comparable with another."""
+    try:
+        response = await client.get("/api/version")
+        body: object = response.json()
+    except (httpx2.TransportError, ValueError):
+        return None
+    match body:
+        case {"version": str(version)}:
+            return f"ollama {version}"
+        case _:
+            return None
+
+
 @dataclass(frozen=True, slots=True)
 class OllamaEmbedder:
     """Turns texts into vectors with an Ollama embedding model, through /api/embed (lesson 7.1).

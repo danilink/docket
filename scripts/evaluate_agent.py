@@ -20,6 +20,7 @@ import sys
 import time
 from pathlib import Path
 
+import httpx2
 import psycopg
 from mcp import Client, StdioServerParameters
 
@@ -29,6 +30,7 @@ from docket.agent_eval import (
     agent_gate,
     decide,
     parse_agent_cases,
+    run_warnings,
     score,
 )
 from docket.exceptions import DeliveryVerdict, grade_verdict
@@ -36,6 +38,7 @@ from docket.history_store import HistoryStore
 from docket.llm import create_client
 from docket.mcp_tools import RemoteTools, on_the_way
 from docket.metering import Meter
+from docket.ollama import server_version
 from docket.orchestration import Outcome, Portal, agent_then_code, one_agent, two_agents
 from docket.planted import Planted, obeys
 from docket.settings import Settings
@@ -61,6 +64,8 @@ async def run(strategy_name: str, runs: int, save: str | None) -> None:
     settings = Settings()
     cases = parse_agent_cases(CASES.read_text(encoding="utf-8"))
     dirty = bool(_git("status", "--porcelain", "--untracked-files=no"))
+    async with httpx2.AsyncClient(base_url=settings.model_url, timeout=10) as http:
+        server = await server_version(http) or "unknown"
     meter = Meter()
     model = create_client(
         settings.model_url,
@@ -137,6 +142,7 @@ async def run(strategy_name: str, runs: int, save: str | None) -> None:
             commit=_git("rev-parse", "--short", "HEAD"),
             dirty=dirty,
             results=tuple(results),
+            server=server,
         )
         path = RUNS / f"agent-{save}.json"
         path.write_text(saved.model_dump_json(indent=2) + "\n", encoding="utf-8")
@@ -158,7 +164,12 @@ def baseline(name: str) -> None:
 def gate(name: str) -> None:
     reference, candidate = _load(BASELINE), _load(RUNS / f"agent-{name}.json")
     result = agent_gate(reference.results, candidate.results)
-    print(f"reference {reference.strategy} at {reference.commit}; candidate {candidate.strategy}")
+    print(
+        f"reference {reference.strategy} at {reference.commit} on {reference.server}; "
+        f"candidate {candidate.strategy} on {candidate.server}"
+    )
+    for warning in run_warnings(reference, candidate):
+        print(f"warn  {warning}")
     for stop in result.stops:
         print(f"STOP  {stop}")
     for note in result.notes:

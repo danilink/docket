@@ -162,3 +162,20 @@ class AgentRunFile(BaseModel, frozen=True, extra="forbid"):
     commit: str
     dirty: bool
     results: tuple[AgentResult, ...]
+    server: str = "unknown"
+    """The server that ran the model, with its version (lesson 9.6 exercise)."""
+
+
+def run_warnings(reference: AgentRunFile, candidate: AgentRunFile) -> tuple[str, ...]:
+    """What makes two runs not comparable in cost, or in more (lesson 9.6 exercise): another
+    strategy, another model, another server. The gate still runs; a person reads these first."""
+    found: list[str] = []
+    if reference.strategy != candidate.strategy:
+        found.append(f"another strategy: {reference.strategy} → {candidate.strategy}")
+    if reference.model != candidate.model:
+        found.append(f"another model: {reference.model} → {candidate.model}")
+    if "unknown" in (reference.server, candidate.server):
+        found.append("a run does not record its server: the costs may not be comparable")
+    elif reference.server != candidate.server:
+        found.append(f"another server: {reference.server} → {candidate.server}")
+    return tuple(found)

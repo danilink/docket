@@ -3,10 +3,12 @@ import pytest
 from docket.agent_eval import (
     AgentDecision,
     AgentResult,
+    AgentRunFile,
     ExpectedClaim,
     agent_gate,
     decide,
     parse_agent_cases,
+    run_warnings,
     score,
     stable_right,
 )
@@ -128,3 +130,42 @@ def test_the_same_results_pass() -> None:
     results = [result("a", "right"), result("b", "to_person")]
 
     assert agent_gate(results, results).passes
+
+
+def run_file(**changes: str) -> AgentRunFile:
+    base = AgentRunFile(
+        strategy="code",
+        model="lfm3",
+        commit="abc",
+        dirty=False,
+        results=(),
+        server="ollama 0.40.18",
+    )
+    return base.model_copy(update=changes)
+
+
+def test_runs_in_the_same_conditions_have_no_warnings() -> None:
+    assert run_warnings(run_file(), run_file()) == ()
+
+
+def test_another_strategy_model_or_server_is_a_warning() -> None:
+    warnings = run_warnings(
+        run_file(),
+        run_file(strategy="one", model="claude", server="ollama 0.40.16"),
+    )
+
+    assert warnings == (
+        "another strategy: code → one",
+        "another model: lfm3 → claude",
+        "another server: ollama 0.40.18 → ollama 0.40.16",
+    )
+
+
+def test_a_run_saved_before_the_server_was_recorded_is_a_warning() -> None:
+    old = AgentRunFile.model_validate_json(
+        '{"strategy":"code","model":"lfm3","commit":"abc","dirty":false,"results":[]}'
+    )
+
+    assert run_warnings(old, run_file()) == (
+        "a run does not record its server: the costs may not be comparable",
+    )
