@@ -22,7 +22,7 @@ from pathlib import Path
 
 import psycopg
 
-from docket.actions import NotApproved, Sent, pending, send
+from docket.actions import AlreadySent, NotApproved, Sent, Tampered, pending, send
 from docket.claim_queue import ClaimQueue, FolderOutbox
 from docket.history_store import HistoryStore
 from docket.llm import CLAIM_TOOLS, CLAIMS_PROMPT, AgentRun, create_client, run_agent
@@ -134,6 +134,10 @@ def send_approved() -> None:
                 print(f"{proposal.id}  sent")
             case NotApproved():
                 print(f"{proposal.id}  not approved: not sent")
+            case Tampered():
+                print(f"{proposal.id}  changed since it was proposed: not sent")
+            case AlreadySent():
+                print(f"{proposal.id}  already sent")
 
 
 def main() -> None:

@@ -99,6 +99,10 @@ class Outbox(Protocol):
 
     def deliver(self, proposal: Proposal) -> None: ...
 
+    def sent(self) -> frozenset[str]:
+        """The ids of the proposals it already delivered (lesson 9.2 exercise)."""
+        ...
+
 
 @dataclass(frozen=True, slots=True)
 class Sent:
@@ -110,12 +114,36 @@ class NotApproved:
     proposal: str
 
 
-type Sending = Sent | NotApproved
+@dataclass(frozen=True, slots=True)
+class Tampered:
+    """The proposal no longer says what was proposed: its content does not match its id."""
+
+    proposal: str
+
+
+@dataclass(frozen=True, slots=True)
+class AlreadySent:
+    proposal: str
+
+
+type Sending = Sent | NotApproved | Tampered | AlreadySent
+
+
+def intact(proposal: Proposal) -> bool:
+    """Whether a proposal is the one its id names, letter included (lesson 9.2 exercise). An
+    approval is for what the person read: a claim edited in the queue afterwards is another
+    claim, with another id, and nobody approved it."""
+    return propose(proposal.claim) == proposal
 
 
 def send(proposal: Proposal, approvals: Sequence[Approval], outbox: Outbox) -> Sending:
-    """Sends a proposal if a person approved it. The agent cannot call this: it is not a tool."""
+    """Sends a proposal if a person approved it, it is intact and it has not gone out yet. The
+    agent cannot call this: it is not a tool."""
+    if not intact(proposal):
+        return Tampered(proposal.id)
     if not any(approval.proposal == proposal.id for approval in approvals):
         return NotApproved(proposal.id)
+    if proposal.id in outbox.sent():
+        return AlreadySent(proposal.id)
     outbox.deliver(proposal)
     return Sent(proposal.id)
