@@ -1,0 +1,8 @@
+{"delivery": "ALB-2026-0001", "kind": "ok", "sku": null, "units": 0}
+{"delivery": "ALB-2026-0002", "kind": "shortage", "sku": "washer-8", "units": 12}
+{"delivery": "ALB-2026-0003", "kind": "ok", "sku": null, "units": 0}
+{"delivery": "ALB-2026-0009", "kind": "ok", "sku": null, "units": 0}
+{"delivery": "ALB-2026-0019", "kind": "substitution", "sku": "nut-m6", "units": 40}
+{"delivery": "ALB-2026-0022", "kind": "surplus", "sku": "bracket-l", "units": 10}
+{"delivery": "ALB-2026-0069", "kind": "missing", "sku": "cable-tie-200", "units": 20}
+{"delivery": "ALB-2026-0103", "kind": "shortage", "sku": "nut-m6", "units": 84}

@@ -173,3 +173,58 @@ class HistoryStore:
             )
             for id_, day, supplier, order, delivery, text in await cursor.fetchall()
         )
+
+    async def delivery(self, delivery_id: str) -> dict[str, object] | None:
+        """A delivery note with its order, its supplier's name, its day and its lines; None if
+        there is no such note (lesson 9.1)."""
+        cursor = await self.connection.execute(
+            """
+            SELECT d.id, d.order_id, s.name, d.day
+            FROM deliveries d
+            JOIN orders o ON o.id = d.order_id
+            JOIN suppliers s ON s.id = o.supplier
+            WHERE d.id = %s
+            """,
+            (delivery_id,),
+        )
+        row = await cursor.fetchone()
+        if row is None:
+            return None
+        id_, order, supplier, day = row
+        lines = await self.connection.execute(
+            "SELECT sku, quantity FROM delivery_lines WHERE delivery_id = %s ORDER BY sku",
+            (delivery_id,),
+        )
+        return {
+            "id": str(id_),
+            "order": str(order),
+            "supplier": str(supplier),
+            "day": day.isoformat(),
+            "lines": {str(sku): int(quantity) for sku, quantity in await lines.fetchall()},
+        }
+
+    async def order(self, order_id: str) -> dict[str, object] | None:
+        """A purchase order with its day and its lines; None if there is no such order."""
+        cursor = await self.connection.execute(
+            "SELECT id, day FROM orders WHERE id = %s", (order_id,)
+        )
+        row = await cursor.fetchone()
+        if row is None:
+            return None
+        id_, day = row
+        lines = await self.connection.execute(
+            "SELECT sku, quantity FROM order_lines WHERE order_id = %s ORDER BY sku",
+            (order_id,),
+        )
+        return {
+            "id": str(id_),
+            "day": day.isoformat(),
+            "lines": {str(sku): int(quantity) for sku, quantity in await lines.fetchall()},
+        }
+
+    async def incidents_of(self, delivery_id: str) -> list[str]:
+        """What people wrote about a delivery note."""
+        cursor = await self.connection.execute(
+            "SELECT text FROM incidents WHERE delivery_id = %s ORDER BY id", (delivery_id,)
+        )
+        return [str(text) for (text,) in await cursor.fetchall()]

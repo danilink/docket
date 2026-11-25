@@ -780,41 +780,58 @@ HISTORY_TOOLS: list[ToolParam] = [
 """The tools the model can ask for (lesson 8.4): a closed list, with no SQL in it."""
 
 
-async def answer_with_tools(
+@dataclass(frozen=True, slots=True)
+class Step:
+    """One action of an agent: the tool it asked for, with what, and what it got back."""
+
+    name: str
+    arguments: Mapping[str, object]
+    result: ToolResult
+
+
+@dataclass(frozen=True, slots=True)
+class AgentRun:
+    """What an agent did: its verdict if it called the finishing tool, its last text, and every
+    step on the way."""
+
+    final: Mapping[str, object] | None
+    text: str
+    steps: tuple[Step, ...]
+
+
+async def run_agent(
     client: AsyncAnthropic,
     model: str,
-    question: str,
-    today: date,
-    run: ToolRunner,
     *,
-    max_turns: int = 4,
+    system: str,
+    tools: Sequence[ToolParam],
+    task: str,
+    run: ToolRunner,
+    finish: str | None = None,
+    max_steps: int = 6,
     max_tokens: int = 400,
-) -> ToolAnswer | CallFailure:
-    """The model answers a question asking the tools for the figures (lesson 8.4).
+) -> AgentRun | CallFailure:
+    """An agent: a loop where the model picks the next step and code runs it (lesson 9.1).
 
-    Today's date goes in the user's turn, not in the system prompt, which stays the same for
-    every question (lesson 6.3). Every call the model makes is run by `run`, and its result goes
-    back as a `tool_result`, marked `is_error` if it failed, so the model can correct it. Without
-    a final answer in `max_turns` turns, the call is rejected.
+    Every call goes to `run`, and its result back to the model as a `tool_result`, marked
+    `is_error` if it failed. The loop ends when the model calls the `finish` tool (its input is
+    the verdict, and it is not run), when it answers in text instead, or after `max_steps`
+    steps: an agent always has a budget, like a delivery note (lesson 6.6).
     """
-    history: list[MessageParam] = [
-        {"role": "user", "content": f"Hoy es {today.isoformat()}. {question}"}
-    ]
-    results: list[str] = []
-    for _ in range(max_turns):
+    history: list[MessageParam] = [{"role": "user", "content": task}]
+    steps: list[Step] = []
+    while len(steps) < max_steps:
         reply = await try_converse(
-            client,
-            model,
-            history,
-            max_tokens=max_tokens,
-            system_prompt=HISTORY_PROMPT,
-            tools=HISTORY_TOOLS,
+            client, model, history, max_tokens=max_tokens, system_prompt=system, tools=tools
         )
         if not isinstance(reply, Message):
             return reply
         calls = [block for block in reply.content if block.type == "tool_use"]
         if not calls:
-            return ToolAnswer(text_of(reply).strip(), tuple(results))
+            return AgentRun(final=None, text=text_of(reply).strip(), steps=tuple(steps))
+        for call in calls:
+            if call.name == finish:
+                return AgentRun(final=dict(call.input), text="", steps=tuple(steps))
         history.append(
             {
                 "role": "assistant",
@@ -827,8 +844,7 @@ async def answer_with_tools(
         returned: list[ToolResultBlockParam] = []
         for call in calls:
             result = await run(call.name, call.input)
-            if not result.is_error:
-                results.append(result.content)
+            steps.append(Step(call.name, dict(call.input), result))
             returned.append(
                 {
                     "type": "tool_result",
@@ -838,7 +854,116 @@ async def answer_with_tools(
                 }
             )
         history.append({"role": "user", "content": returned})
-    return Rejected(f"no answer in {max_turns} turns")
+    return AgentRun(final=None, text="", steps=tuple(steps))
+
+
+DELIVERY_PROMPT = """Investigas entregas de un almacén que no cuadran con su pedido.
+
+Tienes herramientas para ver un albarán, su pedido y las incidencias que escribió el personal.
+Compara lo pedido con lo servido. Cuando lo sepas, llama a report con el veredicto: kind es ok si
+coincide, shortage si llegaron menos unidades de un artículo, missing si no llegó una línea,
+substitution si llegó otro artículo en lugar del pedido y surplus si llegaron unidades de más;
+sku es el artículo pedido afectado y units las unidades de la diferencia."""
+"""Instructions of the delivery agent (lesson 9.1). Data for the model: Spanish."""
+
+REPORT_TOOL: ToolParam = {
+    "name": "report",
+    "description": "Da el veredicto sobre la entrega y termina.",
+    "input_schema": {
+        "type": "object",
+        "properties": {
+            "kind": {
+                "type": "string",
+                "enum": ["ok", "shortage", "missing", "substitution", "surplus"],
+            },
+            "sku": {"type": "string", "description": "El artículo pedido afectado."},
+            "units": {"type": "integer", "description": "Las unidades de la diferencia."},
+        },
+        "required": ["kind"],
+    },
+}
+
+DELIVERY_TOOLS: list[ToolParam] = [
+    {
+        "name": "get_delivery",
+        "description": "Un albarán: su pedido, su proveedor, su día y las unidades servidas.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "delivery_id": {"type": "string", "description": "Por ejemplo ALB-2026-0002."}
+            },
+            "required": ["delivery_id"],
+        },
+    },
+    {
+        "name": "get_order",
+        "description": "Un pedido: su día y las unidades pedidas.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "order_id": {"type": "string", "description": "Por ejemplo PED-2026-0002."}
+            },
+            "required": ["order_id"],
+        },
+    },
+    {
+        "name": "compare_delivery",
+        "description": (
+            "Las líneas en las que un albarán no coincide con su pedido, ya calculadas: para cada "
+            "artículo, las unidades pedidas y las servidas."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {"delivery_id": {"type": "string"}},
+            "required": ["delivery_id"],
+        },
+    },
+    {
+        "name": "incidents_of",
+        "description": "Lo que escribió el personal sobre un albarán.",
+        "input_schema": {
+            "type": "object",
+            "properties": {"delivery_id": {"type": "string"}},
+            "required": ["delivery_id"],
+        },
+    },
+    REPORT_TOOL,
+]
+"""The delivery agent's tools (lesson 9.1): three that look, and `report`, which ends."""
+
+
+async def answer_with_tools(
+    client: AsyncAnthropic,
+    model: str,
+    question: str,
+    today: date,
+    run: ToolRunner,
+    *,
+    max_turns: int = 4,
+    max_tokens: int = 400,
+) -> ToolAnswer | CallFailure:
+    """The model answers a question asking the tools for the figures (lesson 8.4), with the loop
+    of `run_agent` (lesson 9.1).
+
+    Today's date goes in the user's turn, not in the system prompt, which stays the same for
+    every question (lesson 6.3). Without a final answer in `max_turns` turns, it is rejected.
+    """
+    done = await run_agent(
+        client,
+        model,
+        system=HISTORY_PROMPT,
+        tools=HISTORY_TOOLS,
+        task=f"Hoy es {today.isoformat()}. {question}",
+        run=run,
+        max_steps=max_turns,
+        max_tokens=max_tokens,
+    )
+    if not isinstance(done, AgentRun):
+        return done
+    results = tuple(step.result.content for step in done.steps if not step.result.is_error)
+    if not done.text:
+        return Rejected(f"no answer in {max_turns} turns")
+    return ToolAnswer(done.text, results)
 
 
 ANSWER_PROMPT = """Respondes preguntas sobre el histórico de compras de un almacén usando solo
