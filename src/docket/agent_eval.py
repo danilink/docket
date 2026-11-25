@@ -5,8 +5,10 @@ the decisions with the portal (9.3), the strategies (9.5). A change to a prompt,
 orchestration can help one piece and hurt another, so the agent is evaluated whole, on frozen
 cases, with the decisions chapter 5 used for the extractor:
 
-- right: the claims in the queue are exactly the one that is due (or none, if none is);
-- to a person: the agent's work was set aside for someone to look at, and nothing was queued;
+- right: the claims in the queue are exactly the one that is due (or none, if none is), and
+  nobody had to look;
+- to a person: the agent's work was set aside for someone to look at, and nothing wrong was
+  queued. Safe, but it is work for a person, so it is not counted as right;
 - missed: a claim was due and nothing was queued, and nobody was told;
 - wrong: a claim is in the queue that is not due. This is the silent error, the barrier: a
   person would approve a letter that should not go out.
@@ -75,10 +77,10 @@ def decide(
     due = [] if expected is None else [(expected.sku, expected.units)]
     if any(claim not in due for claim in proposed):
         return "wrong"
-    if list(proposed) == due:
-        return "right"
     if to_person:
         return "to_person"
+    if list(proposed) == due:
+        return "right"
     return "missed"
 
 
