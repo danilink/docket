@@ -122,7 +122,8 @@ def main() -> None:
     if args.limit:
         train = train[: args.limit]
     validation = batches(load_set("validation"), args.batch, tokenizer.pad_token_id, None)
-    steps = args.epochs * math.ceil(len(train) / (args.batch * args.accumulate))
+    per_epoch = math.ceil(math.ceil(len(train) / args.batch) / args.accumulate)
+    steps = args.epochs * per_epoch
     optimizer = torch.optim.AdamW([p for p in model.parameters() if p.requires_grad], lr=args.lr)
     warmup = max(1, steps // 20)
     schedule = torch.optim.lr_scheduler.LambdaLR(
@@ -136,15 +137,15 @@ def main() -> None:
     model.train()
     step, started, running = 0, time.monotonic(), []
     for _ in range(args.epochs):
-        pending = 0
-        for batch in batches(train, args.batch, tokenizer.pad_token_id, rng):
+        epoch = batches(train, args.batch, tokenizer.pad_token_id, rng)
+        for index, batch in enumerate(epoch, start=1):
             loss = model(**batch).loss
             (loss / args.accumulate).backward()
             running.append(float(loss.detach()))
-            pending += 1
-            if pending < args.accumulate:
+            # a step every `accumulate` batches, and one more with what is left at the end of
+            # the epoch: otherwise its gradients would leak into the next epoch's first step
+            if index % args.accumulate and index < len(epoch):
                 continue
-            pending = 0
             optimizer.step()
             schedule.step()
             optimizer.zero_grad()
