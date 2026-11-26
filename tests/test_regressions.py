@@ -112,3 +112,12 @@ def test_restricting_a_run_keeps_only_the_cases_asked_for() -> None:
     run = [result("a", RIGHT), result("b", RIGHT), result("c", WRONG)]
 
     assert [kept.case_id for kept in restrict(run, {"a", "c"})] == ["a", "c"]
+
+
+def test_the_seen_cases_are_picked_in_their_order() -> None:
+    from docket.regressions import SeenRecord, seen_among
+
+    seen = SeenRecord(cases=("text/lowercase",), why="looked at in lesson 10.5")
+
+    assert seen_among(["text/boxes", "text/lowercase"], set(seen.cases)) == ("text/lowercase",)
+    assert seen_among([], set(seen.cases)) == ()

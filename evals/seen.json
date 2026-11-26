@@ -1,0 +1,4 @@
+{
+  "cases": ["text/lowercase"],
+  "why": "Lesson 10.5: after the fine-tuned model failed text/lowercase in lesson 10.4, the rewriting styles gained 'todo en minúsculas'. Its result on this case was used to decide the training data."
+}

@@ -42,10 +42,12 @@ from docket.metrics import CaseResult, most_expensive, score, spend_by_decision,
 from docket.ollama import OllamaEmbedder, reachable
 from docket.regressions import (
     NoiseRecord,
+    SeenRecord,
     gate,
     noise_problems,
     quick_subset,
     restrict,
+    seen_among,
     unstable_cases,
 )
 from docket.replay import ReplayedExtractor, parse_recorded
@@ -67,6 +69,7 @@ GOLDEN = ROOT / "golden"
 RUNS = ROOT / "evals" / "runs"
 BASELINE = ROOT / "evals" / "baseline.json"
 NOISE = ROOT / "evals" / "noise.json"
+SEEN = ROOT / "evals" / "seen.json"
 
 
 def git(*arguments: str) -> str:
@@ -259,11 +262,18 @@ def check_gate(baseline_path: Path, candidate_path: Path) -> None:
         baseline.config.kinds
     ):
         before = restrict(before, {record.case_id for record in candidate.cases})
-    verdict = gate(before, results_of(candidate, cases), set(noise.unstable))
+    after = results_of(candidate, cases)
+    verdict = gate(before, after, set(noise.unstable))
     for stop in verdict.stops:
         print(f"stop: {stop}")
     for note in verdict.notes:
         print(f"note: {note}")
+    if SEEN.exists():
+        seen = SeenRecord.model_validate_json(SEEN.read_text(encoding="utf-8"))
+        changes = compare(before, after)
+        fixed = seen_among(changes.fixed, set(seen.cases))
+        if fixed:
+            print(f"note: fixed, but looked at to decide the training: {', '.join(fixed)}")
     print("PASS" if verdict.passes else "STOP")
     if not verdict.passes:
         sys.exit(1)
