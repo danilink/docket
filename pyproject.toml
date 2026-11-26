@@ -53,6 +53,9 @@ select = ["E", "F", "I", "B", "UP", "SIM", "RUF"]
 [tool.pyright]
 typeCheckingMode = "strict"
 pythonVersion = "3.13"
+# finetune/ runs in its own container (lesson 10.3): PyTorch cannot be installed here, on macOS
+# with Intel and Python 3.13, so its imports cannot be resolved. ruff still checks it.
+exclude = ["finetune", ".venv"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
