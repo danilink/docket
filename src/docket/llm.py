@@ -227,6 +227,21 @@ async def try_converse(
         return classify(error)
 
 
+async def try_ask(
+    client: AsyncAnthropic, model: str, text: str, *, max_tokens: int
+) -> str | CallFailure:
+    """Sends a single user message and returns the text of the reply, or the failure as a value
+    (lesson 10.5): for the code that only wants text back, like the rewriting of examples."""
+    reply = await try_converse(
+        client, model, [{"role": "user", "content": text}], max_tokens=max_tokens
+    )
+    if not isinstance(reply, Message):
+        return reply
+    if not reply.content:  # Ollama 0.40.18 sometimes sends content null, against the SDK's types
+        return Rejected("the reply has no content")
+    return text_of(reply)
+
+
 def text_of(message: Message) -> str:
     """The text of a reply: its text blocks joined together."""
     return "".join(block.text for block in message.content if block.type == "text")
