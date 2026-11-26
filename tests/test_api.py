@@ -18,7 +18,7 @@ from docket.comparison import Match, NotDelivered, NotOrdered, Result, Shortage,
 from docket.documents import Sku
 from docket.extraction import SimulatedExtractor
 from docket.images import render_text, system_font
-from docket.llm import LlmExtractor, LlmToolExtractor
+from docket.llm import FinetunedExtractor, LlmExtractor, LlmToolExtractor
 from docket.matching import CatalogMatcher, Matched
 from docket.ollama import OllamaStructuredExtractor
 from docket.settings import Settings
@@ -359,6 +359,16 @@ def test_with_extractor_llm_the_api_uses_the_language_model(settings: Settings) 
     extractor = build_extractor(settings.model_copy(update={"extractor": "llm"}))
 
     assert isinstance(extractor, LlmExtractor)
+    assert extractor.client.max_retries == 0
+
+
+def test_with_extractor_finetuned_the_api_asks_the_finetuned_model(settings: Settings) -> None:
+    extractor = build_extractor(
+        settings.model_copy(update={"extractor": "finetuned", "model": "docket-extractor"})
+    )
+
+    assert isinstance(extractor, FinetunedExtractor)
+    assert extractor.model == "docket-extractor"
     assert extractor.client.max_retries == 0
 
 

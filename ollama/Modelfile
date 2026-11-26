@@ -1,0 +1,11 @@
+# The fine-tuned extractor (lesson 10.6): SmolLM2-360M-Instruct with the lora-r16-v2 adapter
+# merged in (finetune/merge.py) and converted to GGUF in q8_0 with llama.cpp's converter.
+# The template is the ChatML the model was trained with; Ollama detects it from the GGUF, and
+# it is written here anyway so that nothing depends on that detection.
+FROM ../models/docket-extractor-q8_0.gguf
+TEMPLATE """{{- range .Messages }}<|im_start|>{{ .Role }}
+{{ .Content }}<|im_end|>
+{{ end }}<|im_start|>assistant
+"""
+PARAMETER stop "<|im_end|>"
+PARAMETER temperature 0

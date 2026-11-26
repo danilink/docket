@@ -18,6 +18,7 @@ from docket.llm import (
     IMAGE_REQUEST,
     REPAIR_CALL_ID,
     Example,
+    FinetunedExtractor,
     LetterWriter,
     LlmExtractor,
     LlmToolExtractor,
@@ -41,6 +42,7 @@ from docket.llm import (
     wrap_document,
 )
 from docket.settings import Settings
+from docket.training_data import FINETUNED_PROMPT
 from tests.doubles import fake_model, model_reply
 
 
@@ -616,3 +618,33 @@ async def test_try_ask_passes_a_failed_call_on() -> None:
     down = fake_model(503, {"type": "error", "error": {"type": "overloaded_error"}})
 
     assert isinstance(await try_ask(down, "m", "di hola", max_tokens=5), Unavailable)
+
+
+async def test_the_finetuned_extractor_asks_as_the_model_was_trained() -> None:
+    sent: list[dict[str, object]] = []
+
+    def answer(request: httpx2.Request) -> httpx2.Response:
+        sent.append(json.loads(request.content))
+        return httpx2.Response(200, json=model_reply('{"reference": "ALB-9"}'))
+
+    client = AsyncAnthropic(
+        base_url="http://model",
+        api_key="test",
+        max_retries=0,
+        http_client=httpx2.AsyncClient(transport=httpx2.MockTransport(answer)),
+    )
+
+    reply = await FinetunedExtractor(client, "docket-extractor")("ALBARÁN ALB-9")
+
+    (body,) = sent
+    assert reply == '{"reference": "ALB-9"}'
+    assert body["system"] == FINETUNED_PROMPT
+    assert body["messages"] == [{"role": "user", "content": "ALBARÁN ALB-9"}]
+
+
+async def test_a_truncated_finetuned_reading_is_rejected() -> None:
+    model = fake_model(200, model_reply('{"refer', "max_tokens"))
+
+    assert await FinetunedExtractor(model, "docket-extractor")("ALB-1") == Rejected(
+        "output truncated at 300 tokens"
+    )

@@ -1,0 +1,6 @@
+# The fine-tuning image plus what llama.cpp's converter needs to write a GGUF (lesson 10.6).
+# llama.cpp's source is not copied in: it is mounted read-only at /llama.cpp when converting.
+#
+# Build: docker build -t docket-gguf -f finetune/Dockerfile.gguf finetune
+FROM docket-finetune
+RUN pip install --no-cache-dir sentencepiece==0.2.3

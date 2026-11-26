@@ -29,6 +29,7 @@ from anthropic.types import (
 from docket.cost import Usage
 from docket.documents import DeliveryNote
 from docket.images import Image
+from docket.training_data import FINETUNED_PROMPT
 
 
 def create_client(
@@ -458,6 +459,32 @@ class LlmExtractor:
             system_prompt=EXTRACTION_PROMPT,
             think=self.think,
             stop_sequences=self.stop_sequences,
+        )
+        if not isinstance(reply, Message):
+            return reply
+        if truncated(reply):
+            return Rejected(f"output truncated at {self.max_tokens} tokens")
+        return text_of(reply)
+
+
+@dataclass(frozen=True, slots=True)
+class FinetunedExtractor:
+    """Extracts a delivery note with the fine-tuned model (lesson 10.6). It meets the `Extractor`
+    protocol. The model learnt the task with one short prompt and no examples, so it is asked
+    exactly that way: the long prompt and the examples of `LlmExtractor` are what the
+    fine-tuning took out of every call."""
+
+    client: AsyncAnthropic
+    model: str
+    max_tokens: int = 300
+
+    async def __call__(self, text: str) -> str | CallFailure:
+        reply = await try_converse(
+            self.client,
+            self.model,
+            [{"role": "user", "content": text}],
+            max_tokens=self.max_tokens,
+            system_prompt=FINETUNED_PROMPT,
         )
         if not isinstance(reply, Message):
             return reply
