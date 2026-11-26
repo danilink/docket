@@ -53,6 +53,10 @@ class Settings(BaseSettings):
     """Where traces go, an OTLP collector over HTTP such as Jaeger's `http://127.0.0.1:4318`.
     None: no tracing (lesson 11.1)."""
 
+    check_log: Path | None = None
+    """A JSON Lines file where the API appends a record of every delivery note it checks: the
+    decision and the kind of each reason, no content. None: nothing is recorded (lesson 11.2)."""
+
     capture_content: str = Field(
         default="NO_CONTENT", validation_alias="OTEL_INSTRUMENTATION_GENAI_CAPTURE_CONTENT"
     )

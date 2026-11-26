@@ -5,6 +5,7 @@ from typing import Annotated
 from fastapi import Depends, Request
 
 from docket.assistant import HistoryAnswerer
+from docket.check_log import Watch
 from docket.extraction import Extractor, Repairer
 from docket.intake import ImageReader
 from docket.matching import SkuMatcher
@@ -55,3 +56,11 @@ def get_assistant(request: Request) -> HistoryAnswerer | None:
 
 
 AssistantDep = Annotated[HistoryAnswerer | None, Depends(get_assistant)]
+
+
+def get_watch(request: Request) -> Watch:
+    watch: Watch = request.app.state.watch
+    return watch
+
+
+WatchDep = Annotated[Watch, Depends(get_watch)]
