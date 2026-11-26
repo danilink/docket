@@ -45,6 +45,14 @@ class Settings(BaseSettings):
     model_key: SecretStr = SecretStr("ollama")
     """Access key. Ollama does not check it; a paid provider does."""
 
+    model_provider: str = "ollama"
+    """Who serves the model, as OpenTelemetry's GenAI conventions name it (`ollama`,
+    `anthropic`…): the `gen_ai.provider.name` of every span (lesson 11.1)."""
+
+    otlp_endpoint: str | None = None
+    """Where traces go, an OTLP collector over HTTP such as Jaeger's `http://127.0.0.1:4318`.
+    None: no tracing (lesson 11.1)."""
+
     think: bool = False
     """Whether the model thinks before answering. Slower and, with a paid provider, pricier."""
 
