@@ -124,3 +124,17 @@ def gate(
     if comparison.fixed:
         notes.append("fixed: " + ", ".join(comparison.fixed))
     return GateResult(tuple(stops), tuple(notes))
+
+
+class SeenRecord(BaseModel, frozen=True, extra="forbid"):
+    """The golden cases someone looked at to decide how to train (lesson 10.5 exercise). A fix
+    on one of them proves less than a fix on a case nobody looked at: the training was shaped
+    to pass it."""
+
+    cases: tuple[str, ...]
+    why: str
+
+
+def seen_among(case_ids: Sequence[str], seen: Set[str]) -> tuple[str, ...]:
+    """The cases of `case_ids` that were looked at, in their order."""
+    return tuple(case_id for case_id in case_ids if case_id in seen)

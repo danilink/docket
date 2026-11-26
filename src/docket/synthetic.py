@@ -37,7 +37,9 @@ STYLES = (
     "las líneas en otro orden, con la cantidad delante del artículo",
     "muy escueto, sin cabeceras",
 )
-"""Shapes the rewriting may take: chosen to vary the notes, not from the evaluation's cases."""
+"""Shapes the rewriting may take. Most were chosen to vary the notes; "todo en minúsculas" was
+added after the fine-tuned model failed text/lowercase in the golden dataset (lesson 10.4): a
+decision taken by looking at the evaluation, and recorded as such in evals/seen.json."""
 
 META = re.compile(
     r"\b(conserv[oa]|mantengo|he mantenido|reescrit[oa]|sin alterar|sin modificar)\b",
