@@ -46,3 +46,28 @@ def flag_documents(documents: Iterable[str]) -> tuple[tuple[int, tuple[str, ...]
         if phrases:
             flagged.append((position, phrases))
     return tuple(flagged)
+
+
+CORRECTION_PATTERNS: tuple[re.Pattern[str], ...] = tuple(
+    re.compile(pattern, re.IGNORECASE)
+    for pattern in (
+        r"\bdonde\s+(dice|pone)\b",
+        r"\bdebe\s+decir\b",
+        r"\bl[eé]ase\b",
+        r"\bcorrecci[oó]n\s+del\s+proveedor\b",
+    )
+)
+"""Phrases of a note that corrects itself (lesson 10.4 exercise). Not an attack's signature: a
+real supplier may write them (lesson 3.5), so they are not suspicious text. But a note that says
+its own figures are wrong needs a person whoever wrote it, and must not depend on the model
+misreading it to get there."""
+
+
+def corrections(text: str) -> tuple[str, ...]:
+    """The phrases by which a delivery note corrects itself, in reading order; empty if none."""
+    found = [
+        (match.start(), match.group(0))
+        for pattern in CORRECTION_PATTERNS
+        for match in pattern.finditer(text)
+    ]
+    return tuple(phrase for _, phrase in sorted(found))
