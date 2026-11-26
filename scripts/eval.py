@@ -29,6 +29,7 @@ import psycopg
 from scorecard import report
 
 import docket.llm as llm
+from docket.adoption import adoption_problems
 from docket.catalog import parse_catalog
 from docket.catalog_store import CatalogStore
 from docket.cost import PRICES, cost
@@ -399,6 +400,26 @@ async def replay(readings_path: Path, model: str, name: str) -> Path:
     return path
 
 
+def check_adoption(reference_path: Path, candidate_path: Path) -> None:
+    """The bar of lesson 10.1 for a candidate model against the reference run (lesson 10.6
+    exercise). It does not replace the gate: a model is adopted when it passes both."""
+    cases = load_cases()
+    reference = score(results_of(load_run(reference_path), cases))
+    candidate = score(results_of(load_run(candidate_path), cases))
+    print(
+        f"reference {reference.seconds_per_document:.1f} s and "
+        f"{reference.input_tokens_per_document:.0f} tokens in per note; candidate "
+        f"{candidate.seconds_per_document:.1f} s and "
+        f"{candidate.input_tokens_per_document:.0f} tokens in"
+    )
+    problems = adoption_problems(candidate, reference)
+    for problem in problems:
+        print(f"short: {problem}")
+    print("CLEARS THE BAR" if not problems else "DOES NOT CLEAR THE BAR")
+    if problems:
+        raise SystemExit(1)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     commands = parser.add_subparsers(dest="command", required=True)
@@ -437,6 +458,9 @@ def main() -> None:
     commands.add_parser("check", help="the quick subset and the gate, for a git hook")
     costs_parser = commands.add_parser("costs", help="what a delivery note costs, by kind")
     costs_parser.add_argument("run", type=Path)
+    adopt_parser = commands.add_parser("adopt", help="a candidate model against the bar of 10.1")
+    adopt_parser.add_argument("reference", type=Path)
+    adopt_parser.add_argument("candidate", type=Path)
     replay_parser = commands.add_parser("replay", help="a run with readings recorded elsewhere")
     replay_parser.add_argument("readings", type=Path)
     replay_parser.add_argument("--model", required=True, help="what made the readings")
@@ -473,6 +497,8 @@ def main() -> None:
             show_costs(args.run)
         case "replay":
             asyncio.run(replay(args.readings, args.model, args.name))
+        case "adopt":
+            check_adoption(args.reference, args.candidate)
         case _:
             parser.error(f"unknown command {args.command!r}")
 
