@@ -5,6 +5,7 @@ Usage: uv run python scripts/eval.py run --kinds text --name repairs-1
        uv run python scripts/eval.py compare evals/baseline.json evals/runs/<run>.json
        uv run python scripts/eval.py noise evals/runs/<run>.json evals/runs/<run>.json ...
        uv run python scripts/eval.py gate evals/baseline.json evals/runs/<run>.json
+       uv run python scripts/eval.py replay models/<adapter>/golden-readings.jsonl --model <label>
        uv run python scripts/eval.py check     # the quick subset and the gate: the git hook
        uv run python scripts/eval.py costs evals/runs/<run>.json
 
@@ -47,6 +48,7 @@ from docket.regressions import (
     restrict,
     unstable_cases,
 )
+from docket.replay import ReplayedExtractor, parse_recorded
 from docket.runs import (
     RunConfig,
     RunRecord,
@@ -58,6 +60,7 @@ from docket.runs import (
     warnings,
 )
 from docket.settings import Settings
+from docket.training_data import FINETUNED_PROMPT
 
 ROOT = Path(__file__).parent.parent
 GOLDEN = ROOT / "golden"
@@ -329,6 +332,52 @@ def check() -> None:
     check_gate(BASELINE, path)
 
 
+async def replay(readings_path: Path, model: str, name: str) -> Path:
+    """A run of the text cases with readings recorded elsewhere (lesson 10.4): the fine-tuned
+    model's, from its container. Everything after the reading runs as in a normal run, without
+    repairs: a recorded reading cannot be asked again."""
+    settings = Settings()
+    recorded = parse_recorded(readings_path.read_text(encoding="utf-8"))
+    reader = ReplayedExtractor({item.text: item.reading for item in recorded})
+    client = create_client(settings.model_url, "unused", timeout=1, retries=0)
+    viewer = LlmToolExtractor(client, settings.vision_model)
+    config = RunConfig(
+        text_model=model,
+        vision_model=settings.vision_model,
+        prompts={"finetuned": text_digest(FINETUNED_PROMPT)},
+        commit=git("rev-parse", "--short", "HEAD"),
+        dirty=bool(git("status", "--porcelain", "--untracked-files=no")),
+        dataset=digest(GOLDEN / "MANIFEST")[:12],
+        kinds=("text",),
+        repairs=0,
+        subset="all",
+        enlarge=AS_ADOPTED.enlarge,
+        second_reading=AS_ADOPTED.second_reading,
+        max_width=AS_ADOPTED.max_width,
+        escalate=AS_ADOPTED.escalate,
+        max_calls=None,
+        match=False,
+    )
+    started = datetime.now(UTC)
+    results: list[CaseResult] = []
+    for case in [case for case in load_cases() if case.kind == "text"]:
+        result = await run_case(case, GOLDEN, reader, viewer, timeout=300, repairs=0)
+        results.append(result)
+        print(f"{case.id:>36}: {result.decision}", flush=True)
+    record = RunRecord(
+        run_id=f"{started:%Y%m%d-%H%M%S}-{name}",
+        started_at=started,
+        config=config,
+        cases=to_records(results),
+    )
+    RUNS.mkdir(parents=True, exist_ok=True)
+    path = RUNS / f"{record.run_id}.json"
+    path.write_text(record.model_dump_json(indent=1), encoding="utf-8")
+    print(f"\nsaved {path.relative_to(ROOT)}\n")
+    report(score(results))
+    return path
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     commands = parser.add_subparsers(dest="command", required=True)
@@ -362,6 +411,10 @@ def main() -> None:
     commands.add_parser("check", help="the quick subset and the gate, for a git hook")
     costs_parser = commands.add_parser("costs", help="what a delivery note costs, by kind")
     costs_parser.add_argument("run", type=Path)
+    replay_parser = commands.add_parser("replay", help="a run with readings recorded elsewhere")
+    replay_parser.add_argument("readings", type=Path)
+    replay_parser.add_argument("--model", required=True, help="what made the readings")
+    replay_parser.add_argument("--name", default="replay")
     args = parser.parse_args()
 
     match args.command:
@@ -388,6 +441,8 @@ def main() -> None:
             check()
         case "costs":
             show_costs(args.run)
+        case "replay":
+            asyncio.run(replay(args.readings, args.model, args.name))
         case _:
             parser.error(f"unknown command {args.command!r}")
 
