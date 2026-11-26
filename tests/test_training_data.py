@@ -138,3 +138,21 @@ def test_an_example_becomes_the_conversation_the_model_is_trained_on() -> None:
         "reference": "ALB-9",
         "lines": [{"sku": "nut-m6", "quantity": 10}, {"sku": "washer-8", "quantity": 40}],
     }
+
+
+def test_closeness_profiles_the_closest_match_of_every_text() -> None:
+    from docket.training_data import Closeness, closeness
+
+    same = closeness(["nut-m6 .... 10", "washer-8 .... 40"], ["nut-m6 .... 10", "washer-8 .... 40"])
+    far = closeness(["zzzzzzzzzz"], ["nut-m6 .... 10"])
+
+    assert same == Closeness(1.0, 1.0, 1.0)
+    assert far == Closeness(0.0, 0.0, 0.0)
+    assert closeness([], ["x"]) == Closeness(0.0, 0.0, 0.0)
+
+
+def test_repeated_counts_every_copy_after_the_first() -> None:
+    from docket.training_data import repeated
+
+    assert repeated(["a", "b", "a", "a"]) == 2
+    assert repeated([]) == 0

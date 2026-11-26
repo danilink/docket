@@ -260,3 +260,27 @@ def to_chat(example: TrainingExample) -> dict[str, object]:
             {"role": "assistant", "content": answer},
         ],
     }
+
+
+@dataclass(frozen=True, slots=True)
+class Closeness:
+    """How close a set of texts is to another: the median, the 90th percentile and the maximum
+    of each text's closest match (lesson 10.2 exercise)."""
+
+    median: float
+    p90: float
+    highest: float
+
+
+def closeness(texts: Sequence[str], others: Sequence[str]) -> Closeness:
+    """How close `texts` are to `others`, text by text."""
+    grams = [ngrams(other) for other in others]
+    found = sorted(closest(text, grams) for text in texts)
+    if not found:
+        return Closeness(0.0, 0.0, 0.0)
+    return Closeness(found[len(found) // 2], found[int(0.9 * (len(found) - 1))], found[-1])
+
+
+def repeated(texts: Sequence[str]) -> int:
+    """How many texts appear more than once, counting every copy after the first."""
+    return len(texts) - len(set(texts))
