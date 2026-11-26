@@ -25,3 +25,6 @@ images/
 
 # Eval runs (lesson 5.3); the baseline, evals/baseline.json, is versioned
 evals/runs/
+
+# Fine-tuned adapters and merged models (lesson 10.3); rebuilt from training/
+models/
