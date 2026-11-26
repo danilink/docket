@@ -1,4 +1,5 @@
-# Postgres with pgvector for Docket's catalog vectors (lesson 7.2).
+# Postgres with pgvector for Docket's catalog vectors (lesson 7.2), and Jaeger for its traces
+# (lesson 11.1): the web UI on http://127.0.0.1:16686, OTLP over HTTP on 127.0.0.1:4318.
 # Up:   docker compose -f infra/docker-compose.yml up -d --wait
 # Down: docker compose -f infra/docker-compose.yml down   (add -v to delete the data)
 services:
@@ -19,6 +20,13 @@ services:
       interval: 2s
       timeout: 3s
       retries: 20
+
+  jaeger:
+    image: jaegertracing/jaeger:2.23.0
+    container_name: docket-jaeger
+    ports:
+      - "127.0.0.1:16686:16686"
+      - "127.0.0.1:4318:4318"
 
 volumes:
   docket-db:

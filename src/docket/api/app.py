@@ -1,12 +1,15 @@
 """The application factory."""
 
-from collections.abc import AsyncGenerator, Callable
+from collections.abc import AsyncGenerator, Awaitable, Callable
 from contextlib import AbstractAsyncContextManager, AsyncExitStack, asynccontextmanager
 from datetime import date
 
 import httpx2
 import psycopg
-from fastapi import FastAPI
+from anthropic import AsyncAnthropic
+from fastapi import FastAPI, Request, Response
+from opentelemetry.sdk.trace import TracerProvider
+from opentelemetry.trace import SpanKind, Tracer
 from psycopg.rows import TupleRow
 
 from docket.api.routes import router
@@ -32,14 +35,26 @@ from docket.retrieval import retrieve
 from docket.routing import Route, Router, build_router, parse_route_examples, route_question
 from docket.settings import Settings
 from docket.tools import HistoryTools
+from docket.tracing import traced_client, tracer_provider
 
 
-def build_extractor(settings: Settings) -> Extractor:
-    """The extractor the settings ask for.
+def model_client(
+    settings: Settings, http_client: httpx2.AsyncClient | None = None
+) -> AsyncAnthropic:
+    """The client of the Messages API, without SDK retries: the extraction already retries on its
+    own, with its own timeout and backoff. `http_client` is the traced one when tracing is on."""
+    return create_client(
+        settings.model_url,
+        settings.model_key.get_secret_value(),
+        timeout=settings.timeout,
+        retries=0,
+        http_client=http_client,
+    )
 
-    The real one gets a client without SDK retries: the extraction already retries
-    on its own, with its own timeout and backoff.
-    """
+
+def build_extractor(settings: Settings, http_client: httpx2.AsyncClient | None = None) -> Extractor:
+    """The extractor the settings ask for. The `native` one talks to Ollama's own API, not to
+    the Messages API, and is not traced."""
     match settings.extractor:
         case "simulated":
             return SimulatedExtractor(settings.simulated_latency)
@@ -47,34 +62,19 @@ def build_extractor(settings: Settings) -> Extractor:
             client = httpx2.AsyncClient(base_url=settings.model_url, timeout=settings.timeout)
             return OllamaStructuredExtractor(client, settings.model)
         case "finetuned":
-            client = create_client(
-                settings.model_url,
-                settings.model_key.get_secret_value(),
-                timeout=settings.timeout,
-                retries=0,
-            )
-            return FinetunedExtractor(client, settings.model)
-        case "llm" | "tool":
-            client = create_client(
-                settings.model_url,
-                settings.model_key.get_secret_value(),
-                timeout=settings.timeout,
-                retries=0,
-            )
-            if settings.extractor == "tool":
-                return LlmToolExtractor(client, settings.model, think=settings.think)
+            return FinetunedExtractor(model_client(settings, http_client), settings.model)
+        case "tool":
+            client = model_client(settings, http_client)
+            return LlmToolExtractor(client, settings.model, think=settings.think)
+        case "llm":
+            client = model_client(settings, http_client)
             return LlmExtractor(client, settings.model, think=settings.think)
 
 
-def build_viewer(settings: Settings) -> ImageReader:
+def build_viewer(settings: Settings, http_client: httpx2.AsyncClient | None = None) -> ImageReader:
     """The vision model that reads scanned PDFs and photos (lesson 4.6): the same service as the
-    text model, a model that sees. Its client has no SDK retries, like the extractor's."""
-    client = create_client(
-        settings.model_url,
-        settings.model_key.get_secret_value(),
-        timeout=settings.timeout,
-        retries=0,
-    )
+    text model, a model that sees."""
+    client = model_client(settings, http_client)
     return LlmToolExtractor(client, settings.vision_model, think=settings.think)
 
 
@@ -169,20 +169,76 @@ def create_app(
     viewer: ImageReader | None = None,
     matcher: SkuMatcher | None = None,
     assistant: HistoryAnswerer | None = None,
+    tracer: Tracer | None = None,
 ) -> FastAPI:
     """Builds the application with its dependencies.
 
     Without arguments, it reads the settings from the environment and builds the
-    extractor they ask for. Tests pass their own.
+    extractor they ask for. Tests pass their own. With `DOCKET_OTLP_ENDPOINT`, or a `tracer`
+    from a test, every request is a trace and every call to the model a span in it (lesson
+    11.1).
     """
     settings = settings or Settings()
+    provider = None
+    if tracer is None and settings.otlp_endpoint is not None:
+        provider = tracer_provider(settings.otlp_endpoint)
+        tracer = provider.get_tracer("docket")
+    http_client = (
+        None
+        if tracer is None
+        else traced_client(tracer, settings.model_provider, timeout=settings.timeout)
+    )
 
-    app = FastAPI(title="Docket", version="0.1.0", lifespan=open_services(settings))
+    app = FastAPI(
+        title="Docket", version="0.1.0", lifespan=with_tracing(open_services(settings), provider)
+    )
     app.state.matcher = matcher
     app.state.assistant = assistant
     app.state.settings = settings
-    app.state.extractor = extractor or build_extractor(settings)
+    app.state.extractor = extractor or build_extractor(settings, http_client)
     app.state.repairer = app.state.extractor if isinstance(app.state.extractor, Repairer) else None
-    app.state.viewer = viewer or build_viewer(settings)
+    app.state.viewer = viewer or build_viewer(settings, http_client)
+    if tracer is not None:
+        app.middleware("http")(server_spans(tracer))
     app.include_router(router)
     return app
+
+
+def with_tracing(
+    lifespan: Callable[[FastAPI], AbstractAsyncContextManager[None]],
+    provider: TracerProvider | None,
+) -> Callable[[FastAPI], AbstractAsyncContextManager[None]]:
+    """The lifespan, and on the way out, the spans still waiting sent to the collector."""
+
+    @asynccontextmanager
+    async def traced(app: FastAPI) -> AsyncGenerator[None]:
+        try:
+            async with lifespan(app):
+                yield
+        finally:
+            if provider is not None:
+                provider.shutdown()
+
+    return traced
+
+
+def server_spans(
+    tracer: Tracer,
+) -> Callable[[Request, Callable[[Request], Awaitable[Response]]], Awaitable[Response]]:
+    """A middleware that makes each request a SERVER span: the root of its trace, so the calls
+    to the model made while answering it hang from it."""
+
+    async def middleware(
+        request: Request, call_next: Callable[[Request], Awaitable[Response]]
+    ) -> Response:
+        name = f"{request.method} {request.url.path}"
+        with tracer.start_as_current_span(
+            name,
+            kind=SpanKind.SERVER,
+            attributes={"http.request.method": request.method, "url.path": request.url.path},
+        ) as span:
+            response = await call_next(request)
+            span.set_attribute("http.response.status_code", response.status_code)
+            return response
+
+    return middleware
