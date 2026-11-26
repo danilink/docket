@@ -35,7 +35,7 @@ from docket.retrieval import retrieve
 from docket.routing import Route, Router, build_router, parse_route_examples, route_question
 from docket.settings import Settings
 from docket.tools import HistoryTools
-from docket.tracing import traced_client, tracer_provider
+from docket.tracing import captures_content, traced_client, tracer_provider
 
 
 def model_client(
@@ -186,7 +186,12 @@ def create_app(
     http_client = (
         None
         if tracer is None
-        else traced_client(tracer, settings.model_provider, timeout=settings.timeout)
+        else traced_client(
+            tracer,
+            settings.model_provider,
+            timeout=settings.timeout,
+            content=captures_content(settings.capture_content),
+        )
     )
 
     app = FastAPI(

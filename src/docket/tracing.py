@@ -10,13 +10,15 @@ change): the span is `chat {model}`, of kind CLIENT, with the provider, the mode
 one that answered, the reason it stopped and the tokens. What the conventions leave out by
 default is left out here too: no prompt, no document, no reply. A delivery note carries
 supplier names and quantities, and a trace is kept and shown to more people than the data.
+Content goes on spans only if OTEL_INSTRUMENTATION_GENAI_CAPTURE_CONTENT asks for it, the
+conventions' own switch (lesson 11.1 exercise).
 
 The tokens follow the conventions, not the Messages API: `gen_ai.usage.input_tokens` includes
 the tokens read from the cache, which the Messages API counts apart.
 """
 
 import json
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 
 import httpx2
 from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
@@ -25,6 +27,7 @@ from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import BatchSpanProcessor
 from opentelemetry.trace import SpanKind, Status, StatusCode, Tracer
 from opentelemetry.util.types import AttributeValue
+from pydantic import BaseModel, ValidationError
 
 from docket.metering import usage_in
 
@@ -102,6 +105,98 @@ def response_attributes(body: object) -> dict[str, AttributeValue]:
     return attributes
 
 
+CAPTURING = frozenset({"span_only", "span_and_event"})
+"""The values of OTEL_INSTRUMENTATION_GENAI_CAPTURE_CONTENT that put content on spans."""
+
+
+def captures_content(setting: str) -> bool:
+    """Whether the setting asks for content on spans. Any value the conventions do not know,
+    like a typo, means no content: a mistake must not leak delivery notes into the traces."""
+    return setting.strip().lower() in CAPTURING
+
+
+class Block(BaseModel, frozen=True, extra="ignore"):
+    """A content block of the Messages API, with the fields the content attributes use."""
+
+    type: str
+    text: str | None = None
+    id: str | None = None
+    name: str | None = None
+    input: object = None
+    tool_use_id: str | None = None
+    content: object = None
+
+
+class Turn(BaseModel, frozen=True, extra="ignore"):
+    role: str
+    content: str | tuple[Block, ...]
+
+
+class SentMessages(BaseModel, frozen=True, extra="ignore"):
+    """The part of a Messages API request that is content: instructions and turns."""
+
+    system: str | tuple[Block, ...] | None = None
+    messages: tuple[Turn, ...] = ()
+
+
+class ReceivedMessage(BaseModel, frozen=True, extra="ignore"):
+    content: tuple[Block, ...] = ()
+    stop_reason: str | None = None
+
+
+def parts_of(content: str | Sequence[Block]) -> list[dict[str, object]]:
+    """A Messages API content, as the parts of the conventions: text, tool calls and their
+    results; any other block (an image) by its type only."""
+    if isinstance(content, str):
+        return [{"type": "text", "content": content}]
+    parts: list[dict[str, object]] = []
+    for block in content:
+        if block.type == "text" and block.text is not None:
+            parts.append({"type": "text", "content": block.text})
+        elif block.type == "tool_use":
+            parts.append(
+                {"type": "tool_call", "id": block.id, "name": block.name, "arguments": block.input}
+            )
+        elif block.type == "tool_result":
+            parts.append(
+                {"type": "tool_call_response", "id": block.tool_use_id, "response": block.content}
+            )
+        else:
+            parts.append({"type": block.type})
+    return parts
+
+
+def content_attributes(request: object, reply: object) -> dict[str, AttributeValue]:
+    """The opt-in attributes of the conventions, as JSON strings: what the model was told and
+    what it answered. Only when `captures_content` says so."""
+    attributes: dict[str, AttributeValue] = {}
+    try:
+        sent = SentMessages.model_validate(request)
+    except ValidationError:
+        sent = SentMessages()
+    if sent.system is not None:
+        attributes["gen_ai.system_instructions"] = as_json(parts_of(sent.system))
+    if sent.messages:
+        turns = [{"role": turn.role, "parts": parts_of(turn.content)} for turn in sent.messages]
+        attributes["gen_ai.input.messages"] = as_json(turns)
+    try:
+        received = ReceivedMessage.model_validate(reply)
+    except ValidationError:
+        return attributes
+    if received.content:
+        answer = {
+            "role": "assistant",
+            "parts": parts_of(received.content),
+            "finish_reason": received.stop_reason,
+        }
+        attributes["gen_ai.output.messages"] = as_json([answer])
+    return attributes
+
+
+def as_json(value: object) -> str:
+    return json.dumps(value, ensure_ascii=False, default=str)
+
+
 def is_stream(response: httpx2.Response) -> bool:
     return response.headers.get("content-type", "").startswith("text/event-stream")
 
@@ -110,10 +205,18 @@ class TracingTransport(httpx2.AsyncBaseTransport):
     """A transport that wraps every request to the model in a span. A streamed reply is not
     read here, so its span has no tokens: reading it would stop the stream."""
 
-    def __init__(self, inner: httpx2.AsyncBaseTransport, tracer: Tracer, provider: str) -> None:
+    def __init__(
+        self,
+        inner: httpx2.AsyncBaseTransport,
+        tracer: Tracer,
+        provider: str,
+        *,
+        content: bool = False,
+    ) -> None:
         self._inner = inner
         self._tracer = tracer
         self._provider = provider
+        self._content = content
 
     async def handle_async_request(self, request: httpx2.Request) -> httpx2.Response:
         body = request_body(request)
@@ -140,6 +243,8 @@ class TracingTransport(httpx2.AsyncBaseTransport):
             except (json.JSONDecodeError, UnicodeDecodeError):
                 reply = None
             span.set_attributes(response_attributes(reply))
+            if self._content:
+                span.set_attributes(content_attributes(body, reply))
             return httpx2.Response(
                 response.status_code,
                 headers=response.headers,
@@ -152,12 +257,12 @@ class TracingTransport(httpx2.AsyncBaseTransport):
         await self._inner.aclose()
 
 
-def traced_client(tracer: Tracer, provider: str, *, timeout: float) -> httpx2.AsyncClient:
+def traced_client(
+    tracer: Tracer, provider: str, *, timeout: float, content: bool = False
+) -> httpx2.AsyncClient:
     """An HTTP client whose calls are traced; give it to the SDK with `create_client`."""
-    return httpx2.AsyncClient(
-        timeout=timeout,
-        transport=TracingTransport(httpx2.AsyncHTTPTransport(), tracer, provider),
-    )
+    transport = TracingTransport(httpx2.AsyncHTTPTransport(), tracer, provider, content=content)
+    return httpx2.AsyncClient(timeout=timeout, transport=transport)
 
 
 def tracer_provider(endpoint: str, service: str = "docket") -> TracerProvider:

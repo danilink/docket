@@ -14,6 +14,7 @@ from docket.llm import FinetunedExtractor
 from docket.settings import Settings
 from docket.tracing import (
     TracingTransport,
+    captures_content,
     request_attributes,
     response_attributes,
     span_name,
@@ -37,13 +38,14 @@ def tracer(spans: InMemorySpanExporter) -> Tracer:
 
 
 def traced_model(
-    tracer: Tracer, answer: httpx2.MockTransport, provider: str = "ollama"
+    tracer: Tracer, answer: httpx2.MockTransport, *, content: bool = False
 ) -> AsyncAnthropic:
+    transport = TracingTransport(answer, tracer, "ollama", content=content)
     return AsyncAnthropic(
         base_url="http://localhost:11434",
         api_key="test",
         max_retries=0,
-        http_client=httpx2.AsyncClient(transport=TracingTransport(answer, tracer, provider)),
+        http_client=httpx2.AsyncClient(transport=transport),
     )
 
 
@@ -166,3 +168,43 @@ async def test_a_request_to_the_api_is_one_trace_with_its_calls_inside(
     assert call.context is not None
     assert call.parent.span_id == request.context.span_id
     assert call.context.trace_id == request.context.trace_id
+
+
+@pytest.mark.parametrize(
+    ("setting", "captures"),
+    [
+        ("NO_CONTENT", False),
+        ("SPAN_ONLY", True),
+        ("span_and_event", True),
+        ("EVENT_ONLY", False),
+        ("SPAN-ONLY", False),
+        ("", False),
+    ],
+    ids=["default", "span-only", "any-case", "events-only", "typo", "empty"],
+)
+def test_only_the_values_that_ask_for_it_put_content_on_spans(setting: str, captures: bool) -> None:
+    assert captures_content(setting) is captures
+
+
+async def test_with_content_on_the_span_carries_what_was_sent_and_answered(
+    tracer: Tracer, spans: InMemorySpanExporter
+) -> None:
+    model = traced_model(tracer, replying(200, model_reply(READING)), content=True)
+
+    await FinetunedExtractor(model, "m")(DOCUMENT)
+
+    attributes = only(spans).attributes or {}
+    sent = json.loads(str(attributes["gen_ai.input.messages"]))
+    answered = json.loads(str(attributes["gen_ai.output.messages"]))
+    assert sent == [{"role": "user", "parts": [{"type": "text", "content": DOCUMENT}]}]
+    assert answered[0]["parts"] == [{"type": "text", "content": READING}]
+    assert answered[0]["finish_reason"] == "end_turn"
+    assert "gen_ai.system_instructions" in attributes
+
+
+def test_the_switch_is_the_conventions_own_variable(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("OTEL_INSTRUMENTATION_GENAI_CAPTURE_CONTENT", "SPAN_ONLY")
+
+    settings = Settings(_env_file=None)  # pyright: ignore[reportCallIssue]
+
+    assert settings.capture_content == "SPAN_ONLY"

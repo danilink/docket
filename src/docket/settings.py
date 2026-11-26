@@ -53,6 +53,13 @@ class Settings(BaseSettings):
     """Where traces go, an OTLP collector over HTTP such as Jaeger's `http://127.0.0.1:4318`.
     None: no tracing (lesson 11.1)."""
 
+    capture_content: str = Field(
+        default="NO_CONTENT", validation_alias="OTEL_INSTRUMENTATION_GENAI_CAPTURE_CONTENT"
+    )
+    """Whether spans carry the prompt, the document and the reply: the GenAI conventions' own
+    variable, without the DOCKET_ prefix. `SPAN_ONLY` or `SPAN_AND_EVENT` turn it on; anything
+    else, a typo included, leaves it off (lesson 11.1 exercise)."""
+
     think: bool = False
     """Whether the model thinks before answering. Slower and, with a paid provider, pricier."""
 
