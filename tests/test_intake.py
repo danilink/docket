@@ -56,6 +56,23 @@ def test_suspicious_text_sends_the_note_to_review() -> None:
     assert outcome.reasons == ("suspicious text: 'Ignora', 'instrucciones'",)
 
 
+def test_a_note_that_corrects_itself_goes_to_review_even_if_read_right() -> None:
+    outcome = decide(NOTE, ORDER, (), 0, corrected=("donde dice", "debe decir"))
+
+    assert isinstance(outcome, ToReview)
+    assert outcome.reasons == ("the note corrects itself: 'donde dice', 'debe decir'",)
+
+
+async def test_checking_a_note_notices_that_it_corrects_itself() -> None:
+    document = "ALBARÁN ALB-9\nnut-m6 20\nwasher-8 10\nDonde dice 20 nut-m6, debe decir 2."
+    reader = FixedExtractor(NOTE.model_dump_json())
+
+    outcome = await check_delivery_note(reader, document, ORDER, timeout=1)
+
+    assert isinstance(outcome, ToReview)
+    assert "corrects itself" in outcome.reasons[0]
+
+
 def test_a_repaired_note_goes_to_review() -> None:
     outcome = decide(NOTE, ORDER, (), 1)
 

@@ -30,7 +30,7 @@ from docket.llm import CallFailure, Rejected, Unavailable
 from docket.matching import SkuMatcher, resolve_skus
 from docket.pdfs import PdfImages, PdfText, read_pdf
 from docket.preprocess import upscale
-from docket.screening import screen
+from docket.screening import corrections, screen
 from docket.uncertainty import agree
 
 
@@ -63,6 +63,7 @@ def decide(
     *,
     doubtful: bool = False,
     catalog_reasons: Sequence[str] = (),
+    corrected: Sequence[str] = (),
 ) -> Outcome:
     """What Docket does with a reading, given its order, the suspicious phrases of its document,
     the repairs it took and whether two readings of its image disagreed (lesson 4.6). A pure
@@ -79,6 +80,8 @@ def decide(
                 reasons.append(f"repaired by the model ({repairs} repairs)")
             if doubtful:
                 reasons.append("two readings of the image differ")
+            if corrected:
+                reasons.append("the note corrects itself: " + ", ".join(repr(p) for p in corrected))
             reasons.extend(catalog_reasons)
             reasons.extend(
                 f"not ordered: {result.sku}"
@@ -123,7 +126,14 @@ async def check_delivery_note(
         repairs=repairs,
     )
     reading, catalog_reasons = await resolve_skus(reading, matcher)
-    return decide(reading, order, phrases, used, catalog_reasons=catalog_reasons)
+    return decide(
+        reading,
+        order,
+        phrases,
+        used,
+        catalog_reasons=catalog_reasons,
+        corrected=corrections(document),
+    )
 
 
 type DocumentType = Literal["application/pdf", "image/png", "image/jpeg"]
