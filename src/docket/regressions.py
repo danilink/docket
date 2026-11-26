@@ -127,14 +127,18 @@ def gate(
 
 
 class SeenRecord(BaseModel, frozen=True, extra="forbid"):
-    """The golden cases someone looked at to decide how to train (lesson 10.5 exercise). A fix
-    on one of them proves less than a fix on a case nobody looked at: the training was shaped
-    to pass it."""
+    """The golden cases someone looked at to decide how to train (lesson 10.5 exercise). Getting
+    one of them right proves less than getting right a case nobody looked at: the training was
+    shaped to pass it."""
 
     cases: tuple[str, ...]
     why: str
 
 
-def seen_among(case_ids: Sequence[str], seen: Set[str]) -> tuple[str, ...]:
-    """The cases of `case_ids` that were looked at, in their order."""
-    return tuple(case_id for case_id in case_ids if case_id in seen)
+def seen_right(candidate: Sequence[CaseResult], seen: Set[str]) -> tuple[str, ...]:
+    """The cases that were looked at and that the candidate reads right, in their order. Not
+    only the fixed ones: a case the baseline already read right and an earlier candidate broke
+    counts too, because what was looked at is the candidate's training, not the baseline."""
+    return tuple(
+        result.case_id for result in candidate if result.case_id in seen and is_right(result)
+    )
