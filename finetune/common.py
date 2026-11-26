@@ -97,14 +97,23 @@ def exact(reading: str, expected: dict[str, Any]) -> bool:
     return note is not None and normal(note) is not None and normal(note) == normal(expected)
 
 
-def score(tokenizer: Any, model: Any, cases: Sequence[Case], label: str) -> int:
+def score(
+    tokenizer: Any, model: Any, cases: Sequence[Case], label: str, save: Path | None = None
+) -> int:
+    """Exact readings of `cases`; with `save`, every reading is written there as JSON Lines, for
+    Docket to replay through its own checks and gate (lesson 10.4)."""
     right = 0
     started = time.monotonic()
+    saved: list[str] = []
     for case in cases:
         reading = read(tokenizer, model, case.text)
         ok = exact(reading, case.expected)
         right += ok
+        saved.append(json.dumps({"id": case.id, "text": case.text, "reading": reading}) + "\n")
         print(f"{'ok' if ok else 'NO':<3} {case.id}: {reading.strip()[:90]!r}", flush=True)
     seconds = (time.monotonic() - started) / max(len(cases), 1)
     print(f"{label}: {right}/{len(cases)} exact, {seconds:.1f} s per note\n", flush=True)
+    if save is not None:
+        save.write_text("".join(saved), encoding="utf-8")
+        print(f"readings saved in {save.relative_to(ROOT)}", flush=True)
     return right
