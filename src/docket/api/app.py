@@ -1,8 +1,9 @@
 """The application factory."""
 
+import time
 from collections.abc import AsyncGenerator, Awaitable, Callable
 from contextlib import AbstractAsyncContextManager, AsyncExitStack, asynccontextmanager
-from datetime import date
+from datetime import UTC, date, datetime
 
 import httpx2
 import psycopg
@@ -15,6 +16,7 @@ from psycopg.rows import TupleRow
 from docket.api.routes import router
 from docket.assistant import HistoryAnswerer, HistoryAssistant
 from docket.catalog_store import CatalogStore
+from docket.check_log import CheckLog, JsonlCheckLog, Watch
 from docket.extraction import Extractor, Repairer, SimulatedExtractor
 from docket.history_store import HistoryStore
 from docket.incident_index import IncidentIndex
@@ -170,6 +172,7 @@ def create_app(
     matcher: SkuMatcher | None = None,
     assistant: HistoryAnswerer | None = None,
     tracer: Tracer | None = None,
+    check_log: CheckLog | None = None,
 ) -> FastAPI:
     """Builds the application with its dependencies.
 
@@ -203,6 +206,9 @@ def create_app(
     app.state.extractor = extractor or build_extractor(settings, http_client)
     app.state.repairer = app.state.extractor if isinstance(app.state.extractor, Repairer) else None
     app.state.viewer = viewer or build_viewer(settings, http_client)
+    if check_log is None and settings.check_log is not None:
+        check_log = JsonlCheckLog(settings.check_log)
+    app.state.watch = Watch(check_log, time.monotonic, lambda: datetime.now(UTC))
     if tracer is not None:
         app.middleware("http")(server_spans(tracer))
     app.include_router(router)

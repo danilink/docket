@@ -10,6 +10,7 @@ from docket.api.dependencies import (
     RepairerDep,
     SettingsDep,
     ViewerDep,
+    WatchDep,
 )
 from docket.api.schemas import (
     CheckDocumentRequest,
@@ -158,8 +159,10 @@ async def check_delivery_note_against_order(
     viewer: ViewerDep,
     repairer: RepairerDep,
     matcher: MatcherDep,
+    watch: WatchDep,
 ) -> CheckResponse:
     """Reads a delivery note from its text, compares it with its order, and decides what to do."""
+    started = watch.start()
     budgeted = within_budget(settings.max_calls, extractor, viewer, repairer)
     outcome = await check_delivery_note(
         budgeted.extractor,
@@ -172,6 +175,7 @@ async def check_delivery_note_against_order(
         repairs=settings.check_repairs,
         matcher=matcher,
     )
+    await watch.note(outcome, model=settings.model, started=started)
     return to_check_response(outcome)
 
 
@@ -183,9 +187,11 @@ async def check_document_against_order(
     viewer: ViewerDep,
     repairer: RepairerDep,
     matcher: MatcherDep,
+    watch: WatchDep,
 ) -> CheckResponse:
     """Reads a delivery note from a file (a PDF, or a photo), compares it with its order, and
     decides what to do."""
+    started = watch.start()
     budgeted = within_budget(settings.max_calls, extractor, viewer, repairer)
     outcome = await check_document(
         budgeted.extractor,
@@ -200,6 +206,7 @@ async def check_document_against_order(
         repairs=settings.check_repairs,
         matcher=matcher,
     )
+    await watch.note(outcome, model=settings.vision_model, started=started)
     return to_check_response(outcome)
 
 
