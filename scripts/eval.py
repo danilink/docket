@@ -47,7 +47,7 @@ from docket.regressions import (
     noise_problems,
     quick_subset,
     restrict,
-    seen_among,
+    seen_right,
     unstable_cases,
 )
 from docket.replay import ReplayedExtractor, parse_recorded
@@ -270,10 +270,9 @@ def check_gate(baseline_path: Path, candidate_path: Path) -> None:
         print(f"note: {note}")
     if SEEN.exists():
         seen = SeenRecord.model_validate_json(SEEN.read_text(encoding="utf-8"))
-        changes = compare(before, after)
-        fixed = seen_among(changes.fixed, set(seen.cases))
-        if fixed:
-            print(f"note: fixed, but looked at to decide the training: {', '.join(fixed)}")
+        right = seen_right(after, set(seen.cases))
+        if right:
+            print(f"note: right, but looked at to decide the training: {', '.join(right)}")
     print("PASS" if verdict.passes else "STOP")
     if not verdict.passes:
         sys.exit(1)

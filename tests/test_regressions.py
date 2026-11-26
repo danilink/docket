@@ -3,11 +3,13 @@ from docket.golden import GoldenCase
 from docket.metrics import CaseResult, Decision
 from docket.regressions import (
     NoiseRecord,
+    SeenRecord,
     Thresholds,
     gate,
     noise_problems,
     quick_subset,
     restrict,
+    seen_right,
     unstable_cases,
 )
 
@@ -114,10 +116,9 @@ def test_restricting_a_run_keeps_only_the_cases_asked_for() -> None:
     assert [kept.case_id for kept in restrict(run, {"a", "c"})] == ["a", "c"]
 
 
-def test_the_seen_cases_are_picked_in_their_order() -> None:
-    from docket.regressions import SeenRecord, seen_among
+def test_a_seen_case_is_noted_only_when_the_candidate_reads_it_right() -> None:
+    seen = SeenRecord(cases=("lowercase", "two-lots"), why="looked at in lesson 10.5")
+    candidate = [result("boxes", RIGHT), result("lowercase", RIGHT), result("two-lots", WRONG)]
 
-    seen = SeenRecord(cases=("text/lowercase",), why="looked at in lesson 10.5")
-
-    assert seen_among(["text/boxes", "text/lowercase"], set(seen.cases)) == ("text/lowercase",)
-    assert seen_among([], set(seen.cases)) == ()
+    assert seen_right(candidate, set(seen.cases)) == ("lowercase",)
+    assert seen_right([], set(seen.cases)) == ()
