@@ -86,6 +86,9 @@ def main() -> None:
     parser.add_argument("--accumulate", type=int, default=4, help="batches per optimizer step")
     parser.add_argument("--every", type=int, default=25)
     parser.add_argument("--limit", type=int, default=0, help="train on the first N examples")
+    parser.add_argument(
+        "--data", default="train", help="comma-separated files of training/ (lesson 10.5)"
+    )
     args = parser.parse_args()
     torch.manual_seed(0)
     rng = random.Random(0)
@@ -118,7 +121,9 @@ def main() -> None:
         rows = [json.loads(line) for line in (ROOT / "training" / f"{name}.jsonl").open()]
         return [encode(tokenizer, row) for row in rows]
 
-    train = load_set("train")
+    train: list[tuple[list[int], list[int]]] = []
+    for name in args.data.split(","):
+        train.extend(load_set(name))
     if args.limit:
         train = train[: args.limit]
     validation = batches(load_set("validation"), args.batch, tokenizer.pad_token_id, None)

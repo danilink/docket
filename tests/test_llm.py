@@ -589,3 +589,30 @@ async def test_the_letter_writer_returns_the_letter_it_drafted() -> None:
     writer = LetterWriter(fake_model(200, model_reply("  Dear supplier, ...  ")), "m")
 
     assert await writer('{"total": "0.50"}') == "Dear supplier, ..."
+
+
+async def test_try_ask_gives_the_text_of_the_reply() -> None:
+    from docket.llm import try_ask
+    from tests.doubles import fake_model, model_reply
+
+    assert await try_ask(fake_model(200, model_reply("hola")), "m", "di hola", max_tokens=5) == (
+        "hola"
+    )
+
+
+async def test_try_ask_turns_a_reply_without_content_into_a_failure() -> None:
+    from docket.llm import Rejected, try_ask
+    from tests.doubles import fake_model, model_reply
+
+    empty = {**model_reply("x"), "content": None}
+
+    assert isinstance(await try_ask(fake_model(200, empty), "m", "di hola", max_tokens=5), Rejected)
+
+
+async def test_try_ask_passes_a_failed_call_on() -> None:
+    from docket.llm import Unavailable, try_ask
+    from tests.doubles import fake_model
+
+    down = fake_model(503, {"type": "error", "error": {"type": "overloaded_error"}})
+
+    assert isinstance(await try_ask(down, "m", "di hola", max_tokens=5), Unavailable)
