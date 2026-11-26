@@ -18,6 +18,7 @@ from docket.incident_index import IncidentIndex
 from docket.intake import ImageReader
 from docket.llm import (
     CallFailure,
+    FinetunedExtractor,
     LlmExtractor,
     LlmToolExtractor,
     ToolAnswer,
@@ -45,6 +46,14 @@ def build_extractor(settings: Settings) -> Extractor:
         case "native":
             client = httpx2.AsyncClient(base_url=settings.model_url, timeout=settings.timeout)
             return OllamaStructuredExtractor(client, settings.model)
+        case "finetuned":
+            client = create_client(
+                settings.model_url,
+                settings.model_key.get_secret_value(),
+                timeout=settings.timeout,
+                retries=0,
+            )
+            return FinetunedExtractor(client, settings.model)
         case "llm" | "tool":
             client = create_client(
                 settings.model_url,

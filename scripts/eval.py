@@ -33,9 +33,10 @@ from docket.catalog import parse_catalog
 from docket.catalog_store import CatalogStore
 from docket.cost import PRICES, cost
 from docket.evals import run_case
+from docket.extraction import Extractor
 from docket.golden import GoldenCase, digest, parse_golden
 from docket.intake import AS_ADOPTED, ImageOptions
-from docket.llm import LlmToolExtractor, create_client
+from docket.llm import FinetunedExtractor, LlmToolExtractor, create_client
 from docket.matching import CatalogMatcher
 from docket.metering import Meter
 from docket.metrics import CaseResult, most_expensive, score, spend_by_decision, spend_of
@@ -93,10 +94,11 @@ async def run(
     quick: bool = False,
     images: ImageOptions = AS_ADOPTED,
     match: bool = False,
+    finetuned: bool = False,
 ) -> Path:
     async with AsyncExitStack() as stack:
         matcher = await open_matcher(stack) if match else None
-        return await run_with(kinds, repairs, name, quick, images, matcher)
+        return await run_with(kinds, repairs, name, quick, images, matcher, finetuned)
 
 
 async def open_matcher(stack: AsyncExitStack) -> CatalogMatcher:
@@ -126,7 +128,10 @@ async def run_with(
     quick: bool,
     images: ImageOptions,
     matcher: CatalogMatcher | None,
+    finetuned: bool = False,
 ) -> Path:
+    """A run of the golden dataset. With `finetuned`, the text model is the fine-tuned one
+    (lesson 10.6), asked with its own short prompt and never asked to repair."""
     settings = Settings()
     meter = Meter()
     client = create_client(
@@ -136,15 +141,22 @@ async def run_with(
         retries=0,
         http_client=meter.client(),
     )
-    reader = LlmToolExtractor(client, settings.model)
+    tool_reader = LlmToolExtractor(client, settings.model)
+    reader: Extractor = FinetunedExtractor(client, settings.model) if finetuned else tool_reader
+    repairer = None if finetuned else tool_reader
     viewer = LlmToolExtractor(client, settings.vision_model)
+    prompts = (
+        {"finetuned": text_digest(FINETUNED_PROMPT)}
+        if finetuned
+        else {
+            "extraction": text_digest(llm.EXTRACTION_PROMPT),
+            "tool": text_digest(llm.TOOL_EXTRACTION_PROMPT),
+        }
+    )
     config = RunConfig(
         text_model=settings.model,
         vision_model=settings.vision_model,
-        prompts={
-            "extraction": text_digest(llm.EXTRACTION_PROMPT),
-            "tool": text_digest(llm.TOOL_EXTRACTION_PROMPT),
-        },
+        prompts=prompts,
         commit=git("rev-parse", "--short", "HEAD"),
         dirty=bool(git("status", "--porcelain", "--untracked-files=no")),
         dataset=digest(GOLDEN / "MANIFEST")[:12],
@@ -169,7 +181,7 @@ async def run_with(
             reader,
             viewer,
             timeout=300,
-            repairer=reader,
+            repairer=repairer,
             repairs=repairs,
             images=images,
             max_calls=settings.max_calls,
@@ -406,6 +418,11 @@ def main() -> None:
     run_parser.add_argument(
         "--max-width", type=int, default=AS_ADOPTED.max_width, help="no image wider than this"
     )
+    run_parser.add_argument(
+        "--finetuned",
+        action="store_true",
+        help="DOCKET_MODEL is the fine-tuned model: its own prompt, text only, no repairs",
+    )
     baseline_parser = commands.add_parser("baseline", help="make a run the baseline")
     baseline_parser.add_argument("run", type=Path)
     baseline_parser.add_argument("target", type=Path, nargs="?", default=BASELINE)
@@ -434,8 +451,12 @@ def main() -> None:
                 max_width=args.max_width,
                 escalate=not args.no_escalate,
             )
+            kinds = args.kinds.split(",")
+            if args.finetuned and kinds != ["text"]:
+                raise SystemExit("the fine-tuned model only reads text: use --kinds text")
+            repairs = 0 if args.finetuned else args.repairs
             asyncio.run(
-                run(args.kinds.split(","), args.repairs, args.name, args.quick, images, args.match)
+                run(kinds, repairs, args.name, args.quick, images, args.match, args.finetuned)
             )
         case "baseline":
             shutil.copyfile(args.run, args.target)
