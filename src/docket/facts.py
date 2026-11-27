@@ -8,7 +8,7 @@ and it cannot drift from what was measured. Nothing is typed by hand.
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, timedelta
 
 from docket.agent_eval import AgentRunFile
 from docket.agent_eval import score as agent_score
@@ -91,3 +91,15 @@ def agent_facts(run: AgentRunFile, source: str) -> list[Fact]:
             run.model,
         ),
     ]
+
+
+def staleness(
+    fact: Fact, model: str, today: date, max_age: timedelta = timedelta(days=30)
+) -> str | None:
+    """Why a fact should not be said without a warning, or None (lesson 12.1 exercise): it was
+    measured with another model than the one Docket reads with now, or too long ago."""
+    if fact.model not in ("-", model):
+        return f"measured with {fact.model}, and Docket now reads with {model}"
+    if fact.measured is not None and today - fact.measured > max_age:
+        return f"measured {(today - fact.measured).days} days ago"
+    return None

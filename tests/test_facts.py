@@ -1,7 +1,8 @@
+from datetime import date
 from pathlib import Path
 
 from docket.agent_eval import AgentRunFile
-from docket.facts import agent_facts, extractor_facts, golden_facts, share
+from docket.facts import Fact, agent_facts, extractor_facts, golden_facts, share, staleness
 from docket.golden import parse_golden
 from docket.metrics import score, wilson
 from docket.runs import RunRecord, results_of
@@ -38,3 +39,14 @@ def test_the_golden_dataset_and_the_agent_have_their_facts() -> None:
 
     assert golden_facts(CASES, "golden")[0].value.startswith(f"{len(CASES)} cases")
     assert agent_facts(agent, "agent")[0].value.endswith(f"of {len(agent.results)}")
+
+
+def test_a_fact_from_another_model_or_too_old_is_stale() -> None:
+    fact = Fact("read exactly", "15/19", "evals/baseline.json", "lfm3", date(2026, 11, 22))
+
+    assert staleness(fact, "lfm3", date(2026, 11, 27)) is None
+    assert staleness(fact, "docket-extractor", date(2026, 11, 27)) == (
+        "measured with lfm3, and Docket now reads with docket-extractor"
+    )
+    assert staleness(fact, "lfm3", date(2027, 1, 10)) == "measured 49 days ago"
+    assert staleness(Fact("golden", "71", "golden", "-"), "other", date(2027, 1, 10)) is None
