@@ -152,3 +152,25 @@ async def test_an_open_circuit_gives_up_at_once_without_waiting_between_attempts
     assert isinstance(reading, ReadError)
     assert reading.retryable
     assert sleep.waits == []
+
+
+async def test_a_note_sent_again_while_it_waits_is_not_queued_twice(tmp_path: Path) -> None:
+    queue = PendingQueue(tmp_path / "pending.jsonl")
+    order = PurchaseOrder.model_validate(ORDER)
+
+    first = await queue.add("ALBARÁN ALB-1", order, AT)
+    again = await queue.add("ALBARÁN ALB-1", order, AT.replace(hour=10))
+
+    assert again == first
+    assert len(await queue.waiting()) == 1
+
+
+async def test_once_resolved_the_same_note_may_wait_again(tmp_path: Path) -> None:
+    queue = PendingQueue(tmp_path / "pending.jsonl")
+    order = PurchaseOrder.model_validate(ORDER)
+    first = await queue.add("ALBARÁN ALB-1", order, AT)
+    await queue.resolve(first, "accepted", AT)
+
+    await queue.add("ALBARÁN ALB-1", order, AT)
+
+    assert len(await queue.waiting()) == 1
