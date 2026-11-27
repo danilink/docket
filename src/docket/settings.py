@@ -73,6 +73,10 @@ class Settings(BaseSettings):
     breaker_cooldown: float = Field(default=30.0, gt=0)
     """Seconds the circuit stays open before one call tries the model again."""
 
+    canary_every: float | None = Field(default=None, gt=0)
+    """Seconds between two readings of the canary note after the start; None: only at the start
+    (lesson 11.6 exercise)."""
+
     profile: Literal["development", "production"] = "development"
     """`production` refuses to start without every piece of chapter 11 on (lesson 11.6)."""
 

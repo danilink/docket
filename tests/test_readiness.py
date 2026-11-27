@@ -1,3 +1,4 @@
+import asyncio
 from pathlib import Path
 
 import httpx2
@@ -11,6 +12,7 @@ from docket.readiness import (
     ConfigurationError,
     canary,
     collector,
+    keep_checking,
     production_problems,
     ready,
     weights_check,
@@ -18,7 +20,7 @@ from docket.readiness import (
 )
 from docket.settings import Settings
 from docket.versions import ExtractorVersion
-from tests.doubles import FixedExtractor, ScriptedViewer
+from tests.doubles import FixedExtractor, ScriptedViewer, never
 
 RIGHT = CANARY_READING.model_dump_json()
 WRONG = '{"reference": "ALB-1000", "lines": [{"sku": "screw-m6", "quantity": 2}]}'
@@ -126,3 +128,37 @@ async def test_starting_the_app_reads_the_canary_and_makes_it_ready(settings: Se
 
     assert reply.status_code == 200
     assert reply.json()["ready"] is True
+
+
+async def test_the_canary_is_read_again_until_cancelled() -> None:
+    stored: list[Check] = []
+    readings = iter([Check("canary", False, "to_review, not read right")])
+    calls = 0
+
+    async def sleep(seconds: float) -> None:
+        nonlocal calls
+        calls += 1
+        if calls > 1:
+            await never()
+
+    async def run() -> Check:
+        return next(readings)
+
+    task = asyncio.create_task(keep_checking(run, stored.append, 60, sleep=sleep))
+    for _ in range(5):
+        await asyncio.sleep(0)
+    task.cancel()
+
+    with pytest.raises(asyncio.CancelledError):
+        await task
+    assert [check.ok for check in stored] == [False]
+
+
+async def test_a_periodic_canary_stops_with_the_app(settings: Settings) -> None:
+    quiet = settings.model_copy(update={"model_provider": "anthropic", "canary_every": 3600})
+    app = create_app(quiet, FixedExtractor(RIGHT), viewer=ScriptedViewer([]))
+
+    async with app.router.lifespan_context(app):
+        assert app.state.canary.ok
+
+    assert app.state.canary.ok
