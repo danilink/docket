@@ -57,6 +57,16 @@ class Settings(BaseSettings):
     """A JSON Lines file where the API appends a record of every delivery note it checks: the
     decision and the kind of each reason, no content. None: nothing is recorded (lesson 11.2)."""
 
+    shadow_model: str | None = None
+    """A candidate model that reads every text delivery note in the shadow of the live one,
+    after the reply, without its decision counting (lesson 11.3). It needs `shadow_log`."""
+
+    shadow_extractor: Literal["llm", "tool", "finetuned"] = "finetuned"
+    """How the candidate is asked: like the `extractor` setting."""
+
+    shadow_log: Path | None = None
+    """The JSON Lines file where each comparison of the live and the candidate is written."""
+
     capture_content: str = Field(
         default="NO_CONTENT", validation_alias="OTEL_INSTRUMENTATION_GENAI_CAPTURE_CONTENT"
     )

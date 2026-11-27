@@ -5,7 +5,7 @@ from typing import Annotated
 from fastapi import Depends, Request
 
 from docket.assistant import HistoryAnswerer
-from docket.check_log import Watch
+from docket.check_log import ShadowRunner, Watch
 from docket.extraction import Extractor, Repairer
 from docket.intake import ImageReader
 from docket.matching import SkuMatcher
@@ -64,3 +64,11 @@ def get_watch(request: Request) -> Watch:
 
 
 WatchDep = Annotated[Watch, Depends(get_watch)]
+
+
+def get_shadow(request: Request) -> ShadowRunner | None:
+    shadow: ShadowRunner | None = request.app.state.shadow
+    return shadow
+
+
+ShadowDep = Annotated[ShadowRunner | None, Depends(get_shadow)]
