@@ -65,6 +65,17 @@ class Settings(BaseSettings):
     """How the candidate is asked: like the `extractor` setting."""
 
     shadow_log: Path | None = None
+
+    breaker_failures: int = Field(default=5, ge=0)
+    """Failures in a row after which the API stops calling the text model for a while; 0 turns
+    the circuit breaker off (lesson 11.4)."""
+
+    breaker_cooldown: float = Field(default=30.0, gt=0)
+    """Seconds the circuit stays open before one call tries the model again."""
+
+    pending_queue: Path | None = None
+    """A JSON Lines file where the API keeps the notes the model did not read, to read them
+    later, answering 202 instead of refusing them. None: they are refused (lesson 11.4)."""
     """The JSON Lines file where each comparison of the live and the candidate is written."""
 
     capture_content: str = Field(

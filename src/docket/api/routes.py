@@ -1,12 +1,13 @@
 """The endpoints. They translate HTTP into domain calls and back; they decide nothing."""
 
-from fastapi import APIRouter, BackgroundTasks, HTTPException, Request
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Request, Response
 
 from docket.amounts import with_vat
 from docket.api.dependencies import (
     AssistantDep,
     ExtractorDep,
     MatcherDep,
+    PendingDep,
     RepairerDep,
     SettingsDep,
     ShadowDep,
@@ -34,6 +35,7 @@ from docket.api.schemas import (
     ReconciliationResponse,
     TotalWithVat,
     TotalWithVatRequest,
+    queued_response,
     to_check_response,
     to_matched_line,
     to_not_delivered_line,
@@ -43,7 +45,7 @@ from docket.budget import within_budget
 from docket.comparison import compare, credit_note, describe_credit_note, reconcile
 from docket.documents import DeliveryNote
 from docket.extraction import extract_batch
-from docket.intake import check_delivery_note, check_document
+from docket.intake import Refused, check_delivery_note, check_document
 from docket.screening import flag_documents
 
 router = APIRouter()
@@ -163,6 +165,8 @@ async def check_delivery_note_against_order(
     watch: WatchDep,
     shadow: ShadowDep,
     background: BackgroundTasks,
+    pending: PendingDep,
+    response: Response,
 ) -> CheckResponse:
     """Reads a delivery note from its text, compares it with its order, and decides what to do.
     A candidate extractor, if any, reads it again afterwards, in the shadow (lesson 11.3)."""
@@ -180,6 +184,10 @@ async def check_delivery_note_against_order(
         matcher=matcher,
     )
     await watch.note(outcome, version=watch.text_version, started=started)
+    if isinstance(outcome, Refused) and outcome.retryable and pending is not None:
+        response.status_code = 202
+        note = await pending.add(body.document, body.order, watch.now())
+        return queued_response(outcome.errors, note)
     if shadow is not None:
         background.add_task(shadow.check, body.document, body.order, outcome)
     return to_check_response(outcome)
