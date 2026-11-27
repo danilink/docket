@@ -103,3 +103,27 @@ def staleness(
     if fact.measured is not None and today - fact.measured > max_age:
         return f"measured {(today - fact.measured).days} days ago"
     return None
+
+
+def facts_table(facts: Sequence[Fact]) -> str:
+    """The facts as the rows of a Markdown table: name, value and where it comes from."""
+    rows: list[str] = []
+    for fact in facts:
+        when = f", {fact.measured}" if fact.measured is not None else ""
+        rows.append(f"| {fact.name} | {fact.value} | `{fact.source}` ({fact.model}{when}) |")
+    return "\n".join(rows)
+
+
+def render(template: str, facts: Sequence[Fact], model_lines: int, total_lines: int) -> str:
+    """The design document: the template with its facts and its share of code filled in. The
+    lines are rounded to hundreds, so the document does not go stale with every commit."""
+    model_share = model_lines / total_lines if total_lines else 0.0
+    values = {
+        "{{facts}}": facts_table(facts),
+        "{{total_lines}}": f"{round(total_lines, -2):,}".replace(",", " "),
+        "{{model_lines}}": f"{round(model_lines, -2):,}".replace(",", " "),
+        "{{model_share}}": f"{model_share:.0%}",
+    }
+    for placeholder, value in values.items():
+        template = template.replace(placeholder, value)
+    return template
