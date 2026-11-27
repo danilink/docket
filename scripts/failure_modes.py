@@ -28,8 +28,13 @@ def main() -> None:
         print(f"    {mode.guard}")
         for test in mode.tests:
             print(f"    test: {test.removeprefix('tests/')}")
-    tests = [test for mode in modes for test in mode.tests]
-    print(f"\n{len(modes)} failure modes, {len(tests)} tests behind them")
+        if mode.known_gap is not None:
+            print(f"    KNOWN GAP: {mode.known_gap}")
+            for test in mode.gap_tests:
+                print(f"    gap test: {test.removeprefix('tests/')}")
+    tests = [test for mode in modes for test in (*mode.tests, *mode.gap_tests)]
+    gaps = sum(1 for mode in modes if mode.known_gap is not None)
+    print(f"\n{len(modes)} failure modes, {gaps} known gaps, {len(tests)} tests behind them")
     if run:
         sys.stdout.flush()
         command = [sys.executable, "-m", "pytest", "-q", "--no-header", *tests]

@@ -20,6 +20,10 @@ class FailureMode(BaseModel, frozen=True, extra="forbid"):
     lessons: str
     tests: tuple[str, ...]
     """Each as `tests/<file>.py::<test name>`, like pytest names them."""
+    known_gap: str | None = None
+    """What the guard does not cover, said before anyone asks (lesson 12.5 exercise)."""
+    gap_tests: tuple[str, ...] = ()
+    """The tests that show the gap: a gap is measured, not assumed."""
 
 
 FAILURE_MODES: TypeAdapter[list[FailureMode]] = TypeAdapter(list[FailureMode])
@@ -32,7 +36,9 @@ def missing_tests(modes: Sequence[FailureMode], root: Path) -> tuple[str, ...]:
     for mode in modes:
         if not mode.tests:
             missing.append(f"{mode.failure}: no test")
-        for test in mode.tests:
+        if mode.known_gap is not None and not mode.gap_tests:
+            missing.append(f"{mode.failure}: a known gap with no test that shows it")
+        for test in (*mode.tests, *mode.gap_tests):
             path, _, name = test.partition("::")
             file = root / path
             found = file.exists() and re.search(
