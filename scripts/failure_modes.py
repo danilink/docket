@@ -3,6 +3,9 @@
 uv run python scripts/failure_modes.py
 """
 
+import argparse
+import subprocess
+import sys
 from pathlib import Path
 
 from docket.failure_modes import FAILURE_MODES, missing_tests
@@ -11,6 +14,9 @@ ROOT = Path(__file__).parent.parent
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--run", action="store_true", help="run the tests behind the catalog")
+    run = parser.parse_args().run
     modes = FAILURE_MODES.validate_json(
         (ROOT / "docs" / "failure-modes.json").read_text(encoding="utf-8")
     )
@@ -22,8 +28,12 @@ def main() -> None:
         print(f"    {mode.guard}")
         for test in mode.tests:
             print(f"    test: {test.removeprefix('tests/')}")
-    tests = sum(len(mode.tests) for mode in modes)
-    print(f"\n{len(modes)} failure modes, {tests} tests behind them")
+    tests = [test for mode in modes for test in mode.tests]
+    print(f"\n{len(modes)} failure modes, {len(tests)} tests behind them")
+    if run:
+        sys.stdout.flush()
+        command = [sys.executable, "-m", "pytest", "-q", "--no-header", *tests]
+        raise SystemExit(subprocess.run(command, cwd=ROOT, check=False).returncode)
 
 
 if __name__ == "__main__":
