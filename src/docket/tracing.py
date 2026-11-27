@@ -11,7 +11,8 @@ one that answered, the reason it stopped and the tokens. What the conventions le
 default is left out here too: no prompt, no document, no reply. A delivery note carries
 supplier names and quantities, and a trace is kept and shown to more people than the data.
 Content goes on spans only if OTEL_INSTRUMENTATION_GENAI_CAPTURE_CONTENT asks for it, the
-conventions' own switch (lesson 11.1 exercise).
+conventions' own switch (lesson 11.1 exercise), and even then the personal data the detector of
+lesson 11.5 recognises is replaced by its kind, like [ID] (lesson 11.5 exercise).
 
 The tokens follow the conventions, not the Messages API: `gen_ai.usage.input_tokens` includes
 the tokens read from the cache, which the Messages API counts apart.
@@ -30,6 +31,7 @@ from opentelemetry.util.types import AttributeValue
 from pydantic import BaseModel, ValidationError
 
 from docket.metering import usage_in
+from docket.privacy import redact
 
 Attributes = Mapping[str, AttributeValue]
 
@@ -148,18 +150,19 @@ def parts_of(content: str | Sequence[Block]) -> list[dict[str, object]]:
     """A Messages API content, as the parts of the conventions: text, tool calls and their
     results; any other block (an image) by its type only."""
     if isinstance(content, str):
-        return [{"type": "text", "content": content}]
+        return [{"type": "text", "content": redact(content)}]
     parts: list[dict[str, object]] = []
     for block in content:
         if block.type == "text" and block.text is not None:
-            parts.append({"type": "text", "content": block.text})
+            parts.append({"type": "text", "content": redact(block.text)})
         elif block.type == "tool_use":
             parts.append(
                 {"type": "tool_call", "id": block.id, "name": block.name, "arguments": block.input}
             )
         elif block.type == "tool_result":
+            response = redact(block.content) if isinstance(block.content, str) else block.content
             parts.append(
-                {"type": "tool_call_response", "id": block.tool_use_id, "response": block.content}
+                {"type": "tool_call_response", "id": block.tool_use_id, "response": response}
             )
         else:
             parts.append({"type": block.type})
