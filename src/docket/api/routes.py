@@ -1,6 +1,6 @@
 """The endpoints. They translate HTTP into domain calls and back; they decide nothing."""
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Request
 
 from docket.amounts import with_vat
 from docket.api.dependencies import (
@@ -9,6 +9,7 @@ from docket.api.dependencies import (
     MatcherDep,
     RepairerDep,
     SettingsDep,
+    ShadowDep,
     ViewerDep,
     WatchDep,
 )
@@ -160,8 +161,11 @@ async def check_delivery_note_against_order(
     repairer: RepairerDep,
     matcher: MatcherDep,
     watch: WatchDep,
+    shadow: ShadowDep,
+    background: BackgroundTasks,
 ) -> CheckResponse:
-    """Reads a delivery note from its text, compares it with its order, and decides what to do."""
+    """Reads a delivery note from its text, compares it with its order, and decides what to do.
+    A candidate extractor, if any, reads it again afterwards, in the shadow (lesson 11.3)."""
     started = watch.start()
     budgeted = within_budget(settings.max_calls, extractor, viewer, repairer)
     outcome = await check_delivery_note(
@@ -175,7 +179,9 @@ async def check_delivery_note_against_order(
         repairs=settings.check_repairs,
         matcher=matcher,
     )
-    await watch.note(outcome, model=settings.model, started=started)
+    await watch.note(outcome, version=watch.text_version, started=started)
+    if shadow is not None:
+        background.add_task(shadow.check, body.document, body.order, outcome)
     return to_check_response(outcome)
 
 
@@ -206,7 +212,7 @@ async def check_document_against_order(
         repairs=settings.check_repairs,
         matcher=matcher,
     )
-    await watch.note(outcome, model=settings.vision_model, started=started)
+    await watch.note(outcome, version=watch.vision_version, started=started)
     return to_check_response(outcome)
 
 

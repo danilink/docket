@@ -5,7 +5,7 @@ from pathlib import Path
 from httpx import ASGITransport, AsyncClient
 
 from docket.api.app import create_app
-from docket.check_log import JsonlCheckLog
+from docket.check_log import JsonLinesLog
 from docket.comparison import Match, Surplus
 from docket.documents import DeliveryNote, Sku
 from docket.intake import Accepted, Refused, ToReview
@@ -113,7 +113,7 @@ async def test_the_api_records_every_note_it_checks(settings: Settings) -> None:
 
 async def test_the_log_appends_one_line_per_note(tmp_path: Path) -> None:
     path = tmp_path / "logs" / "checks.jsonl"
-    log = JsonlCheckLog(path)
+    log = JsonLinesLog(path)
 
     await log.append(record("accepted"))
     await log.append(record("to_review", "shortage"))

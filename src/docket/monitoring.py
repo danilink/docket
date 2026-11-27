@@ -34,6 +34,8 @@ class CheckRecord(BaseModel, frozen=True, extra="forbid"):
 
     at: datetime
     model: str
+    version: str = ""
+    """The extractor's version (lesson 11.3); empty in records written before it."""
     decision: Decision
     reasons: tuple[str, ...] = ()
     """The kind of each reason, without its details."""
@@ -48,21 +50,35 @@ def reason_kind(reason: str) -> str:
     return reason.split(":", 1)[0].strip()
 
 
-def record_of(outcome: Outcome, *, model: str, at: datetime, seconds: float) -> CheckRecord:
+def record_of(
+    outcome: Outcome, *, model: str, at: datetime, seconds: float, version: str = ""
+) -> CheckRecord:
     """The record of one note checked."""
     match outcome:
         case Accepted(comparison=comparison):
             surplus = any(isinstance(result, Surplus) for result in comparison)
             return CheckRecord(
-                at=at, model=model, decision="accepted", seconds=seconds, surplus=surplus
+                at=at,
+                model=model,
+                version=version,
+                decision="accepted",
+                seconds=seconds,
+                surplus=surplus,
             )
         case ToReview(reasons=reasons):
             kinds = tuple(reason_kind(reason) for reason in reasons)
             return CheckRecord(
-                at=at, model=model, decision="to_review", reasons=kinds, seconds=seconds
+                at=at,
+                model=model,
+                version=version,
+                decision="to_review",
+                reasons=kinds,
+                seconds=seconds,
             )
         case Refused():
-            return CheckRecord(at=at, model=model, decision="refused", seconds=seconds)
+            return CheckRecord(
+                at=at, model=model, version=version, decision="refused", seconds=seconds
+            )
 
 
 def parse_records(lines: Iterable[str]) -> list[CheckRecord]:
@@ -75,6 +91,7 @@ class Window:
 
     notes: int
     models: tuple[str, ...]
+    versions: tuple[str, ...]
     decisions: dict[Decision, Proportion]
     reasons: dict[str, Proportion]
     """Notes with each kind of reason, out of every note."""
@@ -93,6 +110,7 @@ def summarize(records: Sequence[CheckRecord]) -> Window:
     return Window(
         notes=total,
         models=tuple(sorted({record.model for record in records})),
+        versions=tuple(sorted({record.version for record in records if record.version})),
         decisions={decision: wilson(decisions[decision], total) for decision in DECISIONS},
         reasons={kind: wilson(count, total) for kind, count in sorted(reasons.items())},
         median_seconds=seconds[total // 2] if seconds else 0.0,
@@ -123,6 +141,9 @@ def changes(before: Window, after: Window, *, slower: float = 1.5) -> tuple[Chan
     found: list[Change] = []
     if before.models != after.models:
         found.append(Change(f"model: {', '.join(before.models)} -> {', '.join(after.models)}"))
+    if before.versions != after.versions:
+        then, now = ", ".join(before.versions) or "-", ", ".join(after.versions) or "-"
+        found.append(Change(f"version: {then} -> {now}"))
     for decision in DECISIONS:
         if moved(before.decisions[decision], after.decisions[decision]):
             found.append(

@@ -16,7 +16,7 @@ from psycopg.rows import TupleRow
 from docket.api.routes import router
 from docket.assistant import HistoryAnswerer, HistoryAssistant
 from docket.catalog_store import CatalogStore
-from docket.check_log import CheckLog, JsonlCheckLog, Watch
+from docket.check_log import CheckLog, JsonLinesLog, ShadowRunner, Watch
 from docket.extraction import Extractor, Repairer, SimulatedExtractor
 from docket.history_store import HistoryStore
 from docket.incident_index import IncidentIndex
@@ -38,6 +38,7 @@ from docket.routing import Route, Router, build_router, parse_route_examples, ro
 from docket.settings import Settings
 from docket.tools import HistoryTools
 from docket.tracing import captures_content, traced_client, tracer_provider
+from docket.versions import ExtractorVersion, extractor_version
 
 
 def model_client(
@@ -173,6 +174,7 @@ def create_app(
     assistant: HistoryAnswerer | None = None,
     tracer: Tracer | None = None,
     check_log: CheckLog | None = None,
+    shadow: ShadowRunner | None = None,
 ) -> FastAPI:
     """Builds the application with its dependencies.
 
@@ -207,12 +209,41 @@ def create_app(
     app.state.repairer = app.state.extractor if isinstance(app.state.extractor, Repairer) else None
     app.state.viewer = viewer or build_viewer(settings, http_client)
     if check_log is None and settings.check_log is not None:
-        check_log = JsonlCheckLog(settings.check_log)
-    app.state.watch = Watch(check_log, time.monotonic, lambda: datetime.now(UTC))
+        check_log = JsonLinesLog(settings.check_log)
+    app.state.watch = Watch(
+        check_log,
+        time.monotonic,
+        lambda: datetime.now(UTC),
+        text_version=extractor_version(settings.extractor, settings.model),
+        vision_version=extractor_version("tool", settings.vision_model),
+    )
+    app.state.shadow = shadow or build_shadow(settings, app.state.watch.text_version, http_client)
     if tracer is not None:
         app.middleware("http")(server_spans(tracer))
     app.include_router(router)
     return app
+
+
+def build_shadow(
+    settings: Settings, live: ExtractorVersion, http_client: httpx2.AsyncClient | None = None
+) -> ShadowRunner | None:
+    """The candidate the settings ask for, reading in the shadow of the live extractor; None
+    without both a model and a log (lesson 11.3)."""
+    if settings.shadow_model is None or settings.shadow_log is None:
+        return None
+    candidate = settings.model_copy(
+        update={"extractor": settings.shadow_extractor, "model": settings.shadow_model}
+    )
+    return ShadowRunner(
+        build_extractor(candidate, http_client),
+        extractor_version(settings.shadow_extractor, settings.shadow_model),
+        live,
+        JsonLinesLog(settings.shadow_log),
+        time.monotonic,
+        lambda: datetime.now(UTC),
+        timeout=settings.timeout,
+        attempts=settings.attempts,
+    )
 
 
 def with_tracing(

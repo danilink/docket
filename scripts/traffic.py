@@ -19,7 +19,7 @@ import time
 from datetime import UTC, datetime
 from pathlib import Path
 
-from docket.check_log import JsonlCheckLog
+from docket.check_log import JsonLinesLog
 from docket.documents import PurchaseOrder
 from docket.evaluation import differences
 from docket.extraction import Extractor, Repairer
@@ -41,7 +41,7 @@ async def run(
     extractor: Extractor = FinetunedExtractor(client, settings.model) if finetuned else tool_reader
     repairer: Repairer | None = None if finetuned else tool_reader
     lines = data.read_text(encoding="utf-8").splitlines()[first : first + count]
-    log = JsonlCheckLog(log_path)
+    log = JsonLinesLog(log_path)
     truth = log_path.with_suffix(".truth.jsonl")
     truth.unlink(missing_ok=True)
     log_path.unlink(missing_ok=True)
