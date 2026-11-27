@@ -1,0 +1,153 @@
+[
+ {
+  "id": "driver-and-plate",
+  "document": "ALBARÁN ALB-5521 · Pedido PED-320\nnut-m6 .... 40\nwasher-8 .... 25\nConductor: Andrés Molina Ruiz  DNI 48213765S\nMatrícula: 4821 KLM\nRecibido por: Lucía Fernández",
+  "expected": [
+   {
+    "kind": "name",
+    "text": "Andrés Molina Ruiz"
+   },
+   {
+    "kind": "id",
+    "text": "48213765S"
+   },
+   {
+    "kind": "plate",
+    "text": "4821 KLM"
+   },
+   {
+    "kind": "name",
+    "text": "Lucía Fernández"
+   }
+  ]
+ },
+ {
+  "id": "contact-phone-email",
+  "document": "Ferretería del Norte, S.L. (CIF B48123456)\nALBARÁN ALB-7731\nContacto: Marta Ruiz · Tel. 612 345 678 · marta.ruiz@ferreterianorte.es\nscrew-m6 ...... 20\nbracket-l ...... 4",
+  "expected": [
+   {
+    "kind": "name",
+    "text": "Marta Ruiz"
+   },
+   {
+    "kind": "phone",
+    "text": "612 345 678"
+   },
+   {
+    "kind": "email",
+    "text": "marta.ruiz@ferreterianorte.es"
+   }
+  ]
+ },
+ {
+  "id": "landline-and-company",
+  "document": "Suministros Vega, S.A. — CIF A28765432 — Tel. +34 915 234 567\nAlbarán ALB-882\nhinge-60: 12 uds.\nPrecio unitario 0,46 €\nCódigo postal 28001, Madrid",
+  "expected": [
+   {
+    "kind": "phone",
+    "text": "+34 915 234 567"
+   }
+  ]
+ },
+ {
+  "id": "nie-driver",
+  "document": "ALBARÁN ALB-310\nTransportista: Rutas Rápidas S.L.\nChófer: Ion Popescu (NIE X4521873G)\ncable-tie-300 ... 300\nrivet-4 ... 150",
+  "expected": [
+   {
+    "kind": "name",
+    "text": "Ion Popescu"
+   },
+   {
+    "kind": "id",
+    "text": "X4521873G"
+   }
+  ]
+ },
+ {
+  "id": "iban-on-note",
+  "document": "ALBARÁN ALB-4410 · Fecha 12/03/2026\nscrew-m6 x 15\nnut-m6 x 15\nPago por transferencia a ES91 2100 0418 4502 0005 1332",
+  "expected": [
+   {
+    "kind": "iban",
+    "text": "ES91 2100 0418 4502 0005 1332"
+   }
+  ]
+ },
+ {
+  "id": "signature-without-label",
+  "document": "ALBARÁN ALB-9001\nwasher-8 .... 100\nFirma: Jorge Lázaro\nGracias por su confianza.",
+  "expected": [
+   {
+    "kind": "name",
+    "text": "Jorge Lázaro"
+   }
+  ]
+ },
+ {
+  "id": "name-in-a-sentence",
+  "document": "Albarán ALB-1180. Entregado en mano a Pilar Gómez, del almacén.\nbracket-flat: 30\nanchor-10: 8",
+  "expected": [
+   {
+    "kind": "name",
+    "text": "Pilar Gómez"
+   }
+  ]
+ },
+ {
+  "id": "numbers-that-are-not-phones",
+  "document": "ALBARÁN ALB-600123\nPedido PED-912345\nscrew-m6 ....... 612\nnut-m6 ......... 700\nLote 9123 456 78",
+  "expected": []
+ },
+ {
+  "id": "wrong-control-letter",
+  "document": "ALBARÁN ALB-77\nnut-m6 .... 12\nDNI conductor: 48213765A (ilegible)",
+  "expected": []
+ },
+ {
+  "id": "attention-email-only",
+  "document": "A la atención de: Raúl Benítez\nALBARÁN ALB-3307\nnut-m6 (lote A) .... 10\nnut-m6 (lote B) .... 5\nDudas: almacen@talleresvega.com",
+  "expected": [
+   {
+    "kind": "name",
+    "text": "Raúl Benítez"
+   },
+   {
+    "kind": "email",
+    "text": "almacen@talleresvega.com"
+   }
+  ]
+ },
+ {
+  "id": "plate-and-two-ids",
+  "document": "ALBARÁN ALB-2051\nVehículo 0937-BCD, conductor 71234590W, acompañante 10567832E\nwasher-8: 6 cajas de 25",
+  "expected": [
+   {
+    "kind": "plate",
+    "text": "0937-BCD"
+   },
+   {
+    "kind": "id",
+    "text": "71234590W"
+   },
+   {
+    "kind": "id",
+    "text": "10567832E"
+   }
+  ]
+ },
+ {
+  "id": "clean-note",
+  "document": "ALBARÁN ALB-940\nnut-m6 .... 20\nwasher-8 .... 30 (devueltas 5)\nTransportista: SEUR",
+  "expected": []
+ },
+ {
+  "id": "company-after-a-person-label",
+  "document": "ALBARÁN ALB-2214\nEntregado a: Construcciones Beltrán, S.L.\nscrew-m6 .... 50",
+  "expected": []
+ },
+ {
+  "id": "short-commit-hash",
+  "document": "Generado por el sistema, versión 8672957\nALBARÁN ALB-15\nnut-m6 .... 9",
+  "expected": []
+ }
+]
