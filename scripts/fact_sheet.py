@@ -3,12 +3,14 @@
 uv run python scripts/fact_sheet.py
 """
 
+from datetime import UTC, datetime
 from pathlib import Path
 
 from docket.agent_eval import AgentRunFile
-from docket.facts import Fact, agent_facts, extractor_facts, golden_facts
+from docket.facts import Fact, agent_facts, extractor_facts, golden_facts, staleness
 from docket.golden import parse_golden
 from docket.runs import RunRecord
+from docket.settings import Settings
 
 ROOT = Path(__file__).parent.parent
 
@@ -26,11 +28,16 @@ def facts() -> list[Fact]:
 
 
 def main() -> None:
+    model = Settings().model
+    today = datetime.now(UTC).date()
     print("Docket in numbers: every one from a versioned file\n")
     for fact in facts():
         when = f", {fact.measured}" if fact.measured is not None else ""
         print(f"  {fact.name}: {fact.value}")
         print(f"      {fact.source} ({fact.model}{when})")
+        warning = staleness(fact, model, today)
+        if warning is not None:
+            print(f"      STALE: {warning}")
 
 
 if __name__ == "__main__":
