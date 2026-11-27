@@ -209,7 +209,30 @@ def render_support(template: str, spike: Spike, costs: str) -> str:
         "{{median_output}}": str(summary.median_output),
         "{{median_seconds}}": f"{summary.median_seconds:.1f}".replace(".", ","),
         "{{costs}}": costs,
+        "{{citation_problems}}": str(
+            sum(1 for answer in spike.answers if citation_problems(answer.answer, answer.ranked))
+        ),
+        "{{truncated}}": str(sum(1 for answer in spike.answers if answer.output_tokens >= 300)),
     }
     for placeholder, value in values.items():
         template = template.replace(placeholder, value)
     return template
+
+
+CITATION = re.compile(r"\[`?([^\[\]`]+?#[^\[\]`]+?)`?\]")
+"""A section cited as [source#heading], as the answering prompt asks."""
+
+
+def citation_problems(answer: str, ranked: Sequence[tuple[str, float]]) -> tuple[str, ...]:
+    """What code can tell about an answer's citations (lesson 12.6 exercise): an answer that is
+    not a refusal must cite a section, and only sections it was given. It cannot tell whether
+    the answer says what the section says: that takes a person."""
+    if is_refusal(answer):
+        return ()
+    given = {section for section, _ in ranked}
+    cited = CITATION.findall(answer)
+    if not cited:
+        return ("no section cited",)
+    return tuple(
+        f"cites {section}, which it was not given" for section in cited if section not in given
+    )

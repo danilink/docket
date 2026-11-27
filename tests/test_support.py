@@ -5,6 +5,7 @@ from docket.support import (
     Spike,
     SupportQuestion,
     chunk_markdown,
+    citation_problems,
     is_refusal,
     parse_support_questions,
     render_support,
@@ -68,3 +69,19 @@ def test_the_design_of_the_assistant_gets_every_number_of_the_prototype() -> Non
 
     assert "{{" not in document
     assert f"{summarize_spike(spike).found} de {summarize_spike(spike).answerable}" in document
+
+
+GIVEN = (("README.md#Configuration", 0.7), ("CLAUDE.md#Commands", 0.6))
+
+
+def test_an_answer_cites_only_what_it_was_given() -> None:
+    assert citation_problems("Es DOCKET_MAX_CALLS. [README.md#Configuration]", GIVEN) == ()
+    assert citation_problems("Es DOCKET_MAX_CALLS. [`README.md#Configuration`]", GIVEN) == ()
+    assert citation_problems("Es DOCKET_MAX_CALLS.", GIVEN) == ("no section cited",)
+    assert citation_problems("Es 3. [docs/design.md#Las cifras]", GIVEN) == (
+        "cites docs/design.md#Las cifras, which it was not given",
+    )
+
+
+def test_a_refusal_needs_no_citation() -> None:
+    assert citation_problems("No tengo información en los fragmentos.", GIVEN) == ()
