@@ -1,6 +1,7 @@
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 
+import httpx2
 from httpx import ASGITransport, AsyncClient
 
 from docket.api.app import create_app
@@ -10,9 +11,10 @@ from docket.documents import DeliveryNote, Sku
 from docket.intake import Accepted, Refused, ToReview
 from docket.metrics import Decision
 from docket.monitoring import Change, CheckRecord, changes, summarize
+from docket.ollama import model_digests
 from docket.settings import Settings
 from docket.shadow import ShadowRecord, same_reading, shadow_record, shadow_report
-from docket.versions import ExtractorVersion, extractor_version
+from docket.versions import ExtractorVersion, extractor_version, with_weights
 from tests.doubles import FixedExtractor, ScriptedViewer
 
 AT = datetime(2026, 11, 27, 9, 0, tzinfo=UTC)
@@ -132,3 +134,46 @@ async def test_the_shadow_reads_after_the_reply_and_never_changes_it(settings: S
 
 def test_without_a_shadow_model_there_is_no_shadow(settings: Settings) -> None:
     assert create_app(settings).state.shadow is None
+
+
+def tags(models: list[dict[str, str]]) -> httpx2.AsyncClient:
+    return httpx2.AsyncClient(
+        base_url="http://ollama",
+        transport=httpx2.MockTransport(
+            lambda request: httpx2.Response(200, json={"models": models})
+        ),
+    )
+
+
+async def test_ollama_tells_the_weights_behind_each_name() -> None:
+    client = tags(
+        [
+            {"name": "docket-extractor:latest", "digest": "0fe139f39c82aaaa"},
+            {"name": "lfm3:1.7b-q4_K_M", "digest": "b36a103fe2f8bbbb"},
+        ]
+    )
+
+    assert await model_digests(client) == {
+        "docket-extractor:latest": "0fe139f39c82",
+        "docket-extractor": "0fe139f39c82",
+        "lfm3:1.7b-q4_K_M": "b36a103fe2f8",
+    }
+
+
+async def test_an_unreachable_server_tells_nothing() -> None:
+    def refuse(request: httpx2.Request) -> httpx2.Response:
+        raise httpx2.ConnectError("refused", request=request)
+
+    client = httpx2.AsyncClient(base_url="http://ollama", transport=httpx2.MockTransport(refuse))
+
+    assert await model_digests(client) is None
+
+
+def test_the_same_name_with_other_weights_is_another_version() -> None:
+    version = extractor_version("finetuned", "docket-extractor")
+    q8 = with_weights(version, {"docket-extractor": "0fe139f39c82"})
+    bf16 = with_weights(version, {"docket-extractor": "5d2e81a0c4b7"})
+
+    assert q8.id != bf16.id
+    assert with_weights(version, None) == version
+    assert with_weights(version, {}).weights == "unknown"

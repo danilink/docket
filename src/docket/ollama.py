@@ -13,6 +13,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
 import httpx2
+from pydantic import BaseModel, ValidationError
 
 from docket.documents import DeliveryNote
 from docket.embeddings import Vector
@@ -278,3 +279,29 @@ class OllamaAnswerer:
         if not isinstance(reply, str):
             return reply
         return parse_answer(reply)
+
+
+class _Model(BaseModel, frozen=True, extra="ignore"):
+    name: str
+    digest: str
+
+
+class _Tags(BaseModel, frozen=True, extra="ignore"):
+    models: tuple[_Model, ...] = ()
+
+
+async def model_digests(client: httpx2.AsyncClient) -> dict[str, str] | None:
+    """The digest of the weights behind each model name Ollama serves, or None if it cannot be
+    told (lesson 11.3 exercise). A name can point to other weights tomorrow, like a Docker tag;
+    the digest cannot. Names without a tag also answer to `name:latest`."""
+    try:
+        response = await client.get("/api/tags")
+        tags = _Tags.model_validate_json(response.content)
+    except (httpx2.TransportError, ValidationError):
+        return None
+    digests: dict[str, str] = {}
+    for model in tags.models:
+        digests[model.name] = model.digest[:12]
+        if model.name.endswith(":latest"):
+            digests[model.name.removesuffix(":latest")] = model.digest[:12]
+    return digests

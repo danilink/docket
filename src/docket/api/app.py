@@ -3,6 +3,7 @@
 import time
 from collections.abc import AsyncGenerator, Awaitable, Callable
 from contextlib import AbstractAsyncContextManager, AsyncExitStack, asynccontextmanager
+from dataclasses import replace
 from datetime import UTC, date, datetime
 
 import httpx2
@@ -31,14 +32,19 @@ from docket.llm import (
     create_client,
 )
 from docket.matching import CatalogMatcher, SkuMatcher
-from docket.ollama import OllamaAnswerer, OllamaEmbedder, OllamaStructuredExtractor
+from docket.ollama import (
+    OllamaAnswerer,
+    OllamaEmbedder,
+    OllamaStructuredExtractor,
+    model_digests,
+)
 from docket.rag import Answer
 from docket.retrieval import retrieve
 from docket.routing import Route, Router, build_router, parse_route_examples, route_question
 from docket.settings import Settings
 from docket.tools import HistoryTools
 from docket.tracing import captures_content, traced_client, tracer_provider
-from docket.versions import ExtractorVersion, extractor_version
+from docket.versions import ExtractorVersion, extractor_version, with_weights
 
 
 def model_client(
@@ -199,9 +205,8 @@ def create_app(
         )
     )
 
-    app = FastAPI(
-        title="Docket", version="0.1.0", lifespan=with_tracing(open_services(settings), provider)
-    )
+    lifespan = with_tracing(with_weights_known(open_services(settings), settings), provider)
+    app = FastAPI(title="Docket", version="0.1.0", lifespan=lifespan)
     app.state.matcher = matcher
     app.state.assistant = assistant
     app.state.settings = settings
@@ -244,6 +249,37 @@ def build_shadow(
         timeout=settings.timeout,
         attempts=settings.attempts,
     )
+
+
+def with_weights_known(
+    lifespan: Callable[[FastAPI], AbstractAsyncContextManager[None]], settings: Settings
+) -> Callable[[FastAPI], AbstractAsyncContextManager[None]]:
+    """The lifespan, after asking Ollama which weights each model name points to, so that every
+    record's version says which weights decided (lesson 11.3 exercise). Another provider does
+    not say, and its versions keep the name only."""
+
+    @asynccontextmanager
+    async def known(app: FastAPI) -> AsyncGenerator[None]:
+        if settings.model_provider == "ollama":
+            async with httpx2.AsyncClient(base_url=settings.model_url, timeout=5) as client:
+                digests = await model_digests(client)
+            watch: Watch = app.state.watch
+            app.state.watch = replace(
+                watch,
+                text_version=with_weights(watch.text_version, digests),
+                vision_version=with_weights(watch.vision_version, digests),
+            )
+            shadow: ShadowRunner | None = app.state.shadow
+            if shadow is not None:
+                app.state.shadow = replace(
+                    shadow,
+                    version=with_weights(shadow.version, digests),
+                    live_version=app.state.watch.text_version,
+                )
+        async with lifespan(app):
+            yield
+
+    return known
 
 
 def with_tracing(
