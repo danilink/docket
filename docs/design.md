@@ -24,7 +24,7 @@ Docket lee albaranes (texto, PDF y fotos), los compara con su pedido y decide: a
             cortacircuitos y cola · canario y /ready al arrancar
 ```
 
-Lo que decide es código; el modelo solo lee. De unas 10 500 líneas de código, unas 1 400 (13%) están en los dos módulos que hablan con un modelo, prompts incluidos; el resto lo rodea.
+Lo que decide es código; el modelo solo lee. De unas 10 700 líneas de código, unas 1 400 (13%) están en los dos módulos que hablan con un modelo, prompts incluidos; el resto lo rodea.
 
 ## Las cifras
 

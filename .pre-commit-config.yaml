@@ -28,4 +28,4 @@ repos:
         entry: uv run python scripts/design_doc.py --check
         language: system
         pass_filenames: false
-        files: ^(src/|evals/[a-z-]+\.json$|golden/cases\.jsonl$|docs/design|scripts/(design_doc|fact_sheet)\.py$)
+        files: ^(src/|evals/[a-z-]+\.json$|golden/cases\.jsonl$|docs/(design|support-assistant)|support/spike\.json$|scripts/(design_doc|fact_sheet)\.py$)
