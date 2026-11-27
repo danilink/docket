@@ -54,6 +54,9 @@ def main() -> None:
     parser.add_argument(
         "--paid-seconds", type=Decimal, default=Decimal(2), help="per paid call (assumed)"
     )
+    parser.add_argument(
+        "--cached-share", type=Decimal, default=Decimal(0), help="input read from the cache"
+    )
     args = parser.parse_args()
     profile, local_seconds, run = measured(args.kind)
     load = Load(args.notes, peak_factor=args.peak)
@@ -71,7 +74,13 @@ def main() -> None:
     print(f"\npeak: {notes:.1f} notes/s, {calls:.1f} calls/s\n")
     print("cost a month (the table's prices, 2026-11-26):")
     for name, pricing in PRICES.items():
-        print(f"  {name:<20} ${monthly_cost(profile, load, pricing):>10,.0f}")
+        plain = monthly_cost(profile, load, pricing)
+        line = f"  {name:<20} ${plain:>10,.0f}"
+        if args.cached_share and plain:
+            cached = monthly_cost(profile, load, pricing, args.cached_share)
+            saved = 1 - cached / plain if plain else Decimal(0)
+            line += f"   with {args.cached_share:.0%} cached ${cached:>9,.0f} (-{saved:.0%})"
+        print(line)
     print("\ncapacity at the peak:")
     print(
         f"  paid, {args.paid_seconds} s per call (assumed): "

@@ -35,3 +35,14 @@ def test_calls_in_flight_follow_littles_law() -> None:
 def test_servers_are_rounded_up() -> None:
     assert servers_needed(Decimal("5.2"), Decimal("12.4")) == 65
     assert servers_needed(Decimal("5.2"), Decimal("12.4"), calls_at_once=4) == 17
+
+
+def test_cached_input_costs_its_own_price_and_output_does_not_change() -> None:
+    sonnet = PRICES["claude-sonnet-5-5"]
+
+    plain = monthly_cost(TEXT, MILLION, sonnet)
+    cached = monthly_cost(TEXT, MILLION, sonnet, cached_share=Decimal("0.91"))
+
+    assert plain == Decimal("1808")
+    assert round(cached, 2) == Decimal("936.58")
+    assert monthly_cost(TEXT, MILLION, sonnet, cached_share=Decimal(1)) == Decimal("850.4")
