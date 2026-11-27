@@ -5,15 +5,23 @@ Docket lee albaranes (texto, PDF y fotos), los compara con su pedido y decide: a
 ## El camino de un albarán
 
 ```text
- albarán ──► filtro de texto ──► extractor ──► validación ──► SKU contra ──► comparación ──► decisión
- (texto,     sospechoso          (modelo)      y reparación   el catálogo    con el pedido   aceptado
-  PDF,       (código)                          (código +      (embeddings)   (código)        a revisión
-  foto)                                         modelo)                                      rechazado
-                                                                                             en cola
-     │                 │              │              │              │              │             │
-     └─────────────────┴──── trazas por llamada · registro por decisión · versión de cada decisión ──┘
-                                      │
-              cortacircuitos y cola si el modelo no contesta · canario y /ready al arrancar
+ albarán (texto, PDF, foto)
+    │
+    ▼
+ filtro de texto sospechoso ··········· código
+    ▼
+ extractor ···························· modelo
+    ▼
+ validación y reparación ·············· código + modelo
+    ▼
+ SKU contra el catálogo ··············· embeddings
+    ▼
+ comparación con el pedido ············ código
+    ▼
+ decisión: aceptado · a revisión · rechazado · en cola
+
+ alrededor: trazas por llamada · registro por decisión · versión de cada decisión
+            cortacircuitos y cola · canario y /ready al arrancar
 ```
 
 Lo que decide es código; el modelo solo lee. De unas 10 300 líneas de código, unas 1 400 (14%) están en los dos módulos que hablan con un modelo, prompts incluidos; el resto lo rodea.
