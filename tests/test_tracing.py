@@ -208,3 +208,18 @@ def test_the_switch_is_the_conventions_own_variable(monkeypatch: pytest.MonkeyPa
     settings = Settings(_env_file=None)  # pyright: ignore[reportCallIssue]
 
     assert settings.capture_content == "SPAN_ONLY"
+
+
+async def test_captured_content_carries_no_personal_data_the_detector_knows(
+    tracer: Tracer, spans: InMemorySpanExporter
+) -> None:
+    model = traced_model(tracer, replying(200, model_reply(READING)), content=True)
+    document = "ALBARÁN ALB-77\nscrew-m6 .... 20\nConductor: Andrés Molina  DNI 48213765S"
+
+    await FinetunedExtractor(model, "m")(document)
+
+    sent = str((only(spans).attributes or {})["gen_ai.input.messages"])
+    assert "48213765S" not in sent
+    assert "Andrés" not in sent
+    assert "[ID]" in sent
+    assert "screw-m6 .... 20" in sent
