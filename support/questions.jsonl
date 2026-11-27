@@ -1,0 +1,16 @@
+{"question": "¿Qué modelo de lenguaje usa Docket por defecto?", "sections": ["README.md#Configuration", "CLAUDE.md#The local model"]}
+{"question": "¿Qué variable limita las llamadas al modelo por cada documento?", "sections": ["README.md#Configuration"]}
+{"question": "¿Cómo ejecuto los tests que llaman al modelo de verdad?", "sections": ["README.md#Quality", "CLAUDE.md#Commands"]}
+{"question": "¿Qué plazo tengo que poner si activo el razonamiento del modelo?", "sections": ["CLAUDE.md#The local model"]}
+{"question": "¿Por qué el cliente del SDK del extractor no hace reintentos?", "sections": ["CLAUDE.md#Architecture"]}
+{"question": "¿Con qué tipo se representan los importes de dinero?", "sections": ["CLAUDE.md#Rules the code does not show"]}
+{"question": "¿En qué idioma va el texto que se envía al modelo?", "sections": ["CLAUDE.md#Rules the code does not show"]}
+{"question": "¿Qué es lo peor que puede pasar con un albarán y cómo lo evita Docket?", "sections": ["docs/design.md#Las decisiones que se defienden primero"]}
+{"question": "¿Cuántos casos tiene el dataset dorado?", "sections": ["docs/design.md#Las cifras"]}
+{"question": "¿Cómo se calcula lo que hay que reclamar de una factura que cobra unidades no entregadas?", "sections": ["docs/plans/credit-note.md#Pieza 2 — Dominio: la factura entera y el importe a reclamar", "docs/plans/credit-note.md#Pieza 1 — Dominio: una línea", "docs/plans/credit-note.md#Contexto"]}
+{"question": "¿Qué endpoint concilia a la vez el pedido, el albarán y la factura?", "sections": ["docs/plans/reconciliation.md#Pieza 2 — Edge: `POST /reconciliations`", "docs/plans/reconciliation.md#Conciliar pedido, albarán y factura"]}
+{"question": "¿Con qué formato se escriben los importes en la reclamación al proveedor?", "sections": ["docs/plans/claim-script.md#Decisiones", "docs/plans/claim-script.md#Pieza 1 — Dominio: el texto de la reclamación"]}
+{"question": "¿Cuánto cuesta una licencia de Docket?", "sections": []}
+{"question": "¿Docket se integra con SAP?", "sections": []}
+{"question": "¿Cómo cambio mi contraseña de usuario?", "sections": []}
+{"question": "¿Funciona Docket en Windows?", "sections": []}

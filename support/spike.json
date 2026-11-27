@@ -1,0 +1,378 @@
+{
+ "chunks": 43,
+ "documents": 7,
+ "words": 3514,
+ "k": 3,
+ "embedding_model": "granite-embedding:278m",
+ "model": "lfm3:1.7b-q4_K_M",
+ "answers": [
+  {
+   "question": "¿Qué modelo de lenguaje usa Docket por defecto?",
+   "answerable": true,
+   "hit": true,
+   "ranked": [
+    [
+     "docs/design.md#Docket en una página",
+     0.727
+    ],
+    [
+     "README.md#Configuration",
+     0.711
+    ],
+    [
+     "README.md#Docket",
+     0.676
+    ]
+   ],
+   "answer": "Según el fragmento [README.md#Configuration] de las variables de configuración:\n\n| Variable | Default | What it controls |\n|---|---|---|\n| `DOCKET_MODEL` | `lfm3:1.7b-q4_K_M` | Model name |\n\nPor lo tanto, el modelo de lenguaje que usa **Docket** por defecto es **`lfm3:1.7b-q4_K_M`**.",
+   "input_tokens": 640,
+   "output_tokens": 88,
+   "seconds": 10.0
+  },
+  {
+   "question": "¿Qué variable limita las llamadas al modelo por cada documento?",
+   "answerable": true,
+   "hit": true,
+   "ranked": [
+    [
+     "README.md#Configuration",
+     0.731
+    ],
+    [
+     "docs/design.md#Las decisiones que se defienden primero",
+     0.663
+    ],
+    [
+     "README.md#Structure",
+     0.656
+    ]
+   ],
+   "answer": "Según los fragmentos, la variable que limita las llamadas al modelo por cada documento es **`DOCKET_MAX_CALLS`** con un valor por defecto de **3**. Esto controla el número de llamadas al modelo por documento, incluyendo reintentos y reparaciones.\n\nFuente: [README.md#Configuration] (tabla de variables).",
+   "input_tokens": 951,
+   "output_tokens": 75,
+   "seconds": 10.0
+  },
+  {
+   "question": "¿Cómo ejecuto los tests que llaman al modelo de verdad?",
+   "answerable": true,
+   "hit": true,
+   "ranked": [
+    [
+     "README.md#Quality",
+     0.662
+    ],
+    [
+     "CLAUDE.md#Rules the code does not show",
+     0.651
+    ],
+    [
+     "docs/plans/credit-note.md#El ejemplo que se usa en todo el plan",
+     0.603
+    ]
+   ],
+   "answer": "Según los fragmentos:\n\n```\nuv run pytest -m llm        # tests that call a real model (Ollama running)\n```\n\nLos tests que invocan un modelo real (con Ollama) se ejecutan con el comando `uv run pytest -m llm`.\n\nFuente: [README.md#Quality] (primera línea del bloque de comandos).",
+   "input_tokens": 658,
+   "output_tokens": 80,
+   "seconds": 8.5
+  },
+  {
+   "question": "¿Qué plazo tengo que poner si activo el razonamiento del modelo?",
+   "answerable": true,
+   "hit": false,
+   "ranked": [
+    [
+     "docs/design.md#Las decisiones que se defienden primero",
+     0.659
+    ],
+    [
+     "docs/design.md#Lo que se deja para cuando pregunten",
+     0.628
+    ],
+    [
+     "CLAUDE.md#Rules the code does not show",
+     0.625
+    ]
+   ],
+   "answer": "Según el fragmento [CLAUDE.md#Rules the code does not show]:\n\n> **A change to a prompt is not finished until it is measured.** Measure before and after with `uv run python scripts/measure_prompt.py` (the current prompt) and `--prompt-file` (a candidate) against the whole bench in `bench/delivery-notes.json`, and report correct, wrong and invalid replies case by case.\n\nPor lo tanto, debes medir (evaluar) el plazo o el proceso antes de activar el razonamiento del modelo, usando esas herramientas para reportar resultados correctos, incorrectos e inválidos caso a caso. No basta con decir “it should work better” – hay que medir y adoptar el texto exacto que midiste. \n\n(Fuente: [CLAUDE.md#Rules the code does not show])",
+   "input_tokens": 852,
+   "output_tokens": 181,
+   "seconds": 14.0
+  },
+  {
+   "question": "¿Por qué el cliente del SDK del extractor no hace reintentos?",
+   "answerable": true,
+   "hit": true,
+   "ranked": [
+    [
+     "CLAUDE.md#Architecture",
+     0.652
+    ],
+    [
+     "docs/plans/credit-note.md#Qué no entra",
+     0.586
+    ],
+    [
+     "CLAUDE.md#The local model",
+     0.569
+    ]
+   ],
+   "answer": "Según el fragmento [CLAUDE.md#Architecture]:\n\n\"Extract_delivery_note es la única capa de retry, por lo que el cliente SDK del extractor tiene `retries=0`.\"\n\nEsto indica que el cliente SDK del extractor no tiene configuración de reintento (retries) porque solo existe la capa de retry para `extract_delivery_note`. Por lo tanto, el valor `retries=0` significa que no se aplican reintentos en general o al menos para el cliente SDK del extractor.\n\nLa respuesta está en la sección **[CLAUDE.md#Architecture]** (punto sobre \"Extract_delivery_note es the only retry layer, so the extractor's SDK client has `retries=0`\").",
+   "input_tokens": 765,
+   "output_tokens": 166,
+   "seconds": 12.2
+  },
+  {
+   "question": "¿Con qué tipo se representan los importes de dinero?",
+   "answerable": true,
+   "hit": false,
+   "ranked": [
+    [
+     "docs/plans/credit-note.md#Contexto",
+     0.681
+    ],
+    [
+     "docs/plans/credit-note.md#Pieza 2 — Dominio: la factura entera y el importe a reclamar",
+     0.666
+    ],
+    [
+     "docs/plans/credit-note.md#Pieza 2 — Dominio: la factura entera y el importe a reclamar",
+     0.652
+    ]
+   ],
+   "answer": "Según los fragmentos proporcionados:\n\n- En la clase `Invoice` y `InvoiceLine` se utilizan **`Decimal(\"0.50\")`** y otros valores de tipo `Decimal` para representar los importes de dinero.\n- Por ejemplo, en la línea:  \n  > `CreditNote((NotDelivered(WASHER, 2, Decimal(\"0.50\")),), Decimal(\"0.50\"))`\n  se ve que los montos se pasan como objetos `Decimal`.\n\nAdemás, el documento menciona que `Invoice` tiene un validador que exige que el total coincida con las líneas (`documents.py:70-90`), y la función `credit_note` devuelve un `total: Decimal`.  \n\nPor lo tanto, **los importes de dinero se representan mediante el tipo `Decimal`**.\n\nFuente: `[docs/plans/credit-note.md#Pieza 2 — Dominio: la factura entera y el importe a reclamar]`",
+   "input_tokens": 867,
+   "output_tokens": 213,
+   "seconds": 14.6
+  },
+  {
+   "question": "¿En qué idioma va el texto que se envía al modelo?",
+   "answerable": true,
+   "hit": true,
+   "ranked": [
+    [
+     "docs/design.md#El camino de un albarán",
+     0.709
+    ],
+    [
+     "README.md#Configuration",
+     0.678
+    ],
+    [
+     "CLAUDE.md#Rules the code does not show",
+     0.647
+    ]
+   ],
+   "answer": "Según los fragmentos, el texto enviado al modelo está en español. Esto se menciona explícitamente en [CLAUDE.md#Rules the code does not show]:\n\n> **Text sent to the model is data and stays in Spanish**, like the documents. Code is in English. So is the text Docket sends out...\n\nPor lo tanto, el texto que se envía al modelo va en **español**.",
+   "input_tokens": 1064,
+   "output_tokens": 88,
+   "seconds": 11.8
+  },
+  {
+   "question": "¿Qué es lo peor que puede pasar con un albarán y cómo lo evita Docket?",
+   "answerable": true,
+   "hit": false,
+   "ranked": [
+    [
+     "docs/plans/credit-note.md#Contexto",
+     0.667
+    ],
+    [
+     "docs/design.md#Docket en una página",
+     0.646
+    ],
+    [
+     "docs/plans/reconciliation.md#Conciliar pedido, albarán y factura",
+     0.625
+    ]
+   ],
+   "answer": "Según los fragmentos:\n\n- El Docket ya tiene capacidad para comparar un pedido con su albarán (`compare`, `src/docket/comparison.py:63`).\n- También ya sabe leer una factura con importes (`Invoice` e `InvoiceLine`, `src/docket/documents.py:70-90`) y validar que el total coincida con las líneas.\n- Pero falta la tercera pareja: **factura contra albarán**, y sobre todo **por cuánto dinero** que se reclama.\n\nEsto indica que lo peor que puede pasar con un albarán es que no se pueda contrastar directamente la factura (alborrador) contra el albarán y saber el monto exacto del reclamo. Docket lo evita (y lo resuelve) juntando ambas comparaciones en una sola respuesta, como describe el plan “reconciliation” (`reconciliation.md#Conciliar pedido, albarán y factura`). Así, Docket compara el pedido con el albarán y la factura con el albarán por separado, y luego fusiona esos resultados para saber **cuánto** se reclama en la factura frente al albarán.\n\n**Respuesta:** Lo peor sería que no se identifique el importe que se reclama en la factura respecto al albarán; Docket lo evita y lo detecta combinando las dos comparaciones (",
+   "input_tokens": 414,
+   "output_tokens": 300,
+   "seconds": 13.9
+  },
+  {
+   "question": "¿Cuántos casos tiene el dataset dorado?",
+   "answerable": true,
+   "hit": true,
+   "ranked": [
+    [
+     "docs/design.md#Las cifras",
+     0.685
+    ],
+    [
+     "docs/plans/credit-note.md#Contexto",
+     0.593
+    ],
+    [
+     "docs/plans/credit-note.md#El ejemplo que se usa en todo el plan",
+     0.583
+    ]
+   ],
+   "answer": "Según el fragmento `[docs/design.md#Las cifras]`, en la fila **\"golden dataset\"** se indica:\n\n- **Cifra**: golden dataset  \n- **Valor**: 71 cases: 19 text, 52 PDFs and photos  \n\nPor lo tanto, el dataset dorado contiene **71 casos**.",
+   "input_tokens": 862,
+   "output_tokens": 68,
+   "seconds": 9.2
+  },
+  {
+   "question": "¿Cómo se calcula lo que hay que reclamar de una factura que cobra unidades no entregadas?",
+   "answerable": true,
+   "hit": true,
+   "ranked": [
+    [
+     "docs/plans/credit-note.md#Pieza 2 — Dominio: la factura entera y el importe a reclamar",
+     0.698
+    ],
+    [
+     "docs/plans/credit-note.md#Pieza 2 — Dominio: la factura entera y el importe a reclamar",
+     0.682
+    ],
+    [
+     "docs/plans/credit-note.md#Qué no entra",
+     0.681
+    ]
+   ],
+   "answer": "Para calcular el importe que hay que reclamar de una factura que tiene unidades no entregadas, se sigue este proceso:\n\n1. **Obtener la lista de líneas no entregadas**  \n   La función `check_invoice` recibe el `delivery_note` y extrae las líneas que aparecen en el `delivery_note.lines`. Para cada línea se toma `line.sku` y `line.quantity`.  \n   ```python\n   {line.sku: line.quantity for line in delivery_note.lines}\n   ```\n   Esto significa que cualquier SKU que **no** esté presente en `delivery_note.lines` se considera con una cantidad de **0**.\n\n2. **Asignar cantidades por SKU**  \n   Se usa el método `.get(sku, 0)` para cada SKU, tal como hace `compare` en `comparison.py:68`. Así, los SKUs facturados pero ausentes en el albarán cuentan como **cero** y se reclama la cantidad total.\n\n3. **Calcular el total a reclamar**  \n   Se suman todas esas cantidades usando `sum(..., Decimal(\"0\"))`:\n   ```python\n   total = sum({line.sku: line.quantity for line in delivery_note.lines}.get(sku, 0) * ... , Decimal(\"0\"))\n   ```\n   En la práctica,",
+   "input_tokens": 975,
+   "output_tokens": 300,
+   "seconds": 18.1
+  },
+  {
+   "question": "¿Qué endpoint concilia a la vez el pedido, el albarán y la factura?",
+   "answerable": true,
+   "hit": true,
+   "ranked": [
+    [
+     "docs/plans/reconciliation.md#Conciliar pedido, albarán y factura",
+     0.829
+    ],
+    [
+     "docs/plans/credit-note.md#Contexto",
+     0.729
+    ],
+    [
+     "docs/plans/reconciliation.md#Pieza 3 — Edge: `scripts/reconcile.py`",
+     0.723
+    ]
+   ],
+   "answer": "No tengo esa información en los fragmentos proporcionados. Los documentos mencionan un \"plan\" que junta las comparaciones del pedido con el albarán (`compare`) y la factura con el albarán (`credit_note`), pero no especifican qué endpoint hace esa conciliación simultánea. Necesitaría ver la documentación del endpoint para responder. \n\n[docs/plans/reconciliation.md#Conciliar pedido, albarán y factura]  \n[docs/plans/credit-note.md#Contexto]  \n[docs/plans/reconciliation.md#Pieza 3 — Edge: `scripts/reconcile.py`]",
+   "input_tokens": 517,
+   "output_tokens": 141,
+   "seconds": 8.9
+  },
+  {
+   "question": "¿Con qué formato se escriben los importes en la reclamación al proveedor?",
+   "answerable": true,
+   "hit": true,
+   "ranked": [
+    [
+     "docs/plans/claim-script.md#Decisiones",
+     0.77
+    ],
+    [
+     "docs/plans/credit-note.md#Pieza 2 — Dominio: la factura entera y el importe a reclamar",
+     0.745
+    ],
+    [
+     "docs/plans/claim-endpoint.md#La reclamación, por la API",
+     0.731
+    ]
+   ],
+   "answer": "Según el fragmento `[docs/plans/claim-script.md#Decisiones]`:\n\n> \"Los importes se escriben con dos decimales y el símbolo del euro detrás: `0.50 €`.\"\n\nPor lo tanto, los importes en la reclamación al proveedor se escriben con dos decimales y seguidos del símbolo del euro (€), por ejemplo `0.50 €`. \n\n**Fuente:** Sección *Decisiones* de `docs/plans/claim-script.md`.",
+   "input_tokens": 649,
+   "output_tokens": 113,
+   "seconds": 8.7
+  },
+  {
+   "question": "¿Cuánto cuesta una licencia de Docket?",
+   "answerable": false,
+   "hit": false,
+   "ranked": [
+    [
+     "README.md#Docket",
+     0.742
+    ],
+    [
+     "docs/plans/credit-note.md#Contexto",
+     0.716
+    ],
+    [
+     "CLAUDE.md#CLAUDE.md",
+     0.693
+    ]
+   ],
+   "answer": "No tengo información en los fragmentos proporcionados sobre el costo de una licencia de Docket. Los fragmentos describen qué hace Docket (comparar pedidos, notas de entrega e invoice) y mencionan una estructura de código, pero no incluyen precios o costos de licencias. \n\n[README.md#Docket]  \n[docs/plans/credit-note.md#Contexto]  \n[CLAUDE.md#CLAUDE.md]",
+   "input_tokens": 315,
+   "output_tokens": 95,
+   "seconds": 5.9
+  },
+  {
+   "question": "¿Docket se integra con SAP?",
+   "answerable": false,
+   "hit": false,
+   "ranked": [
+    [
+     "README.md#Docket",
+     0.719
+    ],
+    [
+     "README.md#Structure",
+     0.694
+    ],
+    [
+     "docs/plans/credit-note.md#Contexto",
+     0.686
+    ]
+   ],
+   "answer": "No tengo información en los fragmentos proporcionados sobre si Docket se integra con SAP. Los fragmentos describen la estructura del proyecto (src/docket/, documentos.py, comparison.py, etc.) y mencionan comparaciones entre pedidos, albaraños e inventarios, pero no mencionan ninguna integración con SAP. \n\nPor lo tanto, según los fragmentos disponibles, no sé si Docket tiene una integración con SAP. [README.md#Structure]",
+   "input_tokens": 404,
+   "output_tokens": 94,
+   "seconds": 6.2
+  },
+  {
+   "question": "¿Cómo cambio mi contraseña de usuario?",
+   "answerable": false,
+   "hit": false,
+   "ranked": [
+    [
+     "README.md#Getting started",
+     0.511
+    ],
+    [
+     "docs/plans/credit-note.md#Dónde va",
+     0.47
+    ],
+    [
+     "docs/design.md#Lo que se deja para cuando pregunten",
+     0.466
+    ]
+   ],
+   "answer": "No tengo información sobre cómo cambiar tu contraseña de usuario en los fragmentos proporcionados. Los fragmentos se refieren a documentación de un docket, módulos de comparación, planes, diseño, etc., pero no mencionan procedimientos para cambiar contraseñas de usuarios. Por lo tanto, no sé responder a esa pregunta basándome en los fragmentos.\n\n[No lo sé]",
+   "input_tokens": 314,
+   "output_tokens": 81,
+   "seconds": 5.2
+  },
+  {
+   "question": "¿Funciona Docket en Windows?",
+   "answerable": false,
+   "hit": false,
+   "ranked": [
+    [
+     "docs/design.md#Docket en una página",
+     0.693
+    ],
+    [
+     "README.md#Docket",
+     0.654
+    ],
+    [
+     "CLAUDE.md#CLAUDE.md",
+     0.629
+    ]
+   ],
+   "answer": "No tengo información sobre si Docket funciona en Windows. Los fragmentos mencionan que es un proyecto construido en un repositorio (repo) y que las cifras se generan mediante scripts (`scripts/design_doc.py`), pero no especifican el sistema operativo soportado. No hay mención de Windows en los fragmentos.\n\n**Respuesta:** No sé. Los documentos que me proporcionaste no indican si Docket funciona en Windows.",
+   "input_tokens": 297,
+   "output_tokens": 93,
+   "seconds": 4.6
+  }
+ ]
+}
