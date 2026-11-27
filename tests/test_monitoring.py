@@ -6,7 +6,7 @@ from httpx import ASGITransport, AsyncClient
 
 from docket.api.app import create_app
 from docket.check_log import JsonlCheckLog
-from docket.comparison import Match
+from docket.comparison import Match, Surplus
 from docket.documents import DeliveryNote, Sku
 from docket.intake import Accepted, Refused, ToReview
 from docket.metrics import Decision
@@ -122,3 +122,30 @@ async def test_the_log_appends_one_line_per_note(tmp_path: Path) -> None:
         "accepted",
         "to_review",
     ]
+
+
+def test_an_accepted_surplus_is_recorded_as_such() -> None:
+    outcome = Accepted(NOTE, (Match(Sku("nut-m6")), Surplus(Sku("rivet-4"), 12)))
+
+    assert record_of(outcome, model="m", at=AT, seconds=1).surplus
+    assert not record_of(
+        Accepted(NOTE, (Match(Sku("nut-m6")),)), model="m", at=AT, seconds=1
+    ).surplus
+
+
+def test_a_record_written_before_the_surplus_field_reads_as_no_surplus() -> None:
+    old = '{"at": "2026-11-27T09:00:00Z", "model": "m", "decision": "accepted", "seconds": 1.0}'
+
+    assert not parse_records([old])[0].surplus
+
+
+def test_more_accepted_surpluses_beyond_noise_are_a_change() -> None:
+    before = [record("accepted") for _ in range(60)]
+    after = [record("accepted") for _ in range(45)] + [
+        CheckRecord(at=AT, model="lfm3", decision="accepted", seconds=5.0, surplus=True)
+        for _ in range(15)
+    ]
+
+    assert changes(summarize(before), summarize(after)) == (
+        Change("accepted with a surplus: 0% -> 25% (0/60 -> 15/60)"),
+    )
