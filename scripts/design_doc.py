@@ -1,9 +1,13 @@
 """Writes docs/design.md, Docket on one page, from its template and the versioned numbers
 (lesson 12.2).
 
-    uv run python scripts/design_doc.py
+    uv run python scripts/design_doc.py [--check]
+
+With --check, it writes nothing and fails if docs/design.md is not what it would write now: a
+number changed and nobody regenerated the document (lesson 12.2 exercise). The git hook runs it.
 """
 
+import argparse
 from pathlib import Path
 
 from fact_sheet import facts
@@ -29,8 +33,19 @@ def document() -> str:
 
 
 def main() -> None:
-    TARGET.write_text(document(), encoding="utf-8")
-    print(f"wrote {TARGET.relative_to(ROOT)}")
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--check", action="store_true", help="fail if the document is stale")
+    args = parser.parse_args()
+    if not args.check:
+        TARGET.write_text(document(), encoding="utf-8")
+        print(f"wrote {TARGET.relative_to(ROOT)}")
+        return
+    current = TARGET.read_text(encoding="utf-8") if TARGET.exists() else ""
+    if current != document():
+        raise SystemExit(
+            f"{TARGET.relative_to(ROOT)} is stale: run uv run python scripts/design_doc.py"
+        )
+    print(f"{TARGET.relative_to(ROOT)} is up to date")
 
 
 if __name__ == "__main__":
