@@ -223,3 +223,17 @@ def queued_response(errors: tuple[str, ...], pending_id: str) -> CheckResponse:
         errors=errors,
         pending_id=pending_id,
     )
+
+
+class CheckItem(BaseModel, frozen=True):
+    name: str
+    ok: bool
+    detail: str
+    required: bool
+
+
+class ReadyResponse(BaseModel, frozen=True):
+    """Whether this installation can take delivery notes, and each check behind it."""
+
+    ready: bool
+    checks: tuple[CheckItem, ...]

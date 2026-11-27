@@ -73,6 +73,9 @@ class Settings(BaseSettings):
     breaker_cooldown: float = Field(default=30.0, gt=0)
     """Seconds the circuit stays open before one call tries the model again."""
 
+    profile: Literal["development", "production"] = "development"
+    """`production` refuses to start without every piece of chapter 11 on (lesson 11.6)."""
+
     pending_queue: Path | None = None
     """A JSON Lines file where the API keeps the notes the model did not read, to read them
     later, answering 202 instead of refusing them. None: they are refused (lesson 11.4)."""

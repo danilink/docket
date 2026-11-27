@@ -16,6 +16,7 @@ from docket.api.dependencies import (
 )
 from docket.api.schemas import (
     CheckDocumentRequest,
+    CheckItem,
     CheckRequest,
     CheckResponse,
     ClaimResponse,
@@ -31,6 +32,7 @@ from docket.api.schemas import (
     HistoryQuestionRequest,
     HistoryQuestionResponse,
     MatchedLine,
+    ReadyResponse,
     ReconciliationRequest,
     ReconciliationResponse,
     TotalWithVat,
@@ -46,6 +48,7 @@ from docket.comparison import compare, credit_note, describe_credit_note, reconc
 from docket.documents import DeliveryNote
 from docket.extraction import extract_batch
 from docket.intake import Refused, check_delivery_note, check_document
+from docket.readiness import readiness, ready
 from docket.screening import flag_documents
 
 router = APIRouter()
@@ -56,6 +59,24 @@ def health(request: Request) -> Health:
     """Says that the service is up and which version it is."""
     version: str = request.app.version
     return Health(status="ok", version=version)
+
+
+@router.get("/ready")
+async def readiness_of_the_installation(
+    request: Request, settings: SettingsDep, watch: WatchDep, response: Response
+) -> ReadyResponse:
+    """Whether the installation can take delivery notes: the canary read at start, the files it
+    writes, the trace collector and the weights. 503 if a required check fails (lesson 11.6)."""
+    checks = await readiness(settings, request.app.state.canary, watch.text_version)
+    if not ready(checks):
+        response.status_code = 503
+    return ReadyResponse(
+        ready=ready(checks),
+        checks=tuple(
+            CheckItem(name=item.name, ok=item.ok, detail=item.detail, required=item.required)
+            for item in checks
+        ),
+    )
 
 
 @router.post("/comparisons")

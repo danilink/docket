@@ -40,6 +40,7 @@ from docket.ollama import (
 )
 from docket.pending import PendingQueue
 from docket.rag import Answer
+from docket.readiness import Check, ConfigurationError, canary, production_problems
 from docket.reliability import Breaker, GuardedExtractor
 from docket.retrieval import retrieve
 from docket.routing import Route, Router, build_router, parse_route_examples, route_question
@@ -193,6 +194,10 @@ def create_app(
     11.1).
     """
     settings = settings or Settings()
+    if settings.profile == "production":
+        problems = production_problems(settings)
+        if problems:
+            raise ConfigurationError("not fit for production: " + "; ".join(problems))
     provider = None
     if tracer is None and settings.otlp_endpoint is not None:
         provider = tracer_provider(settings.otlp_endpoint)
@@ -208,7 +213,9 @@ def create_app(
         )
     )
 
-    lifespan = with_tracing(with_weights_known(open_services(settings), settings), provider)
+    lifespan = with_tracing(
+        with_weights_known(with_canary(open_services(settings), settings), settings), provider
+    )
     app = FastAPI(title="Docket", version="0.1.0", lifespan=lifespan)
     app.state.matcher = matcher
     app.state.assistant = assistant
@@ -222,6 +229,7 @@ def create_app(
     if pending is None and settings.pending_queue is not None:
         pending = PendingQueue(settings.pending_queue)
     app.state.pending = pending
+    app.state.canary = Check("canary", False, "not run yet: it runs when the app starts")
     app.state.viewer = viewer or build_viewer(settings, http_client)
     if check_log is None and settings.check_log is not None:
         check_log = JsonLinesLog(settings.check_log)
@@ -290,6 +298,23 @@ def with_weights_known(
             yield
 
     return known
+
+
+def with_canary(
+    lifespan: Callable[[FastAPI], AbstractAsyncContextManager[None]], settings: Settings
+) -> Callable[[FastAPI], AbstractAsyncContextManager[None]]:
+    """The lifespan, after reading the canary note with the live extractor: `/ready` says what
+    it got (lesson 11.6). It runs before the app takes any note."""
+
+    @asynccontextmanager
+    async def checked(app: FastAPI) -> AsyncGenerator[None]:
+        app.state.canary = await canary(
+            app.state.extractor, timeout=settings.timeout, attempts=settings.attempts
+        )
+        async with lifespan(app):
+            yield
+
+    return checked
 
 
 def with_tracing(
