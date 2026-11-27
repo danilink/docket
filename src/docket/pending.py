@@ -43,14 +43,24 @@ type Entry = Queued | Resolved
 ENTRY: TypeAdapter[Entry] = TypeAdapter(Entry)
 
 
-def pending_id(document: str, at: datetime) -> str:
-    return hashlib.sha256(f"{at.isoformat()}\n{document}".encode()).hexdigest()[:12]
+def pending_id(document: str, order: PurchaseOrder) -> str:
+    """The same note with the same order, the same id: a client that sends a note again because
+    it got no answer finds it already waiting (lesson 11.4 exercise)."""
+    content = f"{order.model_dump_json()}\n{document}"
+    return hashlib.sha256(content.encode("utf-8")).hexdigest()[:12]
 
 
 def waiting(entries: list[Entry]) -> list[Queued]:
-    """The notes queued and not resolved yet, oldest first."""
-    resolved = {entry.id for entry in entries if isinstance(entry, Resolved)}
-    return [entry for entry in entries if isinstance(entry, Queued) and entry.id not in resolved]
+    """The notes queued and not resolved yet, oldest first. The file is read in order: a note
+    resolved and queued again later is waiting again."""
+    open_notes: dict[str, Queued] = {}
+    for entry in entries:
+        match entry:
+            case Queued():
+                open_notes.setdefault(entry.id, entry)
+            case Resolved():
+                open_notes.pop(entry.id, None)
+    return list(open_notes.values())
 
 
 @dataclass(frozen=True, slots=True)
@@ -58,7 +68,11 @@ class PendingQueue:
     path: Path
 
     async def add(self, document: str, order: PurchaseOrder, at: datetime) -> str:
-        entry = Queued(id=pending_id(document, at), at=at, document=document, order=order)
+        """Queues a note, or answers the id it already waits under: never twice."""
+        note = pending_id(document, order)
+        if any(entry.id == note for entry in await self.waiting()):
+            return note
+        entry = Queued(id=note, at=at, document=document, order=order)
         await asyncio.to_thread(self._append, entry)
         return entry.id
 
