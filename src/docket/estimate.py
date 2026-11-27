@@ -36,10 +36,16 @@ class Load:
     """How much busier the busiest hour is than the average working hour."""
 
 
-def monthly_cost(profile: Profile, load: Load, pricing: Pricing) -> Decimal:
-    """Dollars a month: every note's tokens at the provider's prices."""
+def monthly_cost(
+    profile: Profile, load: Load, pricing: Pricing, cached_share: Decimal = Decimal(0)
+) -> Decimal:
+    """Dollars a month: every note's tokens at the provider's prices. `cached_share` is the part
+    of the input read from the provider's prompt cache, at its own price (lesson 12.3 exercise):
+    lesson 10.1 measured that 91 % of every reading is the same text."""
+    cached = profile.input_tokens * cached_share
+    fresh = profile.input_tokens - cached
     per_note = (
-        profile.input_tokens * pricing.input + profile.output_tokens * pricing.output
+        fresh * pricing.input + cached * pricing.cached + profile.output_tokens * pricing.output
     ) / ONE_MILLION
     return per_note * load.notes_per_month
 
