@@ -25,6 +25,9 @@ class DecisionRecord(BaseModel, frozen=True, extra="forbid"):
     verdict: Literal["adopted", "rejected"]
     reason: str
     lesson: str
+    outside_the_bar: str | None = None
+    """For an option rejected although it clears the bar: the reason the bar does not measure,
+    like a licence, a cost or where the data goes (lesson 12.4 exercise)."""
 
 
 DECISIONS: TypeAdapter[list[DecisionRecord]] = TypeAdapter(list[DecisionRecord])
@@ -49,3 +52,23 @@ def shortfalls(option: Option, reference: Option) -> tuple[str, ...]:
     if option is reference:
         return ()
     return adoption_problems(option.card, reference.card)
+
+
+def decision_problems(options: Sequence[Option]) -> tuple[str, ...]:
+    """Where the record of decisions contradicts its own evidence (lesson 12.4 exercise): no
+    single reference, or an option rejected although it clears the bar with no reason the bar
+    does not measure. Either the reason is written down, or the option should be adopted."""
+    adopted = [option for option in options if option.record.verdict == "adopted"]
+    if len(adopted) != 1:
+        return (f"exactly one option must be adopted, not {len(adopted)}",)
+    reference = adopted[0]
+    problems: list[str] = []
+    for option in options:
+        if option is reference or option.record.outside_the_bar is not None:
+            continue
+        if not shortfalls(option, reference):
+            problems.append(
+                f"{option.record.option} is rejected but clears the bar: write the reason the "
+                "bar does not measure (outside_the_bar), or adopt it"
+            )
+    return tuple(problems)

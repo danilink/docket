@@ -7,7 +7,7 @@ from pathlib import Path
 
 from docket.golden import parse_golden
 from docket.metrics import score
-from docket.options import DECISIONS, Option, reference_of, shortfalls
+from docket.options import DECISIONS, Option, decision_problems, reference_of, shortfalls
 from docket.runs import RunRecord, results_of
 
 ROOT = Path(__file__).parent.parent
@@ -26,6 +26,9 @@ def options() -> list[Option]:
 
 def main() -> None:
     every = options()
+    problems = decision_problems(every)
+    if problems:
+        raise SystemExit("the decisions contradict their evidence: " + "; ".join(problems))
     reference = reference_of(every)
     for option in every:
         card = option.card
@@ -38,6 +41,8 @@ def main() -> None:
         print(f"    why: {option.record.reason}")
         for problem in shortfalls(option, reference):
             print(f"    lacks: {problem}")
+        if option.record.outside_the_bar is not None:
+            print(f"    outside the bar: {option.record.outside_the_bar}")
 
 
 if __name__ == "__main__":
