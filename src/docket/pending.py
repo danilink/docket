@@ -7,13 +7,16 @@ is queued and another when it is resolved, so the file is also the record of wha
 for how long.
 
 Unlike the check log, the queue holds the documents: it must, to read them later. That makes it
-data with an owner and a lifetime, not a log (lesson 11.5).
+data with an owner and a lifetime, not a log: once a note is resolved, its document is no longer
+needed, and `purge_documents` drops it after a while, keeping the line that says what happened
+(lesson 11.5).
 """
 
 import asyncio
 import hashlib
+import os
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Literal
 
@@ -63,6 +66,18 @@ def waiting(entries: list[Entry]) -> list[Queued]:
     return list(open_notes.values())
 
 
+def purge_documents(entries: list[Entry], now: datetime, keep: timedelta) -> list[Entry]:
+    """The entries without the documents of notes resolved more than `keep` ago. Their resolved
+    line stays: the record of what was decided and when, with no document in it. A note still
+    waiting keeps its document, whatever its age: it has not been read yet."""
+    resolved_at: dict[str, datetime] = {}
+    for entry in entries:
+        if isinstance(entry, Resolved):
+            resolved_at[entry.id] = entry.at
+    expired = {note for note, at in resolved_at.items() if now - at > keep}
+    return [entry for entry in entries if isinstance(entry, Resolved) or entry.id not in expired]
+
+
 @dataclass(frozen=True, slots=True)
 class PendingQueue:
     path: Path
@@ -92,3 +107,19 @@ class PendingQueue:
             return []
         lines = self.path.read_text(encoding="utf-8").splitlines()
         return [ENTRY.validate_json(line) for line in lines if line.strip()]
+
+    async def purge(self, now: datetime, keep: timedelta) -> int:
+        """Drops the documents `purge_documents` says, rewriting the file at once: a new file
+        replaces the old one, so a crash halfway leaves one or the other, never half. Returns
+        how many documents went."""
+        entries = await asyncio.to_thread(self._entries)
+        kept = purge_documents(entries, now, keep)
+        await asyncio.to_thread(self._rewrite, kept)
+        return len(entries) - len(kept)
+
+    def _rewrite(self, entries: list[Entry]) -> None:
+        temporary = self.path.with_suffix(self.path.suffix + ".tmp")
+        with temporary.open("w", encoding="utf-8") as file:
+            for entry in entries:
+                file.write(entry.model_dump_json() + "\n")
+        os.replace(temporary, self.path)
