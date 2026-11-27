@@ -31,6 +31,7 @@ Lo que decide es código; el modelo solo lee. De unas {{total_lines}} líneas de
 3. **Lo que sale del modelo se valida, y lo dudoso va a una persona.** Esquema estricto, reparación con límite, texto sospechoso, autocorrecciones del propio albarán (capítulos 3 y 10).
 4. **Se mide antes de cambiar y se vigila después.** Dataset dorado y puerta antes; registro sin contenido, sombra y canario después (capítulos 5 y 11).
 5. **Ningún albarán se pierde.** Lo que el modelo no leyó espera en una cola, y un modelo colgado no bloquea al resto (capítulo 11).
+6. **Una instalación incompleta no arranca.** El perfil de producción exige cada pieza, y un canario con respuesta conocida demuestra que el modelo lee antes del primer albarán (11.6).
 
 ## Lo que se deja para cuando pregunten
 
