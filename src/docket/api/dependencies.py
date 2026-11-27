@@ -9,6 +9,7 @@ from docket.check_log import ShadowRunner, Watch
 from docket.extraction import Extractor, Repairer
 from docket.intake import ImageReader
 from docket.matching import SkuMatcher
+from docket.pending import PendingQueue
 from docket.settings import Settings
 
 
@@ -72,3 +73,11 @@ def get_shadow(request: Request) -> ShadowRunner | None:
 
 
 ShadowDep = Annotated[ShadowRunner | None, Depends(get_shadow)]
+
+
+def get_pending(request: Request) -> PendingQueue | None:
+    pending: PendingQueue | None = request.app.state.pending
+    return pending
+
+
+PendingDep = Annotated[PendingQueue | None, Depends(get_pending)]

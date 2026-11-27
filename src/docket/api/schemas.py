@@ -164,13 +164,16 @@ class CheckDocumentRequest(BaseModel, frozen=True, extra="forbid"):
 
 
 class CheckResponse(BaseModel, frozen=True):
-    decision: Literal["accepted", "to_review", "refused"]
+    decision: Literal["accepted", "to_review", "refused", "queued"]
+    """`queued`: the model did not answer, and the note waits to be read (lesson 11.4)."""
     delivery_note: DeliveryNote | None
     comparison: tuple[MatchedLine, ...]
     reasons: tuple[str, ...]
     """Why a person must look at it: suspicious text, a repair, a SKU nobody ordered."""
     errors: tuple[str, ...]
     """Why no delivery note came out of it."""
+    pending_id: str | None = None
+    """Where a queued note waits; ask for its decision later with this id."""
 
 
 def to_check_response(outcome: Outcome) -> CheckResponse:
@@ -208,3 +211,15 @@ class HistoryQuestionResponse(BaseModel, frozen=True):
     answer: str
     sources: tuple[str, ...]
     """The incidents the answer comes from, for the person to check."""
+
+
+def queued_response(errors: tuple[str, ...], pending_id: str) -> CheckResponse:
+    """A note the model did not read, kept to be read later."""
+    return CheckResponse(
+        decision="queued",
+        delivery_note=None,
+        comparison=(),
+        reasons=(),
+        errors=errors,
+        pending_id=pending_id,
+    )

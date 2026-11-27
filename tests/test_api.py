@@ -21,6 +21,7 @@ from docket.images import render_text, system_font
 from docket.llm import FinetunedExtractor, LlmExtractor, LlmToolExtractor
 from docket.matching import CatalogMatcher, Matched
 from docket.ollama import OllamaStructuredExtractor
+from docket.reliability import GuardedExtractor
 from docket.settings import Settings
 from tests.conftest import MakeClient
 from tests.doubles import (
@@ -389,7 +390,8 @@ def test_with_extractor_native_the_api_uses_ollamas_constrained_chat(settings: S
 def test_an_extractor_that_can_repair_is_also_the_repairer(settings: Settings) -> None:
     app = create_app(settings.model_copy(update={"extractor": "tool"}))
 
-    assert app.state.repairer is app.state.extractor
+    assert isinstance(app.state.extractor, GuardedExtractor)
+    assert app.state.repairer is app.state.extractor.inner
 
 
 def test_an_extractor_that_cannot_repair_leaves_no_repairer(settings: Settings) -> None:

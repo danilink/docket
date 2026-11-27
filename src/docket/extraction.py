@@ -164,7 +164,8 @@ async def extract_and_repair(
         if attempt < attempts - 1:
             await sleep(wait)
 
-    return ReadError(line_number, (f"document: {reason} ({attempts} attempts)",)), 0
+    errors = (f"document: {reason} ({attempts} attempts)",)
+    return ReadError(line_number, errors, retryable=True), 0
 
 
 async def extract_batch(

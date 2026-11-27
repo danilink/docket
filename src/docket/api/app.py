@@ -38,7 +38,9 @@ from docket.ollama import (
     OllamaStructuredExtractor,
     model_digests,
 )
+from docket.pending import PendingQueue
 from docket.rag import Answer
+from docket.reliability import Breaker, GuardedExtractor
 from docket.retrieval import retrieve
 from docket.routing import Route, Router, build_router, parse_route_examples, route_question
 from docket.settings import Settings
@@ -181,6 +183,7 @@ def create_app(
     tracer: Tracer | None = None,
     check_log: CheckLog | None = None,
     shadow: ShadowRunner | None = None,
+    pending: PendingQueue | None = None,
 ) -> FastAPI:
     """Builds the application with its dependencies.
 
@@ -210,8 +213,15 @@ def create_app(
     app.state.matcher = matcher
     app.state.assistant = assistant
     app.state.settings = settings
-    app.state.extractor = extractor or build_extractor(settings, http_client)
-    app.state.repairer = app.state.extractor if isinstance(app.state.extractor, Repairer) else None
+    built = extractor or build_extractor(settings, http_client)
+    app.state.repairer = built if isinstance(built, Repairer) else None
+    app.state.extractor = built
+    if extractor is None and settings.breaker_failures > 0:
+        breaker = Breaker(settings.breaker_failures, settings.breaker_cooldown, time.monotonic)
+        app.state.extractor = GuardedExtractor(built, breaker)
+    if pending is None and settings.pending_queue is not None:
+        pending = PendingQueue(settings.pending_queue)
+    app.state.pending = pending
     app.state.viewer = viewer or build_viewer(settings, http_client)
     if check_log is None and settings.check_log is not None:
         check_log = JsonLinesLog(settings.check_log)

@@ -50,6 +50,8 @@ class ToReview:
 @dataclass(frozen=True, slots=True)
 class Refused:
     errors: tuple[str, ...]
+    retryable: bool = False
+    """Refused because the model did not answer, not because of the note (lesson 11.4)."""
 
 
 type Outcome = Accepted | ToReview | Refused
@@ -69,8 +71,8 @@ def decide(
     the repairs it took and whether two readings of its image disagreed (lesson 4.6). A pure
     function: every rule of the decision is here."""
     match reading:
-        case ReadError(errors=errors):
-            return Refused(errors)
+        case ReadError(errors=errors, retryable=retryable):
+            return Refused(errors, retryable)
         case DeliveryNote():
             comparison = tuple(compare(order, reading))
             reasons: list[str] = []

@@ -20,6 +20,9 @@ class ReadError:
 
     line_number: int
     errors: tuple[str, ...]
+    retryable: bool = False
+    """The model did not answer, after every attempt: the note is not at fault, and may be read
+    later (lesson 11.4)."""
 
 
 type Reading = DeliveryNote | ReadError
