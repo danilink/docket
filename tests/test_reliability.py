@@ -138,3 +138,17 @@ async def test_without_a_queue_it_is_refused_as_before(settings: Settings) -> No
 
     assert reply.status_code == 200
     assert reply.json()["decision"] == "refused"
+
+
+async def test_an_open_circuit_gives_up_at_once_without_waiting_between_attempts() -> None:
+    breaker = Breaker(1, 30, FakeClock())
+    breaker.failed()
+    sleep = FakeSleep()
+
+    reading = await extract_delivery_note(
+        GuardedExtractor(FailingExtractor([]), breaker), 1, NOTE, timeout=1, attempts=3, sleep=sleep
+    )
+
+    assert isinstance(reading, ReadError)
+    assert reading.retryable
+    assert sleep.waits == []

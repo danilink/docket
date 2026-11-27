@@ -64,7 +64,8 @@ class GuardedExtractor:
 
     async def __call__(self, text: str) -> str | CallFailure:
         if not self.breaker.allows():
-            return Unavailable("circuit open: the model failed too many times in a row")
+            reason = "circuit open: the model failed too many times in a row"
+            return Unavailable(reason, retry_now=False)
         try:
             reply = await self.inner(text)
         except asyncio.CancelledError:
