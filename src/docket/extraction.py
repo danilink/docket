@@ -157,6 +157,9 @@ async def extract_and_repair(
                     )
                 case Rejected(reason=rejected):
                     return ReadError(line_number, (f"document: {rejected}",)), 0
+                case Unavailable(reason=unavailable, retry_now=False):
+                    errors = (f"document: {unavailable}",)
+                    return ReadError(line_number, errors, retryable=True), 0
                 case Unavailable(reason=unavailable, retry_after=asked):
                     reason = unavailable
                     if asked is not None:

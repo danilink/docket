@@ -154,6 +154,9 @@ class Unavailable:
     reason: str
     retry_after: float | None = None
     """Seconds the provider asks to wait before trying again, if it said so."""
+    retry_now: bool = True
+    """False when trying again right away is pointless, like with an open circuit breaker
+    (lesson 11.4): the note gives up its attempts at once and waits elsewhere."""
 
 
 @dataclass(frozen=True, slots=True)
