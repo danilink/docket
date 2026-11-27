@@ -10,7 +10,7 @@ changed. The version is a short hash of all of it, the same idea as the run conf
 import hashlib
 import json
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from docket import llm
 from docket.runs import text_digest
@@ -23,12 +23,19 @@ class ExtractorVersion:
     model: str
     parts: Mapping[str, str]
     """The digest of each text the extractor sends besides the document."""
+    weights: str = ""
+    """The digest of the model's weights, when the server tells it (lesson 11.3 exercise)."""
 
     @property
     def id(self) -> str:
         """12 hex characters that change when the kind, the model or any part changes."""
         content = json.dumps(
-            {"kind": self.kind, "model": self.model, "parts": dict(sorted(self.parts.items()))},
+            {
+                "kind": self.kind,
+                "model": self.model,
+                "weights": self.weights,
+                "parts": dict(sorted(self.parts.items())),
+            },
             sort_keys=True,
         )
         return hashlib.sha256(content.encode("utf-8")).hexdigest()[:12]
@@ -57,3 +64,11 @@ def extractor_parts(kind: str) -> dict[str, str]:
 
 def extractor_version(kind: str, model: str) -> ExtractorVersion:
     return ExtractorVersion(kind, model, extractor_parts(kind))
+
+
+def with_weights(version: ExtractorVersion, digests: Mapping[str, str] | None) -> ExtractorVersion:
+    """The version with the digest of its model's weights, if the server told it; "unknown" if
+    the server answered without it, so that a record never passes off a guess as a version."""
+    if digests is None:
+        return version
+    return replace(version, weights=digests.get(version.model, "unknown"))
