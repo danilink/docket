@@ -16,7 +16,7 @@ this, outside the golden dataset, that any model fit for Docket reads right.
 """
 
 import asyncio
-from collections.abc import Sequence
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -149,3 +149,17 @@ async def readiness(
         traces,
         weights_check(version),
     ]
+
+
+async def keep_checking(
+    run: Callable[[], Awaitable[Check]],
+    store: Callable[[Check], None],
+    every: float,
+    sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
+) -> None:
+    """Runs a check every `every` seconds and stores its result, until cancelled (lesson 11.6
+    exercise). A model can go wrong hours after the start: a canary read only once would go on
+    saying it was fine."""
+    while True:
+        await sleep(every)
+        store(await run())

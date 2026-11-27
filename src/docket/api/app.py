@@ -1,5 +1,6 @@
 """The application factory."""
 
+import asyncio
 import time
 from collections.abc import AsyncGenerator, Awaitable, Callable
 from contextlib import AbstractAsyncContextManager, AsyncExitStack, asynccontextmanager
@@ -40,7 +41,13 @@ from docket.ollama import (
 )
 from docket.pending import PendingQueue
 from docket.rag import Answer
-from docket.readiness import Check, ConfigurationError, canary, production_problems
+from docket.readiness import (
+    Check,
+    ConfigurationError,
+    canary,
+    keep_checking,
+    production_problems,
+)
 from docket.reliability import Breaker, GuardedExtractor
 from docket.retrieval import retrieve
 from docket.routing import Route, Router, build_router, parse_route_examples, route_question
@@ -304,15 +311,32 @@ def with_canary(
     lifespan: Callable[[FastAPI], AbstractAsyncContextManager[None]], settings: Settings
 ) -> Callable[[FastAPI], AbstractAsyncContextManager[None]]:
     """The lifespan, after reading the canary note with the live extractor: `/ready` says what
-    it got (lesson 11.6). It runs before the app takes any note."""
+    it got (lesson 11.6). It runs before the app takes any note, and again every
+    `canary_every` seconds while the app runs (lesson 11.6 exercise)."""
 
     @asynccontextmanager
     async def checked(app: FastAPI) -> AsyncGenerator[None]:
-        app.state.canary = await canary(
-            app.state.extractor, timeout=settings.timeout, attempts=settings.attempts
-        )
-        async with lifespan(app):
-            yield
+        async def read_canary() -> Check:
+            return await canary(
+                app.state.extractor, timeout=settings.timeout, attempts=settings.attempts
+            )
+
+        def store(check: Check) -> None:
+            app.state.canary = check
+
+        store(await read_canary())
+        async with asyncio.TaskGroup() as group:
+            again = (
+                None
+                if settings.canary_every is None
+                else group.create_task(keep_checking(read_canary, store, settings.canary_every))
+            )
+            try:
+                async with lifespan(app):
+                    yield
+            finally:
+                if again is not None:
+                    again.cancel()
 
     return checked
 
