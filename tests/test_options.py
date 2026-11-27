@@ -3,7 +3,14 @@ from pathlib import Path
 import pytest
 
 from docket.metrics import Scorecard, wilson
-from docket.options import DECISIONS, DecisionRecord, Option, reference_of, shortfalls
+from docket.options import (
+    DECISIONS,
+    DecisionRecord,
+    Option,
+    decision_problems,
+    reference_of,
+    shortfalls,
+)
 
 CANDIDATES = Path(__file__).parent.parent / "evals" / "candidates"
 
@@ -54,3 +61,16 @@ def test_every_decision_in_the_repository_has_its_run() -> None:
     records = DECISIONS.validate_json((CANDIDATES / "decisions.json").read_text())
 
     assert all((CANDIDATES / record.run).exists() for record in records)
+
+
+def test_a_rejected_option_that_clears_the_bar_needs_a_reason_outside_it() -> None:
+    good = option("good", "rejected", card(16, 0, 1.0))
+    licensed = Option(
+        good.record.model_copy(update={"outside_the_bar": "its licence forbids commercial use"}),
+        good.card,
+    )
+
+    assert decision_problems([LFM3, SMALL]) == ()
+    assert len(decision_problems([LFM3, good])) == 1
+    assert decision_problems([LFM3, licensed]) == ()
+    assert decision_problems([SMALL]) == ("exactly one option must be adopted, not 0",)

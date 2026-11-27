@@ -1,6 +1,23 @@
 [
- {"option": "lfm3, prompt and delivery note tool", "run": "lfm3-tool.json", "verdict": "adopted",
-  "reason": "the reference: no silent error on the golden text notes, and the best reading of the tools measured", "lesson": "3.3, 5.5"},
- {"option": "docket-extractor (SmolLM2-360M fine-tuned, q8_0)", "run": "docket-extractor-q8.json", "verdict": "rejected",
-  "reason": "six times faster, but two silent errors on the golden dataset", "lesson": "10.6"}
+ {
+  "option": "lfm3, prompt and delivery note tool",
+  "run": "lfm3-tool.json",
+  "verdict": "adopted",
+  "reason": "the reference: no silent error on the golden text notes, and the best reading of the tools measured",
+  "lesson": "3.3, 5.5"
+ },
+ {
+  "option": "SmolLM2-360M + lora-r16-v2, readings recorded in its container",
+  "run": "lora-r16-v2-replay.json",
+  "verdict": "rejected",
+  "reason": "15/19 exact, but a silent error on text/lowercase; and a replay measures no speed",
+  "lesson": "10.5"
+ },
+ {
+  "option": "docket-extractor (SmolLM2-360M fine-tuned, q8_0)",
+  "run": "docket-extractor-q8.json",
+  "verdict": "rejected",
+  "reason": "six times faster, but two silent errors on the golden dataset",
+  "lesson": "10.6"
+ }
 ]
