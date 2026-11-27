@@ -23,6 +23,7 @@ def show(name: str, window: Window) -> None:
     )
     print(f"    {rates}")
     print(f"    reasons: {reasons}")
+    print(f"    accepted with a surplus: {window.surplus.hits} ({window.surplus.rate:.0%})")
 
 
 def truth(log: Path) -> str:

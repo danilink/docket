@@ -22,6 +22,7 @@ from datetime import datetime
 
 from pydantic import BaseModel
 
+from docket.comparison import Surplus
 from docket.intake import Accepted, Outcome, Refused, ToReview
 from docket.metrics import Decision, Proportion, wilson
 
@@ -37,6 +38,9 @@ class CheckRecord(BaseModel, frozen=True, extra="forbid"):
     reasons: tuple[str, ...] = ()
     """The kind of each reason, without its details."""
     seconds: float
+    surplus: bool = False
+    """Accepted with more units than ordered of some article: where a misread quantity hides,
+    because a surplus needs no claim (lesson 11.2 exercise)."""
 
 
 def reason_kind(reason: str) -> str:
@@ -47,8 +51,11 @@ def reason_kind(reason: str) -> str:
 def record_of(outcome: Outcome, *, model: str, at: datetime, seconds: float) -> CheckRecord:
     """The record of one note checked."""
     match outcome:
-        case Accepted():
-            return CheckRecord(at=at, model=model, decision="accepted", seconds=seconds)
+        case Accepted(comparison=comparison):
+            surplus = any(isinstance(result, Surplus) for result in comparison)
+            return CheckRecord(
+                at=at, model=model, decision="accepted", seconds=seconds, surplus=surplus
+            )
         case ToReview(reasons=reasons):
             kinds = tuple(reason_kind(reason) for reason in reasons)
             return CheckRecord(
@@ -72,6 +79,8 @@ class Window:
     reasons: dict[str, Proportion]
     """Notes with each kind of reason, out of every note."""
     median_seconds: float
+    surplus: Proportion
+    """Notes accepted with a surplus, out of every note."""
 
 
 def summarize(records: Sequence[CheckRecord]) -> Window:
@@ -87,6 +96,7 @@ def summarize(records: Sequence[CheckRecord]) -> Window:
         decisions={decision: wilson(decisions[decision], total) for decision in DECISIONS},
         reasons={kind: wilson(count, total) for kind, count in sorted(reasons.items())},
         median_seconds=seconds[total // 2] if seconds else 0.0,
+        surplus=wilson(sum(1 for record in records if record.surplus), total),
     )
 
 
@@ -125,6 +135,10 @@ def changes(before: Window, after: Window, *, slower: float = 1.5) -> tuple[Chan
         now = after.reasons.get(kind, wilson(0, after.notes))
         if moved(then, now):
             found.append(Change(describe_rate(f"reason {kind!r}", then, now)))
+    if moved(before.surplus, after.surplus):
+        found.append(
+            Change(describe_rate("accepted with a surplus", before.surplus, after.surplus))
+        )
     if before.median_seconds and after.median_seconds:
         ratio = after.median_seconds / before.median_seconds
         if ratio >= slower or ratio <= 1 / slower:
