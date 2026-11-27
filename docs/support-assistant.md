@@ -51,6 +51,10 @@ Sobre 7 documentos de Docket (3 514 palabras, 43 fragmentos), 16 preguntas etiqu
 | negativas con el fragmento correcto delante | 1 |
 | tokens por respuesta (mediana) | 654 de entrada, 94 de salida |
 | segundos por respuesta con el modelo del curso (mediana) | 9,6 |
+| respuestas sin cita o con una cita que no recibió | 2 de 16 |
+| respuestas cortadas por el límite de 300 tokens de salida | 2 |
+
+Las respuestas sin cita del prototipo son las que se cortaron: el prompt pedía la cita al final, y el límite se la llevó. En el diseño, la cita va primero.
 
 La similitud del mejor fragmento no separa las preguntas sin respuesta de las que sí la tienen: decir "no lo sé" lo decide el modelo con los fragmentos delante, y se comprueba con el dorado.
 

@@ -51,6 +51,10 @@ Sobre {{documents}} documentos de Docket ({{words}} palabras, {{chunks}} fragmen
 | negativas con el fragmento correcto delante | {{false_refusals}} |
 | tokens por respuesta (mediana) | {{median_input}} de entrada, {{median_output}} de salida |
 | segundos por respuesta con el modelo del curso (mediana) | {{median_seconds}} |
+| respuestas sin cita o con una cita que no recibió | {{citation_problems}} de {{questions}} |
+| respuestas cortadas por el límite de 300 tokens de salida | {{truncated}} |
+
+Las respuestas sin cita del prototipo son las que se cortaron: el prompt pedía la cita al final, y el límite se la llevó. En el diseño, la cita va primero.
 
 La similitud del mejor fragmento no separa las preguntas sin respuesta de las que sí la tienen: decir "no lo sé" lo decide el modelo con los fragmentos delante, y se comprueba con el dorado.
 
