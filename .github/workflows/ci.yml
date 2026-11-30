@@ -8,9 +8,28 @@ on:
 jobs:
   check:
     runs-on: ubuntu-latest
+    # The integration tests need Docket's Postgres with pgvector, as in infra/docker-compose.yml.
+    services:
+      db:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_USER: docket
+          POSTGRES_PASSWORD: docket
+          POSTGRES_DB: docket
+        ports:
+          - 5434:5432
+        options: >-
+          --health-cmd "pg_isready -U docket -d docket"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 20
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
+      # infra/initdb creates the test database locally; a service container cannot mount it.
+      - run: psql postgresql://docket:docket@localhost:5434/docket -f infra/initdb/01-test-database.sql
+      # The handwritten notes (lesson 4.5) need a handwriting font: on Linux, Comic Neue.
+      - run: sudo apt-get update -q && sudo apt-get install -y -q fonts-comic-neue
       - run: uv sync --locked
       - run: uv run ruff format --check .
       - run: uv run ruff check .

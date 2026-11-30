@@ -79,6 +79,17 @@ def test_old_resolved_notes_lose_their_documents_and_keep_their_record() -> None
     assert [entry.id for entry in waiting(kept)] == ["open"]
 
 
+def test_a_note_queued_again_after_it_was_resolved_keeps_its_document() -> None:
+    first = Queued(id="note", at=AT, document="albarán", order=ORDER)
+    again = Queued(id="note", at=AT + timedelta(days=40), document="albarán", order=ORDER)
+    entries = [first, Resolved(id="note", at=AT, decision="accepted"), again]
+
+    kept = purge_documents(entries, AT + timedelta(days=41), keep=timedelta(days=30))
+
+    assert [entry for entry in kept if isinstance(entry, Queued)] == [again]
+    assert waiting(kept) == [again]
+
+
 async def test_the_purge_rewrites_the_file_at_once(tmp_path: Path) -> None:
     queue = PendingQueue(tmp_path / "pending.jsonl")
     note = await queue.add("Conductor: Andrés Molina", ORDER, AT)
