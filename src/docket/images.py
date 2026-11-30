@@ -130,7 +130,7 @@ def trim_margins(image: Image, padding: int = 20) -> Image:
 HANDWRITING_FONTS: tuple[Path, ...] = (
     Path("/System/Library/Fonts/Supplemental/Bradley Hand Bold.ttf"),
     Path("/System/Library/Fonts/Noteworthy.ttc"),
-    Path("/usr/share/fonts/truetype/comic-neue/ComicNeue-Regular.ttf"),
+    Path("/usr/share/fonts/opentype/comic-neue/ComicNeue-Regular.otf"),  # Debian, Ubuntu
     Path("C:/Windows/Fonts/segoepr.ttf"),
 )
 """Fonts that look written by hand, in the usual places (lesson 4.5)."""
