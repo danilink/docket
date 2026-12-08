@@ -9,6 +9,9 @@ authors = [
 requires-python = ">=3.13"
 dependencies = [
     "anthropic>=2.8.0",
+    # 48.0.1 is the last release with a wheel for Intel Macs (it comes with mcp): newer ones
+    # build from source against Homebrew's OpenSSL and break when Homebrew moves it.
+    "cryptography==48.0.1",
     "fastapi[standard]>=0.163.0",
     "httpx>=0.28.1",
     "httpx2>=2.16.2",
