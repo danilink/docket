@@ -33,6 +33,14 @@ from docket.llm import (
     few_shot,
 )
 from docket.rag import Answer, answer_schema, incidents_block, parse_answer
+from docket.search import (
+    RELEVANCE_PROMPT,
+    RELEVANCE_SCHEMA,
+    RERANK_PROMPT,
+    parse_ranking,
+    parse_relevance,
+    rerank_schema,
+)
 
 
 def chat_request(
@@ -278,3 +286,70 @@ class OllamaAnswerer:
         if not isinstance(reply, str):
             return reply
         return parse_answer(reply)
+
+
+@dataclass(frozen=True, slots=True)
+class OllamaReranker:
+    """Reads the candidates with the question and keeps, in order, at most `keep` of those
+    that are about it (lesson 9.7). One call for all of them: a listwise reranker. The reply
+    can only name candidates, because Ollama enforces the schema."""
+
+    client: httpx2.AsyncClient
+    model: str
+    keep: int = 5
+    max_tokens: int = 300
+
+    async def __call__(
+        self, question: str, incidents: Sequence[Incident]
+    ) -> list[str] | CallFailure:
+        if not incidents:
+            return []
+        ids = [item.id for item in incidents]
+        body = {
+            "model": self.model,
+            "messages": [
+                {"role": "system", "content": RERANK_PROMPT},
+                {
+                    "role": "user",
+                    "content": f"Pregunta: {question}\n\n{incidents_block(incidents)}",
+                },
+            ],
+            "format": rerank_schema(ids),
+            "stream": False,
+            "think": False,
+            "options": {"num_predict": self.max_tokens},
+        }
+        reply = await post_chat(self.client, body, self.max_tokens)
+        if not isinstance(reply, str):
+            return reply
+        return parse_ranking(reply, ids, self.keep)
+
+
+@dataclass(frozen=True, slots=True)
+class OllamaRelevance:
+    """Whether one incident is about a question: a yes or a no, in a shape Ollama enforces
+    (lesson 9.7 exercise)."""
+
+    client: httpx2.AsyncClient
+    model: str
+    max_tokens: int = 50
+
+    async def __call__(self, question: str, incident: Incident) -> bool | CallFailure:
+        body = {
+            "model": self.model,
+            "messages": [
+                {"role": "system", "content": RELEVANCE_PROMPT},
+                {
+                    "role": "user",
+                    "content": f"Pregunta: {question}\n\n{incidents_block([incident])}",
+                },
+            ],
+            "format": RELEVANCE_SCHEMA,
+            "stream": False,
+            "think": False,
+            "options": {"num_predict": self.max_tokens},
+        }
+        reply = await post_chat(self.client, body, self.max_tokens)
+        if not isinstance(reply, str):
+            return reply
+        return parse_relevance(reply)
