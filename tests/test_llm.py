@@ -248,10 +248,13 @@ async def test_a_stop_sequence_cuts_the_reply(settings: Settings) -> None:
     assert "3." not in text_of(message)
 
 
-def status_error(code: int, headers: dict[str, str] | None = None) -> APIStatusError:
+def status_error(
+    code: int, headers: dict[str, str] | None = None, error_code: str | None = None
+) -> APIStatusError:
     request = httpx2.Request("POST", "http://model/v1/messages")
     response = httpx2.Response(code, request=request, headers=headers)
-    return APIStatusError("boom", response=response, body=None)
+    body = None if error_code is None else {"error": {"details": {"error_code": error_code}}}
+    return APIStatusError("boom", response=response, body=body)
 
 
 @pytest.mark.parametrize(
@@ -262,6 +265,11 @@ def status_error(code: int, headers: dict[str, str] | None = None) -> APIStatusE
         pytest.param(status_error(404), Rejected, id="404 not found"),
         pytest.param(status_error(408), Unavailable, id="408 timeout"),
         pytest.param(status_error(429), Unavailable, id="429 rate limit"),
+        pytest.param(
+            status_error(429, error_code="enforced_spend_limit_reached"),
+            Rejected,
+            id="429 spend limit",
+        ),
         pytest.param(status_error(500), Unavailable, id="500 server error"),
         pytest.param(status_error(529), Unavailable, id="529 overloaded"),
         pytest.param(

@@ -188,14 +188,26 @@ def error_message(error: APIStatusError) -> str:
             return error.message
 
 
+PERMANENT_CODES = frozenset({"enforced_spend_limit_reached"})
+"""`error.details.error_code` values that no retry fixes, whatever the status says.
+
+Claude answers a reached monthly spend limit with a 429, the status of a rate limit,
+and without `retry-after`: it keeps failing until the limit is raised. Ollama sends
+no codes, so with it this set never matches.
+"""
+
+
 def classify(error: APIError) -> CallFailure:
     """Turns an SDK error into a Docket value: retryable or not.
 
     It follows the same rule as the SDK's own retries: connection problems,
     timeouts, 408, 409, 429 and 5xx are worth retrying; any other error is not.
+    Except a code in PERMANENT_CODES: a cause that time will not fix soon.
     """
     if isinstance(error, APIStatusError):
         reason = f"{error.status_code}: {error_message(error)}"
+        if error.error_code in PERMANENT_CODES:
+            return Rejected(reason)
         if error.status_code in RETRYABLE_STATUS or error.status_code >= 500:
             return Unavailable(reason, retry_after(error.response.headers.get("retry-after")))
         return Rejected(reason)
