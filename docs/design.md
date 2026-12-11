@@ -31,9 +31,10 @@ Lo que decide es código; el modelo solo lee. De unas 11 200 líneas de código,
 | Cifra | Valor | Fuente |
 |---|---|---|
 | golden dataset | 71 cases: 19 text, 52 PDFs and photos | `golden/cases.jsonl` (-) |
-| read exactly (text) | 15/19 (79%, 57%-91%) | `evals/baseline.json` (lfm3:1.7b-q4_K_M, 2026-11-22) |
-| silent errors (text) | 0/19 (0%, 0%-17%) | `evals/baseline.json` (lfm3:1.7b-q4_K_M, 2026-11-22) |
-| seconds per note (text) | 6.3 | `evals/baseline.json` (lfm3:1.7b-q4_K_M, 2026-11-22) |
+| read exactly (text) | 13/19 (68%, 46%-85%) | `evals/baseline.json` (lfm3:1.7b-q4_K_M, 2026-12-11) |
+| silent errors (text) | 0/19 (0%, 0%-17%) | `evals/baseline.json` (lfm3:1.7b-q4_K_M, 2026-12-11) |
+| seconds per note (text) | 7.4 | `evals/baseline.json` (lfm3:1.7b-q4_K_M, 2026-12-11) |
+| model calls and tokens per note (text) | 1.2 calls, 506 in, 95 out | `evals/baseline.json` (lfm3:1.7b-q4_K_M, 2026-12-11) |
 | read exactly (every kind) | 49/71 (69%, 58%-79%) | `evals/baseline-full.json` (lfm3:1.7b-q4_K_M, 2026-11-23) |
 | silent errors (every kind) | 1/71 (1%, 0%-8%) | `evals/baseline-full.json` (lfm3:1.7b-q4_K_M, 2026-11-23) |
 | seconds per note (every kind) | 22.9 | `evals/baseline-full.json` (lfm3:1.7b-q4_K_M, 2026-11-23) |
