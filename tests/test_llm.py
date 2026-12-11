@@ -229,9 +229,9 @@ async def test_each_turn_resends_everything_before_it(settings: Settings) -> Non
     history = continue_conversation(history, first_reply, "¿Cómo me llamo?")
     second = await converse(client, settings.model, history, max_tokens=30)
 
-    assert (
-        second.usage.input_tokens > first_reply.usage.input_tokens + first_reply.usage.output_tokens
-    )
+    first_sent = first_reply.usage.input_tokens + (first_reply.usage.cache_read_input_tokens or 0)
+    second_sent = second.usage.input_tokens + (second.usage.cache_read_input_tokens or 0)
+    assert second_sent > first_sent + first_reply.usage.output_tokens
 
 
 @pytest.mark.llm
