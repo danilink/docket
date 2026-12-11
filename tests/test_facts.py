@@ -28,10 +28,17 @@ def test_the_facts_are_what_the_versioned_run_says() -> None:
 
 def test_a_run_that_metered_its_calls_also_gives_its_tokens() -> None:
     full = RunRecord.model_validate_json((ROOT / "evals" / "baseline-full.json").read_text())
-    text = RunRecord.model_validate_json((ROOT / "evals" / "baseline.json").read_text())
+    unmetered = full.model_copy(
+        update={
+            "cases": tuple(
+                case.model_copy(update={"calls": 0, "input_tokens": 0, "output_tokens": 0})
+                for case in full.cases
+            )
+        }
+    )
 
     assert any("tokens" in fact.name for fact in extractor_facts(full, CASES, "full"))
-    assert not any("tokens" in fact.name for fact in extractor_facts(text, CASES, "text"))
+    assert not any("tokens" in fact.name for fact in extractor_facts(unmetered, CASES, "full"))
 
 
 def test_the_golden_dataset_and_the_agent_have_their_facts() -> None:
