@@ -55,3 +55,7 @@ src/docket/
 ```
 
 Imports point inwards: the edge knows the application and the domain; the domain knows nobody.
+
+## License
+
+MIT: see [LICENSE](LICENSE).
