@@ -269,6 +269,10 @@ class OllamaAnswerer:
     max_tokens: int = 400
 
     async def __call__(self, question: str, incidents: Sequence[Incident]) -> Answer | CallFailure:
+        if not incidents:
+            # Nothing to cite: the schema would allow no citation at all, and Ollama 0.40.26
+            # rejects an empty enum with a 400. Nothing retrieved is "not found", without a call.
+            return Answer(found=False, text="", citations=())
         body = {
             "model": self.model,
             "messages": [

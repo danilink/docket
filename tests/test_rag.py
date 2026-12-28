@@ -98,6 +98,16 @@ async def test_the_answerer_sends_the_question_the_incidents_and_the_schema() ->
     assert "¿Algún palé roto?" in json.dumps(bodies[0], ensure_ascii=False)
 
 
+async def test_with_nothing_retrieved_the_answerer_says_not_found_without_a_call() -> None:
+    def reply(request: httpx2.Request) -> httpx2.Response:
+        raise AssertionError("the model must not be called")
+
+    client = httpx2.AsyncClient(base_url="http://ollama", transport=httpx2.MockTransport(reply))
+    answer = await OllamaAnswerer(client, "m")("¿Algún palé roto?", [])
+
+    assert answer == Answer(found=False, text="", citations=())
+
+
 def test_a_faithful_answer_is_shown_with_its_sources() -> None:
     answer = Answer(found=True, text="Faltaron 12 de 40.", citations=("INC-1",))
 
