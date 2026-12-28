@@ -1,7 +1,8 @@
 """One retrieval, a reranked retrieval and an agent that searches, on the same questions
-(lesson 9.7).
+(lesson 9.7); and a retrieval by words alone, with no embeddings, to see what each layer adds
+(lesson 12.4).
 
-Usage: uv run python scripts/compare_search.py --runs 3 [--way oneshot|rerank|agent ...]
+Usage: uv run python scripts/compare_search.py --runs 3 [--way oneshot|rerank|agent|words ...]
 
 The questions about incidents of history/questions.jsonl, graded by their labels as in lesson
 8.5: an answer is right if it passes the checks and cites only relevant incidents, or says
@@ -12,7 +13,7 @@ unstable questions, the seconds per answer and the calls to the chat model.
 import argparse
 import asyncio
 import time
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -20,17 +21,17 @@ import httpx2
 import psycopg
 
 from docket.assistant_eval import QuestionScore, grade_incidents, overall, unstable
-from docket.history import History
+from docket.history import History, Incident
 from docket.incident_index import IncidentIndex
 from docket.llm import CallFailure, create_client
 from docket.ollama import OllamaAnswerer, OllamaEmbedder, OllamaReranker
 from docket.rag import Answer, answer_problems
-from docket.retrieval import keyword_hits, merge_hits, parse_questions, retrieve
+from docket.retrieval import keyword_hits, keywords, merge_hits, parse_questions, retrieve
 from docket.search import SearchAnswer, SearchTools, answer_reranked, search_answer
 from docket.settings import Settings
 
 ROOT = Path(__file__).parent.parent / "history"
-WAYS = ("oneshot", "rerank", "agent")
+WAYS = ("oneshot", "rerank", "agent", "words")
 
 
 @dataclass(frozen=True, slots=True)
@@ -80,6 +81,13 @@ async def main() -> None:
             found = await nearest(question, 5)
             return graded(await answerer(question, [by_id[item] for item in found]), 1)
 
+        async def words(question: str) -> Attempt:
+            found = by_words(question, incidents, 5)
+            if not found:
+                # No word in common: nothing to answer with, and no call, as in answer_reranked.
+                return graded(Answer(found=False, text="", citations=()), 0)
+            return graded(await answerer(question, [by_id[item] for item in found]), 1)
+
         async def rerank(question: str) -> Attempt:
             pool = merge_hits(await nearest(question, 10), keyword_hits(question, incidents))
             answer = await answer_reranked(
@@ -98,6 +106,7 @@ async def main() -> None:
             "oneshot": oneshot,
             "rerank": rerank,
             "agent": agent,
+            "words": words,
         }
         for name in args.way or WAYS:
             scores: list[QuestionScore] = []
@@ -127,6 +136,17 @@ async def main() -> None:
                 f"{calls / answers:.1f} chat calls an answer",
                 flush=True,
             )
+
+
+def by_words(question: str, incidents: Sequence[Incident], k: int) -> list[str]:
+    """The `k` incidents that share the most keywords with the question, like a grep: no
+    embeddings and no index, only the letters of the text."""
+    wanted = keywords(question)
+    counts = {
+        incident.id: sum(word in incident.text.lower() for word in wanted) for incident in incidents
+    }
+    hits = [incident for incident, count in counts.items() if count > 0]
+    return sorted(hits, key=lambda incident: -counts[incident])[:k]
 
 
 def describe(attempt: Attempt, relevant: tuple[str, ...]) -> str:
