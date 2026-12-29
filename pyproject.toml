@@ -14,7 +14,7 @@ dependencies = [
     # 48.0.1 is the last release with a wheel for Intel Macs (it comes with mcp): newer ones
     # build from source against Homebrew's OpenSSL and break when Homebrew moves it.
     "cryptography==48.0.1",
-    "fastapi[standard]>=0.170.1",
+    "fastapi[standard]>=0.170.2",
     "httpx>=0.29.0",
     "httpx2>=2.18.4",
     "mcp==2.4.1",
