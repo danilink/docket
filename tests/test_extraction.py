@@ -1,0 +1,131 @@
+from collections.abc import Iterator
+
+import pytest
+
+from docket.batch import ReadError, summarize_async
+from docket.documents import DeliveryNote, Sku
+from docket.extraction import extract_batch, extract_delivery_note
+from tests.doubles import CountingExtractor, FakeSleep, InstantExtractor, UnresponsiveExtractor
+
+SCREW = Sku("screw-m6")
+TIMEOUT = 0.01
+
+
+def delivery_note(number: int) -> str:
+    return (
+        f'{{"reference": "alb-{number}", "lines": [{{"sku": "screw-m6", "quantity": {number}}}]}}'
+    )
+
+
+async def test_extract_delivery_note_returns_the_delivery_note() -> None:
+    reading = await extract_delivery_note(InstantExtractor(), 1, delivery_note(20), timeout=TIMEOUT)
+
+    assert isinstance(reading, DeliveryNote)
+    assert reading.reference == "ALB-20"
+
+
+async def test_if_the_extractor_does_not_answer_in_time_it_is_an_error() -> None:
+    extractor = UnresponsiveExtractor(failures=1)
+
+    reading = await extract_delivery_note(extractor, 7, delivery_note(20), timeout=TIMEOUT)
+
+    assert isinstance(reading, ReadError)
+    assert reading.line_number == 7
+    assert "no reply" in reading.errors[0]
+    assert extractor.calls == 1
+
+
+async def test_with_two_attempts_it_recovers_from_a_timeout() -> None:
+    extractor = UnresponsiveExtractor(failures=1)
+
+    reading = await extract_delivery_note(
+        extractor, 1, delivery_note(20), timeout=TIMEOUT, attempts=2
+    )
+
+    assert isinstance(reading, DeliveryNote)
+    assert extractor.calls == 2
+
+
+@pytest.mark.parametrize(
+    ("failures", "waits"),
+    [
+        pytest.param(0, [], id="answers first time"),
+        pytest.param(1, [1.0], id="one failure"),
+        pytest.param(3, [1.0, 2.0, 4.0], id="three failures"),
+        pytest.param(4, [1.0, 2.0, 4.0], id="all fail"),
+    ],
+)
+async def test_between_attempts_the_wait_doubles_each_time(
+    failures: int, waits: list[float]
+) -> None:
+    sleep = FakeSleep()
+
+    await extract_delivery_note(
+        UnresponsiveExtractor(failures),
+        1,
+        delivery_note(20),
+        timeout=TIMEOUT,
+        attempts=4,
+        backoff=1.0,
+        sleep=sleep,
+    )
+
+    assert sleep.waits == waits
+
+
+async def test_extract_batch_keeps_order_and_line_number() -> None:
+    lines = [delivery_note(1), "this is not JSON", delivery_note(3)]
+
+    readings = [
+        reading
+        async for reading in extract_batch(
+            InstantExtractor(), lines, concurrency=2, timeout=TIMEOUT
+        )
+    ]
+
+    assert isinstance(readings[0], DeliveryNote)
+    assert isinstance(readings[1], ReadError)
+    assert isinstance(readings[2], DeliveryNote)
+    assert readings[0].reference == "ALB-1"
+    assert readings[1].line_number == 2
+    assert readings[2].reference == "ALB-3"
+
+
+async def test_extract_batch_does_not_exceed_the_given_concurrency() -> None:
+    extractor = CountingExtractor()
+    lines = [delivery_note(number) for number in range(1, 11)]
+
+    readings = [
+        reading async for reading in extract_batch(extractor, lines, concurrency=3, timeout=TIMEOUT)
+    ]
+
+    assert len(readings) == 10
+    assert extractor.maximum == 3
+
+
+async def test_extract_batch_only_reads_the_lines_it_needs() -> None:
+    extractor = InstantExtractor()
+
+    def exploding_lines() -> Iterator[str]:
+        yield delivery_note(1)
+        yield delivery_note(2)
+        raise AssertionError("one line too many was read")
+
+    readings = extract_batch(extractor, exploding_lines(), concurrency=2, timeout=TIMEOUT)
+    first_reply = await anext(readings)
+    await readings.aclose()
+
+    assert isinstance(first_reply, DeliveryNote)
+    assert len(extractor.calls) == 2
+
+
+async def test_summarize_async_accumulates_like_summarize() -> None:
+    lines = [delivery_note(20), "this is not JSON", delivery_note(5)]
+
+    summary = await summarize_async(
+        extract_batch(InstantExtractor(), lines, concurrency=2, timeout=TIMEOUT)
+    )
+
+    assert summary.valid == 2
+    assert [error.line_number for error in summary.errors] == [2]
+    assert summary.units == {SCREW: 25}

@@ -10,4 +10,7 @@ wheels/
 .venv
 
 # Datos generados
-albaranes.jsonl
+delivery_notes.jsonl
+
+# Datos de cobertura
+.coverage

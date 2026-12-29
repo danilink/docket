@@ -43,9 +43,9 @@ pythonVersion = "3.13"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "-ra --strict-markers -m 'not lento'"
+addopts = "-ra --strict-markers -m 'not slow'"
 markers = [
-    "lento: tarda más de un segundo; se ejecuta con -m lento",
+    "slow: takes more than a second; run with -m slow",
 ]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
