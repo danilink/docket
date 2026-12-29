@@ -19,7 +19,7 @@ dependencies = [
 docket = "docket:main"
 
 [tool.fastapi]
-entrypoint = "docket.api.principal:app"
+entrypoint = "docket.api.main:app"
 
 [build-system]
 requires = ["uv_build>=0.13.8,<0.14.0"]
@@ -49,10 +49,10 @@ pythonVersion = "3.13"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "-ra --strict-markers -m 'not lento and not modelo'"
+addopts = "-ra --strict-markers -m 'not slow and not llm'"
 markers = [
-    "lento: tarda más de un segundo; se ejecuta con -m lento",
-    "modelo: llama a un modelo de lenguaje real; se ejecuta con -m modelo",
+    "slow: takes more than a second; run with -m slow",
+    "llm: calls a real language model; run with -m llm",
 ]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"

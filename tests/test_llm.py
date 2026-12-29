@@ -1,35 +1,35 @@
 import pytest
 from anthropic.types import Message
 
-from docket.ajustes import Ajustes
-from docket.llm import configurar_razonamiento, cortada, crear_cliente, preguntar, texto_de
+from docket.llm import ask, create_client, text_of, thinking_config, truncated
+from docket.settings import Settings
 
 
-def test_crear_cliente_apunta_a_la_direccion_indicada() -> None:
-    cliente = crear_cliente("http://localhost:11434", "ollama", plazo=5)
+def test_create_client_points_to_the_given_url() -> None:
+    client = create_client("http://localhost:11434", "ollama", timeout=5)
 
-    assert str(cliente.base_url) == "http://localhost:11434"
-    assert cliente.timeout == 5
+    assert str(client.base_url) == "http://localhost:11434"
+    assert client.timeout == 5
 
 
 @pytest.mark.parametrize(
-    ("razonar", "tipo"),
+    ("think", "rate"),
     [
-        pytest.param(False, "disabled", id="sin razonar"),
-        pytest.param(True, "adaptive", id="razonando"),
+        pytest.param(False, "disabled", id="not thinking"),
+        pytest.param(True, "adaptive", id="thinking"),
     ],
 )
-def test_configurar_razonamiento(razonar: bool, tipo: str) -> None:
-    assert configurar_razonamiento(razonar) == {"type": tipo}
+def test_thinking_config(think: bool, rate: str) -> None:
+    assert thinking_config(think) == {"type": rate}
 
 
-def test_texto_de_une_los_bloques_de_texto_y_salta_el_razonamiento() -> None:
-    mensaje = Message.model_validate(
+def test_text_of_joins_text_blocks_and_skips_thinking() -> None:
+    message = Message.model_validate(
         {
             "id": "msg_1",
             "type": "message",
             "role": "assistant",
-            "model": "un-modelo",
+            "model": "some-model",
             "content": [
                 {"type": "thinking", "thinking": "50 menos 48 son 2.", "signature": ""},
                 {"type": "text", "text": "Faltan 2 "},
@@ -40,53 +40,51 @@ def test_texto_de_une_los_bloques_de_texto_y_salta_el_razonamiento() -> None:
         }
     )
 
-    assert texto_de(mensaje) == "Faltan 2 arandelas."
+    assert text_of(message) == "Faltan 2 arandelas."
 
 
-def mensaje_que_para_por(motivo: str) -> Message:
+def message_stopping_for(reason: str) -> Message:
     return Message.model_validate(
         {
             "id": "msg_1",
             "type": "message",
             "role": "assistant",
-            "model": "un-modelo",
+            "model": "some-model",
             "content": [{"type": "text", "text": "Un pedido de compra es"}],
-            "stop_reason": motivo,
+            "stop_reason": reason,
             "usage": {"input_tokens": 20, "output_tokens": 5},
         }
     )
 
 
 @pytest.mark.parametrize(
-    ("motivo", "esperado"),
+    ("reason", "expected"),
     [
-        pytest.param("end_turn", False, id="termina"),
-        pytest.param("max_tokens", True, id="se queda sin limite"),
+        pytest.param("end_turn", False, id="finishes"),
+        pytest.param("max_tokens", True, id="runs out of limit"),
     ],
 )
-def test_cortada(motivo: str, esperado: bool) -> None:
-    assert cortada(mensaje_que_para_por(motivo)) is esperado
+def test_truncated(reason: str, expected: bool) -> None:
+    assert truncated(message_stopping_for(reason)) is expected
 
 
-@pytest.mark.modelo
-async def test_el_modelo_responde_a_una_pregunta(ajustes: Ajustes) -> None:
-    cliente = crear_cliente(ajustes.modelo_url, ajustes.modelo_clave.get_secret_value(), plazo=60)
+@pytest.mark.llm
+async def test_the_model_answers_a_question(settings: Settings) -> None:
+    client = create_client(settings.model_url, settings.model_key.get_secret_value(), timeout=60)
 
-    mensaje = await preguntar(cliente, ajustes.modelo, "Di hola en una frase.", max_tokens=40)
+    message = await ask(client, settings.model, "Di hola en una frase.", max_tokens=40)
 
-    assert mensaje.stop_reason == "end_turn"
-    assert texto_de(mensaje) != ""
-    assert mensaje.usage.input_tokens > 0
-    assert mensaje.usage.output_tokens > 0
+    assert message.stop_reason == "end_turn"
+    assert text_of(message) != ""
+    assert message.usage.input_tokens > 0
+    assert message.usage.output_tokens > 0
 
 
-@pytest.mark.modelo
-async def test_con_un_limite_corto_la_respuesta_se_corta(ajustes: Ajustes) -> None:
-    cliente = crear_cliente(ajustes.modelo_url, ajustes.modelo_clave.get_secret_value(), plazo=60)
+@pytest.mark.llm
+async def test_with_a_short_limit_the_reply_is_truncated(settings: Settings) -> None:
+    client = create_client(settings.model_url, settings.model_key.get_secret_value(), timeout=60)
 
-    mensaje = await preguntar(
-        cliente, ajustes.modelo, "Explica qué es un pedido de compra.", max_tokens=5
-    )
+    message = await ask(client, settings.model, "Explica qué es un pedido de compra.", max_tokens=5)
 
-    assert cortada(mensaje)
-    assert mensaje.usage.output_tokens == 5
+    assert truncated(message)
+    assert message.usage.output_tokens == 5

@@ -1,46 +1,46 @@
-"""Acceso al modelo de lenguaje.
+"""Access to the language model.
 
-Docket habla con el modelo a través del SDK de Anthropic. Por defecto apunta a
-un modelo local servido con Ollama, que entiende el mismo formato de peticiones;
-cambiando la dirección, el nombre del modelo y la clave, apunta a Claude.
+Docket talks to the model through the Anthropic SDK. By default it points to
+a local model served with Ollama, which understands the same request format;
+changing the URL, the model name and the key, it points to Claude.
 """
 
 from anthropic import AsyncAnthropic
 from anthropic.types import Message, ThinkingConfigParam
 
 
-def crear_cliente(url: str, clave: str, *, plazo: float) -> AsyncAnthropic:
-    """Construye el cliente. Se crea una vez, en el borde, y se reutiliza."""
-    return AsyncAnthropic(base_url=url, api_key=clave, timeout=plazo)
+def create_client(url: str, key: str, *, timeout: float) -> AsyncAnthropic:
+    """Builds the client. It is created once, at the edge, and reused."""
+    return AsyncAnthropic(base_url=url, api_key=key, timeout=timeout)
 
 
-def configurar_razonamiento(razonar: bool) -> ThinkingConfigParam:
-    """El parámetro `thinking` de una petición, según se quiera que el modelo razone o no."""
-    return {"type": "adaptive"} if razonar else {"type": "disabled"}
+def thinking_config(think: bool) -> ThinkingConfigParam:
+    """The `thinking` parameter of a request, depending on whether the model should think."""
+    return {"type": "adaptive"} if think else {"type": "disabled"}
 
 
-async def preguntar(
-    cliente: AsyncAnthropic,
-    modelo: str,
-    texto: str,
+async def ask(
+    client: AsyncAnthropic,
+    model: str,
+    text: str,
     *,
     max_tokens: int,
-    razonar: bool = False,
+    think: bool = False,
 ) -> Message:
-    """Envía un único mensaje de usuario y devuelve la respuesta completa del modelo."""
-    return await cliente.messages.create(
-        model=modelo,
+    """Sends a single user message and returns the model's full reply."""
+    return await client.messages.create(
+        model=model,
         max_tokens=max_tokens,
-        thinking=configurar_razonamiento(razonar),
-        messages=[{"role": "user", "content": texto}],
+        thinking=thinking_config(think),
+        messages=[{"role": "user", "content": text}],
     )
 
 
-def texto_de(mensaje: Message) -> str:
-    """El texto de una respuesta: la unión de sus bloques de tipo texto."""
-    return "".join(bloque.text for bloque in mensaje.content if bloque.type == "text")
+def text_of(message: Message) -> str:
+    """The text of a reply: its text blocks joined together."""
+    return "".join(block.text for block in message.content if block.type == "text")
 
 
-def cortada(mensaje: Message) -> bool:
-    """Si la respuesta se detuvo por el límite de salida, y no porque el modelo terminara."""
-    return mensaje.stop_reason == "max_tokens"
+def truncated(message: Message) -> bool:
+    """Whether the reply stopped at the output limit, rather than because the model finished."""
+    return message.stop_reason == "max_tokens"
