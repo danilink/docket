@@ -1,0 +1,76 @@
+"""Comparison of a purchase order with its delivery note."""
+
+from dataclasses import dataclass
+
+from docket.documents import DeliveryNote, PurchaseOrder, Sku
+
+
+@dataclass(frozen=True, slots=True)
+class Match:
+    sku: Sku
+
+
+@dataclass(frozen=True, slots=True)
+class Shortage:
+    sku: Sku
+    units: int
+
+
+@dataclass(frozen=True, slots=True)
+class Surplus:
+    sku: Sku
+    units: int
+
+
+@dataclass(frozen=True, slots=True)
+class NotOrdered:
+    """A SKU arrived that was not in the order."""
+
+    sku: Sku
+    units: int
+
+
+type Result = Match | Shortage | Surplus | NotOrdered
+
+
+def compare_line(sku: Sku, ordered: int, received: int) -> Result:
+    """Compares the units ordered of a SKU with the units received."""
+    if received < ordered:
+        return Shortage(sku, ordered - received)
+    if received > ordered:
+        return Surplus(sku, received - ordered)
+    return Match(sku)
+
+
+def describe(result: Result) -> str:
+    match result:
+        case Match(sku=sku):
+            return f"{sku}: matches"
+        case Shortage(sku=sku, units=units):
+            return f"{sku}: {units} short"
+        case Surplus(sku=sku, units=units):
+            return f"{sku}: {units} over"
+        case NotOrdered(sku=sku, units=units):
+            return f"{sku}: {units} not ordered"
+
+
+def pending_skus(order: PurchaseOrder, delivery_note: DeliveryNote) -> list[Sku]:
+    """SKUs of which less was received than ordered."""
+    received = {line.sku: line.quantity for line in delivery_note.lines}
+    return [line.sku for line in order.lines if received.get(line.sku, 0) < line.quantity]
+
+
+def compare(order: PurchaseOrder, delivery_note: DeliveryNote) -> list[Result]:
+    """One result per SKU: first those in the order, then those nobody ordered."""
+    received = {line.sku: line.quantity for line in delivery_note.lines}
+    ordered_skus = {line.sku for line in order.lines}
+
+    from_order = [
+        compare_line(line.sku, line.quantity, received.get(line.sku, 0)) for line in order.lines
+    ]
+    not_ordered = [
+        NotOrdered(line.sku, line.quantity)
+        for line in delivery_note.lines
+        if line.sku not in ordered_skus
+    ]
+    return [*from_order, *not_ordered]
