@@ -1,0 +1,109 @@
+"""The domain documents: purchase order, delivery note and invoice.
+
+They are Pydantic models: the data comes from outside (a supplier's JSON, the
+output of a language model) and is validated when they are built.
+"""
+
+from collections.abc import Callable, Iterable
+from decimal import Decimal
+from typing import Annotated, NewType, Protocol, Self
+
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    BeforeValidator,
+    Field,
+    StringConstraints,
+    model_validator,
+)
+from pydantic.alias_generators import to_camel
+
+Sku = NewType("Sku", str)
+
+# Constrained types: defined once and reused in the models.
+SkuCode = Annotated[Sku, StringConstraints(pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$")]
+Quantity = Annotated[int, Field(ge=0)]
+Amount = Annotated[Decimal, Field(ge=0, max_digits=12, decimal_places=2)]
+
+
+def _normalize_reference(value: object) -> object:
+    """Strips spaces and uppercases before validating: " ped-1042 " → "PED-1042"."""
+    return value.strip().upper() if isinstance(value, str) else value
+
+
+OrderRef = Annotated[
+    str, BeforeValidator(_normalize_reference), StringConstraints(pattern=r"^PED-\d+$")
+]
+DeliveryNoteRef = Annotated[
+    str, BeforeValidator(_normalize_reference), StringConstraints(pattern=r"^ALB-\d+$")
+]
+InvoiceRef = Annotated[
+    str, BeforeValidator(_normalize_reference), StringConstraints(pattern=r"^FAC-\d+$")
+]
+
+
+class Line(BaseModel, frozen=True, extra="forbid"):
+    sku: SkuCode
+    quantity: Quantity
+
+
+def _no_repeated_skus(lines: tuple[Line, ...]) -> tuple[Line, ...]:
+    skus = [line.sku for line in lines]
+    if len(skus) != len(set(skus)):
+        raise ValueError("there are repeated SKUs")
+    return lines
+
+
+Lines = Annotated[tuple[Line, ...], AfterValidator(_no_repeated_skus)]
+
+
+class PurchaseOrder(BaseModel, frozen=True, extra="forbid"):
+    reference: OrderRef
+    lines: Lines
+
+
+class DeliveryNote(BaseModel, frozen=True, extra="forbid"):
+    reference: DeliveryNoteRef
+    lines: Lines
+
+
+class InvoiceLine(
+    BaseModel, frozen=True, extra="forbid", alias_generator=to_camel, populate_by_name=True
+):
+    sku: SkuCode
+    quantity: Quantity
+    unit_price: Amount
+
+
+class Invoice(BaseModel, frozen=True, extra="forbid"):
+    reference: InvoiceRef
+    lines: tuple[InvoiceLine, ...]
+    total: Amount
+
+    @model_validator(mode="after")
+    def _total_matches(self) -> Self:
+        line_sum = sum((line.quantity * line.unit_price for line in self.lines), Decimal("0"))
+        if line_sum != self.total:
+            raise ValueError(
+                f"the declared total is {self.total} and the lines add up to {line_sum}"
+            )
+        return self
+
+
+class HasLines(Protocol):
+    """Any document that has lines: a purchase order or a delivery note."""
+
+    @property
+    def lines(self) -> tuple[Line, ...]: ...
+
+
+def total_units(document: HasLines) -> int:
+    return sum(line.quantity for line in document.lines)
+
+
+def first[T](items: Iterable[T], predicate: Callable[[T], bool]) -> T | None:
+    """First item that satisfies the predicate, or None if there is none."""
+    for item in items:
+        if predicate(item):
+            return item
+    return None

@@ -1,0 +1,58 @@
+import pytest
+
+from docket.comparison import (
+    Match,
+    NotOrdered,
+    Result,
+    Shortage,
+    Surplus,
+    compare,
+    compare_line,
+    describe,
+    pending_skus,
+)
+from docket.documents import PurchaseOrder, Sku
+from tests.conftest import MakeDeliveryNote
+
+SCREW = Sku("screw-m6")
+WASHER = Sku("washer-8")
+NUT = Sku("nut-m6")
+
+
+@pytest.mark.parametrize(
+    ("ordered", "received", "expected"),
+    [
+        pytest.param(50, 50, Match(WASHER), id="exact delivery"),
+        pytest.param(50, 48, Shortage(WASHER, 2), id="short delivery"),
+        pytest.param(50, 55, Surplus(WASHER, 5), id="over delivery"),
+    ],
+)
+def test_compare_line(ordered: int, received: int, expected: Result) -> None:
+    assert compare_line(WASHER, ordered, received) == expected
+
+
+def test_describe_covers_every_result() -> None:
+    assert describe(Match(WASHER)) == "washer-8: matches"
+    assert describe(Shortage(WASHER, 2)) == "washer-8: 2 short"
+    assert describe(Surplus(WASHER, 5)) == "washer-8: 5 over"
+    assert describe(NotOrdered(NUT, 30)) == "nut-m6: 30 not ordered"
+
+
+def test_pending_skus_counts_missing_as_zero(
+    order: PurchaseOrder, make_delivery_note: MakeDeliveryNote
+) -> None:
+    delivery_note = make_delivery_note(screw_m6=20)
+
+    assert pending_skus(order, delivery_note) == [WASHER]
+
+
+def test_compare_includes_what_is_missing_and_what_nobody_ordered(
+    order: PurchaseOrder, make_delivery_note: MakeDeliveryNote
+) -> None:
+    delivery_note = make_delivery_note(screw_m6=20, nut_m6=30)
+
+    assert compare(order, delivery_note) == [
+        Match(SCREW),
+        Shortage(WASHER, 50),
+        NotOrdered(NUT, 30),
+    ]
