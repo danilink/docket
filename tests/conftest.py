@@ -1,78 +1,75 @@
-"""Fixtures compartidos. pytest los descubre solo por estar en conftest.py."""
+"""Shared fixtures. pytest discovers them just by being in conftest.py."""
 
 from collections.abc import AsyncIterator, Callable
 
 import pytest
 from httpx import ASGITransport, AsyncClient
 
-from docket.ajustes import Ajustes
-from docket.api.app import crear_app
-from docket.extraccion import Extractor
-from docket.modelo import Albaran, Articulo, Linea, Pedido
-from tests.dobles import ExtractorInmediato
+from docket.api.app import create_app
+from docket.documents import DeliveryNote, Line, PurchaseOrder, Sku
+from docket.extraction import Extractor
+from docket.settings import Settings
+from tests.doubles import InstantExtractor
 
-type CrearAlbaran = Callable[..., Albaran]
-type CrearCliente = Callable[[Extractor], AsyncClient]
+type MakeDeliveryNote = Callable[..., DeliveryNote]
+type MakeClient = Callable[[Extractor], AsyncClient]
 
 
-def lineas(cantidades: dict[str, int]) -> tuple[Linea, ...]:
-    return tuple(
-        Linea(articulo=Articulo(articulo), cantidad=cantidad)
-        for articulo, cantidad in cantidades.items()
-    )
+def lines(quantities: dict[str, int]) -> tuple[Line, ...]:
+    return tuple(Line(sku=Sku(sku), quantity=quantity) for sku, quantity in quantities.items())
 
 
 @pytest.fixture
-def pedido() -> Pedido:
-    """El pedido de referencia: 20 tornillos y 50 arandelas."""
-    return Pedido(referencia="PED-1042", lineas=lineas({"tornillo-m6": 20, "arandela-8": 50}))
+def order() -> PurchaseOrder:
+    """The reference order: 20 screws and 50 washers."""
+    return PurchaseOrder(reference="PED-1042", lines=lines({"screw-m6": 20, "washer-8": 50}))
 
 
 @pytest.fixture
-def crear_albaran() -> CrearAlbaran:
-    """Fábrica de albaranes: `crear_albaran(tornillo_m6=20)` → un albarán con esa línea."""
+def make_delivery_note() -> MakeDeliveryNote:
+    """Delivery note factory: `make_delivery_note(screw_m6=20)` → a note with that line."""
 
-    def crear(**cantidades: int) -> Albaran:
-        por_articulo = {nombre.replace("_", "-"): n for nombre, n in cantidades.items()}
-        return Albaran(referencia="ALB-7731", lineas=lineas(por_articulo))
+    def make(**quantities: int) -> DeliveryNote:
+        by_sku = {name.replace("_", "-"): n for name, n in quantities.items()}
+        return DeliveryNote(reference="ALB-7731", lines=lines(by_sku))
 
-    return crear
+    return make
 
 
 @pytest.fixture
-def ajustes() -> Ajustes:
-    """Ajustes de prueba: no leen ningún .env y no esperan.
+def settings() -> Settings:
+    """Test settings: they read no .env and do not wait.
 
-    `_env_file` es un parámetro especial de pydantic-settings que pyright no conoce.
+    `_env_file` is a special pydantic-settings parameter that pyright does not know.
     """
-    return Ajustes(
+    return Settings(
         _env_file=None,  # pyright: ignore[reportCallIssue]
-        plazo=0.01,
-        concurrencia=2,
-        intentos=1,
-        espera=0,
-        max_documentos=3,
+        timeout=0.01,
+        concurrency=2,
+        attempts=1,
+        backoff=0,
+        max_documents=3,
     )
 
 
 @pytest.fixture
-async def crear_cliente(ajustes: Ajustes) -> AsyncIterator[CrearCliente]:
-    """Fábrica de clientes HTTP que hablan con la aplicación sin arrancar un servidor."""
-    clientes: list[AsyncClient] = []
+async def make_client(settings: Settings) -> AsyncIterator[MakeClient]:
+    """Factory of HTTP clients that talk to the application without starting a server."""
+    clients: list[AsyncClient] = []
 
-    def crear(extractor: Extractor) -> AsyncClient:
-        app = crear_app(ajustes, extractor)
-        cliente = AsyncClient(transport=ASGITransport(app=app), base_url="http://docket")
-        clientes.append(cliente)
-        return cliente
+    def make(extractor: Extractor) -> AsyncClient:
+        app = create_app(settings, extractor)
+        client = AsyncClient(transport=ASGITransport(app=app), base_url="http://docket")
+        clients.append(client)
+        return client
 
-    yield crear
+    yield make
 
-    for cliente in clientes:
-        await cliente.aclose()
+    for client in clients:
+        await client.aclose()
 
 
 @pytest.fixture
-def cliente(crear_cliente: CrearCliente) -> AsyncClient:
-    """Cliente de la aplicación con un extractor que responde al instante."""
-    return crear_cliente(ExtractorInmediato())
+def client(make_client: MakeClient) -> AsyncClient:
+    """Application client with an extractor that answers instantly."""
+    return make_client(InstantExtractor())
